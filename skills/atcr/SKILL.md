@@ -25,6 +25,8 @@ For a routed review, check `atcr version` before step 2 starts the pool: the hos
 
 Every `atcr` call in this skill runs with its stdout captured, so atcr is already on the **agent path** and prints AXI (token-dense TOON) output by default: you do not need `--axi`. The same default applies when `ATCR_FORMAT=axi` is set or an agent marker such as `CLAUDECODE` is in the environment. On a terminal the human output is unchanged; use `--human` or `ATCR_FORMAT=text` only when the user asks to see the human view, and keep an explicit `--format md` where the flow presents a report to the user.
 
+Every command that prints a result now emits TOON when piped, the setup, diagnostics, report and debt-capture commands included, so do not add `--axi` anywhere. The only commands that stay text, JSON or a protocol are the written exceptions: `serve`, `webhook`, `completion`, `help`, `quickstart`'s interactive prompts, `range`, `version`, and document-producing output such as `report --format md`. They are listed with their reasons in `docs/agentic-consumption.md`.
+
 A failed command on the agent path does not print `atcr: ...` on stderr. It exits with the documented code and writes one `error: true` TOON document on stdout, so stdout carries either the payload or this document, never both. stderr may still hold diagnostics the command emitted before it failed (progress, warnings, structured logs), so never treat a non-empty stderr as the error itself. Read `code` and `message` instead of scraping stderr, and take `help[]` as the valid flags or commands to retry with. `code` is the exit code (2 usage or configuration, 1 failure, 3 `--sync-cloud` authentication). A run that already wrote a payload keeps it and adds no second document.
 
 ```bash

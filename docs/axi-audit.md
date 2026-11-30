@@ -4,7 +4,7 @@ A hand audit of `atcr` against the ten principles in [`kunchenguid/axi` `.agents
 
 - **Audited:** 2026-11-20 on `main` at `2e957227c2c9e8f33428865302d3e3a0ff264c23` (the epic 113.1 F1 fix, #900), then re-checked 2026-11-25 on the v1.3.0 release commit `27104003cd0ee30111f3aa9cf0cb651136a59927` (tag `v1.3.0`, #922), which every claim below now describes; the PRs for this audit change documentation only. The AXI source was pinned at `f338c0849fadb457c4ce69ad7b55d78470403c41`. Every `file:line` below was checked against the v1.3.0 tree and sits beside the relevant symbol where that makes a moved line recoverable. One legacy-pipe branch is cited by symbol rather than line, `writeReviewHelp`'s `legacyPipeFromContext` branch in `cli/review.go`, because a change after v1.3.0 moved it on `main` and the citation guard checks `main`; at v1.3.0 it is lines 1284-1286 of that file.
 - **Method:** built `./cmd/atcr` with `GOWORK=off` (re-built at v1.3.0 for the re-check, which repeated every probe below with the same results), then ran real-binary probes in isolated temporary HOME and review directories: bare `--axi`, default and AXI empty reports, an empty AXI debt filter, `--version`/`-v`/`-V`, AXI unknown flags, `status --help`, and `--help` on all 71 visible command paths (the root plus 70 subcommand paths, six of them `help` and `completion`; 64 without those). Provider-backed success paths were checked through their fake-endpoint tests, not a paid live review.
-- **Scope:** the AXI surfaces are bare `atcr --axi`, `review --axi` (including resume), `report --format axi`, `reconcile --axi`, `verify --axi`, `debate --axi`, `status --axi`, and `debt clean|filter|group|validate --axi`; human-only commands are also considered where a principle governs defaults, prompting, help, or version discovery, while the MCP protocol is outside this CLI audit.
+- **Scope:** the AXI surfaces are every command with an AXI rendering: bare `atcr --axi`, `review --axi` (including resume), `report --format axi`, `reconcile --axi`, `verify --axi`, `debate --axi`, `status --axi`, `debt clean|filter|group|validate --axi`, and the commands that take the agent-path default with no flag of their own — `config set`, `config reset-install-id`, `doctor`, `models`, `models check`, `models refresh`, `trust`, `init`, `quickstart`, `skill`, `skill export`, `history`, `scorecard`, `audit-report`, `quality-report`, `leaderboard`, `debt list|add|resolve|lock|unlock|locks` and `ignore`; human-only commands are also considered where a principle governs defaults, prompting, help, or version discovery, while the MCP protocol is outside this CLI audit. The commands that stay text, JSON or a protocol are listed under [TOON coverage exceptions](#toon-coverage-exceptions).
 - **Exceptions:** fourteen one-sentence exceptions appear below, numbered in the order they were added rather than by principle (Exception 14, principle 6, came after 11-13), each explicitly justified or unjustified; “justified” records a deliberate compatibility or scope tradeoff, not conformance with the literal principle.
 
 ## Exceptions
@@ -25,6 +25,26 @@ A hand audit of `atcr` against the ten principles in [`kunchenguid/axi` `.agents
 14. **Exception 14 — principle 6, justified:** human-only `debt add` and `quickstart` retain optional TTY wizards, while the AXI surfaces do not prompt: quickstart in AXI mode never prompts even with a terminal on stdin, and piped it prints a TOON receipt with the `export` hint in `help[]`; neither wizard prompts off a TTY: debt add provides a complete flag route that fails immediately for missing values, and quickstart's human path skips its API-key prompt and prints the `export` hint when stdin is not a terminal (`--preset` asks nothing at all) (`cli/debt_add.go:105-136`, `cli/debt_add.go:206-258`, `cli/quickstart.go:460-464`, `cli/quickstart.go:466-471`, `TestDebtAdd_MissingRequiredNonTTYIsUsageError`, `TestQuickstart_StdinNotTTY_SkipsKeyPrompt`, `TestSetupAXI_QuickstartTerminalStdinStillNoPrompt`).
 
 **Summary:** met: 4, 5, 8. Met with stated exceptions: 1, 3, 6, 9, 10. Unmet: 2, 7. Justified exceptions: 1, 6, 7, 14. Unjustified exceptions: 2, 3, 4, 5, 8, 9, 10, 11, 12, 13.
+
+## TOON coverage exceptions
+
+Epic 165.2 gave every remaining command that prints a result its own TOON
+rendering, so the exception set is now the commands whose output is not a
+result document. This table is the same list the coverage guard enforces
+(`axiExceptions` in `cli/axi_coverage_test.go`) and the same list the README
+and [agentic-consumption.md](agentic-consumption.md#written-exceptions) carry.
+
+| Command | Reason it stays text, JSON or a protocol |
+|---------|------------------------------------------|
+| `atcr completion` | Cobra's shell-script generator; the script is the output. |
+| `atcr help`, `--help` | Cobra help text; the AXI answer to "what can I do" is the no-argument home view and each command's `help[]`. |
+| `atcr quickstart` interactive path | The wizard prompts on a terminal; a piped or `ATCR_FORMAT=axi` call gets the TOON receipt and never prompts (Exception 14). |
+| `atcr serve` | MCP JSON-RPC over stdio; the protocol is the output. |
+| `atcr webhook` | A long-running daemon; its stdout is log lines, not a result. |
+| `atcr range` | Always prints the resolution JSON the `skills/atcr` pre-flight reads; it has no human form to migrate. |
+| `atcr version` | Prints the bare version string in both modes. |
+| `atcr report --format md`, `--format sarif`, `--format checklist`, `atcr debt report`, `atcr debt dashboard`, `atcr leaderboard export`, `atcr benchmark export` | The document is the product and has its own schema (SARIF, Markdown, the public submission JSON); a TOON wrapper would break its consumers. |
+| `atcr benchmark`, `atcr config`, `atcr debt`, `atcr personas` | Group commands with no output of their own; they print cobra help when run bare. |
 
 | # | Principle (axi.md) | Verdict | Evidence |
 |---|---|---|---|

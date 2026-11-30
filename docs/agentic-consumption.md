@@ -33,10 +33,12 @@ pagination/truncation, and the stdout/stderr isolation guarantee.
    output stays the default.
 
 Only commands with an AXI rendering follow this mode; the others keep their text
-or JSON output. `--axi` remains supported for a script that wants AXI on a
-terminal, and `--human` or `ATCR_FORMAT=text` brings the human output back on
-any command. `report` also accepts `--format text` as an alias of `md`, so one
-report can ask for Markdown even on the agent path.
+or JSON output and are listed under [Written exceptions](#written-exceptions).
+Every command in the [Invocation](#invocation) table below has an AXI rendering
+and takes this default on the agent path. `--axi` remains supported for a script
+that wants AXI on a terminal, and `--human` or `ATCR_FORMAT=text` brings the
+human output back on any command. `report` also accepts `--format text` as an
+alias of `md`, so one report can ask for Markdown even on the agent path.
 
 ## Invocation
 
@@ -56,13 +58,60 @@ These commands have an AXI rendering:
 | `atcr debt filter` | default on the agent path; `--axi` forces it | a token-dense TOON `{items, summary}` payload |
 | `atcr debt group` | default on the agent path; `--axi` forces it | a token-dense TOON `{groups, ungrouped, summary}` payload |
 | `atcr debt validate` | default on the agent path; `--axi` forces it | a token-dense TOON `{items, coherence}` payload |
+| `atcr audit-report` | default on the agent path; no `--axi` flag | `{ok, pr, count, items[...]}`: one row per review run for the PR |
+| `atcr config set` | default on the agent path; no `--axi` flag | `{ok, key, value}`: the value is redacted when it looks like a secret |
+| `atcr config reset-install-id` | default on the agent path; no `--axi` flag | `{ok, reset: install_id}` |
+| `atcr debt add` | default on the agent path; no `--axi` flag | `{ok, id, severity, store}` plus `superseded` when a later record wins the fold |
+| `atcr debt list` | default on the agent path; no `--axi` flag | `{ok, store, count, items[id,severity,file,status]}` |
+| `atcr debt resolve` | default on the agent path; no `--axi` flag | `{ok, store, count, items[id,severity,file,line]}` for the worklist; `{ok, id, status, changed}` for a resolution |
+| `atcr debt lock`, `atcr debt unlock` | default on the agent path; no `--axi` flag | `{ok, count, items[id,holder]}` |
+| `atcr debt locks` | default on the agent path; no `--axi` flag | `{ok, older_than, count, items[id,holder,locked_at,status,flags]}` |
+| `atcr doctor` | default on the agent path; no `--axi` flag | `{ok, count, items[name,status,latency_ms]}`; a failing endpoint is `ok: false` and its `help[]` points at `atcr doctor --human` |
+| `atcr history` | default on the agent path; no `--axi` flag | `{ok, window, total, count, items[...]}`, or `count: 0` with a `help[]` line |
+| `atcr ignore` | default on the agent path; no `--axi` flag | `{ok, id, rule_file, action}`; `action` names an added rule or an existing one |
+| `atcr init` | default on the agent path; no `--axi` flag | `{ok, already_initialized, count, items[path,action]}`: the files written or skipped |
+| `atcr leaderboard` | default on the agent path; no `--axi` flag | `{ok, window, count, items[...]}`, or `count: 0` with a `help[]` line |
+| `atcr models` | default on the agent path; no `--axi` flag | `{ok, count, items[name,model]}` for the bare listing |
+| `atcr models check` | default on the agent path; no `--axi` flag | `{ok, checked, count, items[persona,condition,current_slug,suggested_slug,expiration_date]}`; drift found is `ok: false` |
+| `atcr models refresh` | default on the agent path; no `--axi` flag | `{ok, wrote, output}`: the snapshot file refreshed |
+| `atcr quality-report` | default only when `--format` was not set; an explicit `--format md`, `--format json` or `--json` wins | `{ok, count, items[...]}`, or `count: 0` with a `help[]` line |
+| `atcr quickstart` | default on the agent path; never prompts, even with a terminal on stdin | `{ok, already_initialized, count, items[path,action]}` with the `export` hint in `help[]` |
+| `atcr scorecard` | default on the agent path; no `--axi` flag | `{ok, run_id, count, items[...]}` for one run's reviewer rows |
+| `atcr skill` | default on the agent path; no `--axi` flag | `{ok, count, items[path,action]}` for the harness destinations |
+| `atcr skill export` | default on the agent path; no `--axi` flag | `{ok, dest, version, count, items[path,action]}` |
+| `atcr trust` | default on the agent path; no `--axi` flag | `{ok, count, items[name,status]}` for the listing, `{ok, count, items[name,action]}` for an authorization |
 
 The two explicit spellings are intentional and different: `review`/`resume` take
 the boolean `--axi` flag, while `report` forces AXI through its existing
 `--format` enum (`--format axi`). In ordinary agent use neither is needed: a
 captured or piped stdout already selects AXI. `atcr report` is the payload an
 agent reads to consume the findings themselves — a review deliberately emits
-only a compact run summary, not the findings.
+only a compact run summary, not the findings. The `--axi`-spelled commands keep
+their flag; every other command in the table takes the agent-path default with
+no flag of its own.
+
+### Written exceptions
+
+These commands have no TOON rendering. Each exception has a reason, and the
+full command list that does default to TOON is the table above.
+
+- `atcr completion` — cobra's shell-script generator; the script is the output.
+- `atcr help` and `--help` — cobra help text; the AXI answer to "what can I do"
+  is the no-argument home view and each command's `help[]`.
+- `atcr quickstart` interactive path — the wizard prompts on a terminal. A piped
+  call or `ATCR_FORMAT=axi` gets the TOON receipt above and never prompts.
+- `atcr serve` — MCP JSON-RPC over stdio; the protocol is the output.
+- `atcr webhook` — a long-running daemon; its stdout is log lines, not a result.
+- `atcr range` — always prints the resolution JSON the `skills/atcr` pre-flight
+  reads; it has no human form to migrate.
+- `atcr version` — prints the bare version string in both modes.
+- Document-producing output — `atcr report --format md|sarif|checklist`,
+  `atcr debt report`, `atcr debt dashboard`, `atcr leaderboard export` and
+  `atcr benchmark export`: the document is the product and has its own schema
+  (SARIF, Markdown, the public submission JSON); a TOON wrapper would break its
+  consumers. They gain a TOON receipt only where they write a file.
+- Group commands with no output of their own — `atcr benchmark`, `atcr config`,
+  `atcr debt` and `atcr personas` print cobra help when run bare.
 
 ### Standard TOON and the legacy pipe fallback
 
