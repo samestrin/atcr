@@ -11,6 +11,7 @@ import (
 	"github.com/samestrin/atcr/internal/gitrange"
 	"github.com/samestrin/atcr/internal/payload"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -82,6 +83,24 @@ func TestSuggestions_RenderEveryRegistryTemplate(t *testing.T) {
 		suggestDebtUnlock:      {"atcr debt locks"},
 		suggestDebtLocks:       {"atcr debt unlock --holder <holder> <id>"},
 		suggestIgnore:          {"atcr reconcile <id>", "atcr review"},
+		// Epic 165.2 T2: the diagnostics group registers its keys from
+		// cli/axi_help_diagnostics.go; none carries flags or gates on state,
+		// so each renders the same under any invocation.
+		suggestConfigSet:            {"atcr doctor"},
+		suggestConfigResetInstallID: {"atcr doctor"},
+		suggestDoctor:               {"atcr review"},
+		suggestDoctorFailed: {
+			"atcr doctor --human",
+			"atcr doctor --json",
+		},
+		suggestModels:      {"atcr models check"},
+		suggestModelsCheck: {"atcr review"},
+		suggestModelsCheckDrift: {
+			"atcr personas upgrade <id>",
+			"atcr models check",
+		},
+		suggestModelsRefresh: {"atcr models check"},
+		suggestTrust:         {"atcr doctor"},
 	}
 	require.Len(t, suggestionRegistry, len(want), "a registry entry has no expected rendering here")
 	for key, steps := range want {
@@ -288,6 +307,16 @@ var suggestionSources = map[suggestionKey][]string{
 	suggestQuickstart:  {"quickstart"},
 	suggestSkill:       {"skill"},
 	suggestSkillExport: {"skill", "export"},
+	// Epic 165.2 T2: diagnostics sources, registered in cli/axi_help_diagnostics.go.
+	suggestConfigSet:            {"config", "set"},
+	suggestConfigResetInstallID: {"config", "reset-install-id"},
+	suggestDoctor:               {"doctor"},
+	suggestDoctorFailed:         {"doctor"},
+	suggestModels:               {"models"},
+	suggestModelsCheck:          {"models", "check"},
+	suggestModelsCheckDrift:     {"models", "check"},
+	suggestModelsRefresh:        {"models", "refresh"},
+	suggestTrust:                {"trust"},
 }
 
 // findCommand resolves path against a fresh tree and fails unless it lands on
@@ -301,6 +330,28 @@ func findCommand(t *testing.T, path []string) *cobra.Command {
 	require.Equal(t, strings.Join(append([]string{"atcr"}, path...), " "), cmd.CommandPath(),
 		"atcr %s is not a registered command", strings.Join(path, " "))
 	return cmd
+}
+
+// lookupSuggestionFlag resolves a flag name the way cobra does at run time:
+// the command's own flags plus the persistent flags it inherits from its
+// parents. `--human` is a root persistent flag (cli/main.go), so `doctor
+// --human` runs even though doctor never defines it locally; checking only
+// target.Flags() on a fresh tree would reject a suggestion that works.
+func lookupSuggestionFlag(cmd *cobra.Command, name string) *pflag.Flag {
+	if f := cmd.Flags().Lookup(name); f != nil {
+		return f
+	}
+	return cmd.InheritedFlags().Lookup(name)
+}
+
+// TestSuggestionFlagLookup pins both directions of the lookup: a local flag
+// and an inherited root persistent flag resolve; a name no command defines
+// does not, so the drift guard still catches a suggestion with a bogus flag.
+func TestSuggestionFlagLookup(t *testing.T) {
+	doctor := findCommand(t, []string{"doctor"})
+	assert.NotNil(t, lookupSuggestionFlag(doctor, "json"), "doctor's local --json must resolve")
+	assert.NotNil(t, lookupSuggestionFlag(doctor, "human"), "the root persistent --human must resolve on doctor")
+	assert.Nil(t, lookupSuggestionFlag(doctor, "no-such-flag"), "a bogus flag must not resolve")
 }
 
 // TestSuggestions_RegistryMatchesCommandTree is the T6 drift guard (AC3): every
@@ -324,7 +375,7 @@ func TestSuggestions_RegistryMatchesCommandTree(t *testing.T) {
 				target := findCommand(t, strings.Fields(s.Command))
 				for _, arg := range s.Args {
 					if name, isFlag := strings.CutPrefix(arg, "--"); isFlag {
-						assert.NotNil(t, target.Flags().Lookup(name), "%s -> atcr %s: no --%s flag", key, s.Command, name)
+						assert.NotNil(t, lookupSuggestionFlag(target, name), "%s -> atcr %s: no --%s flag", key, s.Command, name)
 					}
 				}
 				for _, name := range s.Carry {
