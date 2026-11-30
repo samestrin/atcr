@@ -432,3 +432,181 @@ func TestAXIDiagnostics_ExitCodesUnchanged(t *testing.T) {
 	_, err = execute(t, "trust", "no-such")
 	assert.Equal(t, 2, exitCode(err))
 }
+
+// --- adversarial / error-path cases (self-review) ---------------------------
+
+// TestAXIConfigSet_SecretShapedValueRedacted honors the refine advisory: a value
+// that is not a boolean is a usage error whose message echoes the raw input, and
+// that message must go through terminalErrorLine's redaction — no secret-shaped
+// token reaches the AXI error document. (The success path echoes only the parsed
+// boolean, so it can carry no secret at all.)
+func TestAXIConfigSet_SecretShapedValueRedacted(t *testing.T) {
+	isolate(t)
+	clearOutputModeEnv(t)
+	writeAtcrConfig(t, "agents: [bruce]\n")
+	code, stdout, _ := mainPiped(t, "config", "set", "telemetry", "sk-live-9f3a2b7c1d")
+	require.Equal(t, 2, code)
+	doc := errorDoc(t, stdout, 2)
+	msg, _ := doc["message"].(string)
+	assert.NotContains(t, msg, "sk-live-9f3a2b7c1d", "the raw secret-shaped value is redacted")
+	assert.Contains(t, msg, "invalid value", "the diagnostic survives redaction")
+}
+
+// TestAXIDoctor_AgentsFilterSubset: the --agents filter narrows the AXI rows just
+// as it narrows the human table; the rendering iterates the filtered report.
+func TestAXIDoctor_AgentsFilterSubset(t *testing.T) {
+	srv := echoProvider(t, 0)
+	setupDoctorEnv(t, srv.URL)
+	clearOutputModeEnv(t)
+	t.Setenv("ATCR_DOCTOR_TEST_KEY", "sk-test")
+	home := os.Getenv("HOME")
+	regYAML := "providers:\n  mock:\n    api_key_env: ATCR_DOCTOR_TEST_KEY\n    base_url: " + srv.URL + "/v1\n" +
+		"agents:\n  bruce:\n    provider: mock\n    model: test-model\n  clara:\n    provider: mock\n    model: test-model\n"
+	require.NoError(t, os.WriteFile(filepath.Join(home, ".config", "atcr", "registry.yaml"), []byte(regYAML), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(".atcr", "config.yaml"), []byte("agents:\n  - bruce\n  - clara\npayload_mode: blocks\n"), 0o644))
+
+	code, stdout, stderr := execPiped(t, "doctor", "--agents", "bruce")
+	require.Equal(t, 0, code, "stderr: %s", stderr)
+	m := decodeAXI(t, stdout)
+	assert.EqualValues(t, 1, m["count"], "the filter narrows the rows")
+	rows := axiItems(t, m)
+	require.Len(t, rows, 1)
+	assert.Equal(t, "bruce", rows[0]["name"])
+}
+
+// TestAXIDoctor_UnknownAgentFilterIsUsageError: a bad --agents name is exit 2 in
+// both modes; under a pipe it is the AXI error document.
+func TestAXIDoctor_UnknownAgentFilterIsUsageError(t *testing.T) {
+	srv := echoProvider(t, 0)
+	setupDoctorEnv(t, srv.URL)
+	clearOutputModeEnv(t)
+	t.Setenv("ATCR_DOCTOR_TEST_KEY", "sk-test")
+	code, stdout, _ := mainPiped(t, "doctor", "--agents", "nosuch")
+	require.Equal(t, 2, code)
+	errorDoc(t, stdout, 2)
+}
+
+// TestAXIModelsBare_PerPersonaReadFailureExcluded: a corrupt lock is surfaced on
+// stderr and excluded from the listing, never aborting it (mirrors models check).
+func TestAXIModelsBare_PerPersonaReadFailureExcluded(t *testing.T) {
+	dir := installDriftFixture(t)
+	clearOutputModeEnv(t)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "gene.yaml"), []byte("::: not yaml :::\n"), 0o644))
+
+	code, stdout, stderr := execPiped(t, "models")
+	require.Equal(t, 0, code, "a per-persona read failure does not abort the listing")
+	m := decodeAXI(t, stdout)
+	assert.EqualValues(t, 2, m["count"], "the corrupt lock is excluded, the rest listed")
+	assert.Contains(t, stderr, "gene", "the read failure is surfaced on stderr")
+}
+
+// TestAXITrust_AuthorizeSaveFailureNoPartialPayload: when the trust store cannot
+// be written, the AXI path returns the error before emitting any result, so the
+// agent gets the structured error document — never a receipt claiming a write
+// that was rolled back.
+func TestAXITrust_AuthorizeSaveFailureNoPartialPayload(t *testing.T) {
+	storePath := setupTrustEnv(t)
+	clearOutputModeEnv(t)
+	// A directory at the store path makes Save's rename fail.
+	require.NoError(t, os.MkdirAll(storePath, 0o755))
+
+	code, stdout, _ := mainPiped(t, "trust", "team-llm")
+	require.Equal(t, 2, code)
+	doc := errorDoc(t, stdout, 2)
+	assert.NotContains(t, stdout, "ok: true", "no success receipt precedes the error")
+	assert.NotContains(t, doc, "items", "no partial result payload")
+}
+
+// TestAXIDiagnostics_HumanFlagOnPipe: an explicit --human on a pipe restores
+// today's human output for every diagnostics command (AC2).
+func TestAXIDiagnostics_HumanFlagOnPipe(t *testing.T) {
+	t.Run("doctor", func(t *testing.T) {
+		srv := echoProvider(t, 0)
+		setupDoctorEnv(t, srv.URL)
+		clearOutputModeEnv(t)
+		t.Setenv("ATCR_DOCTOR_TEST_KEY", "sk-test")
+		code, stdout, _ := execPiped(t, "doctor", "--human")
+		require.Equal(t, 0, code)
+		assert.Contains(t, stdout, "AGENT", "the human table")
+		assert.NotContains(t, stdout, "ok: true")
+	})
+	t.Run("models check", func(t *testing.T) {
+		installDriftFixture(t)
+		clearOutputModeEnv(t)
+		code, stdout, _ := execPiped(t, "models", "check", "--human")
+		require.Equal(t, 1, code)
+		assert.Contains(t, stdout, "newer member", "the human drift line")
+	})
+	t.Run("models bare", func(t *testing.T) {
+		withEmptyPersonasDir(t)
+		clearOutputModeEnv(t)
+		code, stdout, _ := execPiped(t, "models", "--human")
+		require.Equal(t, 0, code)
+		assert.Contains(t, stdout, "Available Commands", "bare models --human is still cobra help")
+	})
+	t.Run("trust", func(t *testing.T) {
+		setupTrustEnv(t)
+		clearOutputModeEnv(t)
+		code, stdout, _ := execPiped(t, "trust", "--human")
+		require.Equal(t, 0, code)
+		assert.Contains(t, stdout, "UNTRUSTED", "the human table")
+	})
+	t.Run("models refresh", func(t *testing.T) {
+		fakeCatalogServer(t, http.StatusOK, refreshCatalogBody)
+		clearOutputModeEnv(t)
+		out := filepath.Join(t.TempDir(), "catalog_snapshot.json")
+		code, stdout, _ := execPiped(t, "models", "refresh", "--output", out, "--human")
+		require.Equal(t, 0, code)
+		assert.Contains(t, stdout, "Wrote 3 models to ")
+	})
+}
+
+// TestAXITrust_AlreadyTrusted: re-authorizing a trusted provider reports the
+// already_trusted action, not a second write (the other side of the authorize
+// branch).
+func TestAXITrust_AlreadyTrusted(t *testing.T) {
+	setupTrustEnv(t)
+	clearOutputModeEnv(t)
+	code, _, stderr := execPiped(t, "trust", "team-llm")
+	require.Equal(t, 0, code, "stderr: %s", stderr)
+
+	code, stdout, stderr := execPiped(t, "trust", "team-llm")
+	require.Equal(t, 0, code, "stderr: %s", stderr)
+	m := decodeAXI(t, stdout)
+	rows := axiItems(t, m)
+	require.Len(t, rows, 1)
+	assert.Equal(t, "already_trusted", rows[0]["action"])
+}
+
+// TestAXITrust_ListTrustedAfterAuthorize: the listing reflects a provider that
+// has been trusted (the other side of the list status branch).
+func TestAXITrust_ListTrustedAfterAuthorize(t *testing.T) {
+	setupTrustEnv(t)
+	clearOutputModeEnv(t)
+	code, _, stderr := execPiped(t, "trust", "team-llm")
+	require.Equal(t, 0, code, "stderr: %s", stderr)
+
+	code, stdout, stderr := execPiped(t, "trust")
+	require.Equal(t, 0, code, "stderr: %s", stderr)
+	m := decodeAXI(t, stdout)
+	rows := axiItems(t, m)
+	require.Len(t, rows, 1)
+	assert.Equal(t, "trusted", rows[0]["status"])
+}
+
+// TestAXIModelsCheck_FilterNoMatchPiped: a name filter matching no community
+// persona is the distinct empty state (checked 0), with its own help[] line.
+func TestAXIModelsCheck_FilterNoMatchPiped(t *testing.T) {
+	withEmptyPersonasDir(t)
+	withCatalogSnapshot(t, driftFixtureCatalog)
+	clearOutputModeEnv(t)
+
+	code, stdout, stderr := execPiped(t, "models", "check", "nonexistent")
+	require.Equal(t, 0, code, "stderr: %s", stderr)
+	m := decodeAXI(t, stdout)
+	assert.Equal(t, true, m["ok"])
+	assert.EqualValues(t, 0, m["checked"])
+	assert.EqualValues(t, 0, m["count"])
+	help, _ := m["help"].([]any)
+	assert.Contains(t, help, "atcr personas list", "a no-match filter points at the listing")
+}
