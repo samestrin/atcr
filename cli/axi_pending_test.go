@@ -23,14 +23,6 @@ var axiPending = map[string][]string{
 		"atcr skill",
 		"atcr skill export",
 	},
-	// reports: epic 165.2 T4.
-	"reports": {
-		"atcr history",
-		"atcr scorecard",
-		"atcr audit-report",
-		"atcr quality-report",
-		"atcr leaderboard",
-	},
 	// personas: epic 165.2.1 T1.
 	"personas": {
 		"atcr personas list",

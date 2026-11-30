@@ -15,6 +15,8 @@ import (
 	"github.com/samestrin/atcr/internal/scorecard"
 	"github.com/samestrin/atcr/internal/validation"
 	"github.com/spf13/cobra"
+
+	toon "github.com/toon-format/toon-go"
 )
 
 // leaderboardExportAliasRemoval is the release that removes the hidden
@@ -53,7 +55,10 @@ func newLeaderboardCmd() *cobra.Command {
 	_ = cmd.Flags().MarkHidden("export")
 	_ = cmd.Flags().MarkHidden("output")
 	cmd.AddCommand(newLeaderboardExportCmd())
-	return cmd
+	// Only the table view gains the AXI default; `leaderboard export` (and the
+	// hidden --export alias below) stays the public submission JSON, written
+	// exception 6.
+	return markAXIDefault(cmd)
 }
 
 // newLeaderboardExportCmd builds `atcr leaderboard export`, the promoted form of
@@ -123,6 +128,7 @@ func runLeaderboard(cmd *cobra.Command, _ []string) error {
 // byte-identical.
 func runLeaderboardWith(cmd *cobra.Command, export bool, output string) error {
 	since, _ := cmd.Flags().GetString("since")
+	sinceRaw := since // the flag as typed, for the AXI summary's window field
 	// Map the no-window sentinels to an empty string before building FilterOpts.
 	// scorecard.ApplyFilters already treats empty Since as "no window"; this mapping
 	// keeps ParseSince's strict contract untouched (it lives in internal/scorecard).
@@ -132,6 +138,9 @@ func runLeaderboardWith(cmd *cobra.Command, export bool, output string) error {
 	model, _ := cmd.Flags().GetString("model")
 	persona, _ := cmd.Flags().GetString("persona")
 	asJSON := !export && boolFlag(cmd, "json")
+	// The agent-path default (epic 165.2 T4) applies to the table view only;
+	// the export document keeps its own schema in every mode.
+	axi := !export && axiFromContext(cmd.Context())
 
 	// --output only routes the export document; without --export the table view
 	// has nothing to write, so a bare --output is a usage error (exit 2) rather
@@ -256,6 +265,14 @@ func runLeaderboardWith(cmd *cobra.Command, export bool, output string) error {
 		// --json stdout still has to parse, so the rows are an empty array there
 		// and the message moves to stderr.
 		const msg = "No scorecard data found. Run 'atcr reconcile' to generate scorecard records."
+		if axi {
+			return writeAXIResult(out, axiResult{
+				Summary:   []toon.Field{{Key: "window", Value: sinceRaw}},
+				List:      true,
+				EmptyHelp: "atcr reconcile",
+				Help:      renderSuggestions(suggestLeaderboard, invocation{}),
+			})
+		}
 		if asJSON {
 			_, _ = fmt.Fprintln(cmd.ErrOrStderr(), msg)
 			return renderLeaderboardJSON(out, nil)
@@ -291,6 +308,29 @@ func runLeaderboardWith(cmd *cobra.Command, export bool, output string) error {
 	rows := scorecard.Aggregate(filtered)
 	if asJSON {
 		return renderLeaderboardJSON(out, rows)
+	}
+	if axi {
+		// The minimal default fields per row; cost, latency and the conditional
+		// columns stay behind --json and the human table. No cap applies, so
+		// every row is rendered.
+		items := make([]toon.Object, 0, len(rows))
+		for _, r := range rows {
+			items = append(items, toon.NewObject(
+				toon.Field{Key: "reviewer", Value: r.Reviewer},
+				toon.Field{Key: "model", Value: r.Model},
+				toon.Field{Key: "runs", Value: r.Runs},
+				toon.Field{Key: "findings_raised", Value: r.FindingsRaised},
+				toon.Field{Key: "findings_corroborated", Value: r.FindingsCorroborated},
+				toon.Field{Key: "corroboration_rate", Value: r.CorroborationRate},
+			))
+		}
+		return writeAXIResult(out, axiResult{
+			Summary:   []toon.Field{{Key: "window", Value: sinceRaw}},
+			List:      true,
+			Items:     items,
+			EmptyHelp: "atcr reconcile",
+			Help:      renderSuggestions(suggestLeaderboard, invocation{}),
+		})
 	}
 	return renderLeaderboard(out, rows)
 }

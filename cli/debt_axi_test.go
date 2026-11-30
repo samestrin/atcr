@@ -74,19 +74,8 @@ func execPipedWithStdin(t *testing.T, in io.Reader, args ...string) (code int, s
 	return exitCode(execErr), string(out), errBuf.String()
 }
 
-// axiItems decodes the items[] rows of a list result.
-func axiItems(t *testing.T, m map[string]any) []map[string]any {
-	t.Helper()
-	raw, ok := m["items"].([]any)
-	require.True(t, ok, "items[] present: %v", m)
-	rows := make([]map[string]any, len(raw))
-	for i, r := range raw {
-		row, ok := r.(map[string]any)
-		require.True(t, ok, "row %d decodes to an object: %v", i, r)
-		rows[i] = row
-	}
-	return rows
-}
+// axiItems (the items[] row decoder) lives in cli/axi_reports_test.go since
+// epic 165.2 T4 merged; these tests share it.
 
 // rowKeys returns a row's keys sorted, so a test can pin the minimal default
 // field set exactly.
