@@ -55,6 +55,18 @@ func TestSuggestions_RenderEveryRegistryTemplate(t *testing.T) {
 		suggestAuditReport:   {"atcr history"},
 		suggestQualityReport: {"atcr debt list", "atcr leaderboard"},
 		suggestLeaderboard:   {"atcr scorecard <id>", "atcr history"},
+		// The setup group (epic 165.2 T3), registered in cli/axi_help_setup.go.
+		suggestInit: {
+			"atcr quickstart",
+			"atcr doctor",
+		},
+		suggestInitRefresh: {"atcr review"},
+		suggestQuickstart: {
+			"atcr doctor",
+			"atcr review",
+		},
+		suggestSkill:       {"atcr skill export"},
+		suggestSkillExport: {"atcr review"},
 	}
 	require.Len(t, suggestionRegistry, len(want), "a registry entry has no expected rendering here")
 	for key, steps := range want {
@@ -255,6 +267,12 @@ var suggestionSources = map[suggestionKey][]string{
 	suggestAuditReport:   {"audit-report"},
 	suggestQualityReport: {"quality-report"},
 	suggestLeaderboard:   {"leaderboard"},
+	// The setup group (epic 165.2 T3).
+	suggestInit:        {"init"},
+	suggestInitRefresh: {"init"},
+	suggestQuickstart:  {"quickstart"},
+	suggestSkill:       {"skill"},
+	suggestSkillExport: {"skill", "export"},
 }
 
 // findCommand resolves path against a fresh tree and fails unless it lands on
