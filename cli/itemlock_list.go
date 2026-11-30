@@ -10,6 +10,8 @@ import (
 
 	"github.com/spf13/cobra"
 
+	toon "github.com/toon-format/toon-go"
+
 	"github.com/samestrin/atcr/internal/localdebt"
 )
 
@@ -72,7 +74,7 @@ func newDebtLocksCmd() *cobra.Command {
 	addDebtStoreFlag(cmd)
 	cmd.Flags().Duration("older-than", defaultDebtLocksOlderThan, "flag a lock taken longer ago than this")
 	addJSONFlag(cmd)
-	return cmd
+	return markAXIDefault(cmd)
 }
 
 func runDebtLocks(cmd *cobra.Command, _ []string) error {
@@ -124,7 +126,48 @@ func runDebtLocks(cmd *cobra.Command, _ []string) error {
 	if boolFlag(cmd, "json") {
 		return writeJSON(cmd.OutOrStdout(), rep)
 	}
+	if axiFromContext(cmd.Context()) {
+		return renderDebtLocksAXI(cmd, rep)
+	}
 	return renderDebtLocks(cmd.OutOrStdout(), rep, olderThan, now)
+}
+
+// renderDebtLocksAXI writes the agent-path listing: one row per lock with the
+// minimal default fields (id, holder, locked_at, status, flags — flags is the
+// comma-joined reasons, empty when nothing flags the lock), the --older-than
+// threshold the flags were judged against, and the definitive empty state.
+// A ref that could not be read as a lock rides in warnings, never hidden
+// (epic 122 T4), exactly as the human output shows it.
+func renderDebtLocksAXI(cmd *cobra.Command, rep debtLocksReport) error {
+	items := make([]toon.Object, 0, len(rep.Locks))
+	for _, r := range rep.Locks {
+		items = append(items, toon.NewObject(
+			toon.Field{Key: "id", Value: r.ID},
+			toon.Field{Key: "holder", Value: r.Holder},
+			toon.Field{Key: "locked_at", Value: r.LockedAt},
+			toon.Field{Key: "status", Value: r.Status},
+			toon.Field{Key: "flags", Value: strings.Join(r.Flags, ",")},
+		))
+	}
+	summary := []toon.Field{{Key: "older_than", Value: rep.OlderThan}}
+	if len(rep.Warnings) > 0 {
+		warnings := make([]toon.Object, 0, len(rep.Warnings))
+		for _, w := range rep.Warnings {
+			warnings = append(warnings, toon.NewObject(
+				toon.Field{Key: "ref", Value: w.Ref},
+				toon.Field{Key: "remote", Value: w.Remote},
+				toon.Field{Key: "reason", Value: w.Reason},
+			))
+		}
+		summary = append(summary, toon.Field{Key: "warnings", Value: warnings})
+	}
+	return writeAXIResult(cmd.OutOrStdout(), axiResult{
+		Summary:   summary,
+		List:      true,
+		Items:     items,
+		EmptyHelp: "atcr debt lock <id>",
+		Help:      renderSuggestions(suggestDebtLocks, debtAXIInvocation(cmd)),
+	})
 }
 
 // renderDebtLocks prints the human table: one row per lock, its age, and why it

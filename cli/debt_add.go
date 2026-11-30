@@ -14,6 +14,8 @@ import (
 
 	"github.com/spf13/cobra"
 
+	toon "github.com/toon-format/toon-go"
+
 	"github.com/samestrin/atcr/internal/localdebt"
 	"github.com/samestrin/atcr/internal/registry"
 	reclib "github.com/samestrin/atcr/reconcile"
@@ -132,7 +134,7 @@ func newDebtAddCmd() *cobra.Command {
 	cmd.Flags().String("reviewers", "", "comma list of personas that raised the finding (stored as reviewers)")
 	cmd.Flags().String("confidence", "", "reviewer-panel confidence: LOW|MEDIUM|HIGH|VERIFIED (stored as confidence)")
 	cmd.Flags().String("evidence", "", "supporting excerpt or rationale (stored as evidence)")
-	return cmd
+	return markAXIDefault(cmd)
 }
 
 func normalizeSeverity(s string) string { return strings.ToUpper(strings.TrimSpace(s)) }
@@ -230,8 +232,10 @@ func runDebtAdd(cmd *cobra.Command, _ []string) error {
 			return usageError(err)
 		}
 		rec.File, rec.Line = f, line
-	case debtStdinIsTTY(cmd.InOrStdin()):
-		// Interactive wizard — only when we can actually prompt a human. Any
+	case debtStdinIsTTY(cmd.InOrStdin()) && !axiFromContext(cmd.Context()):
+		// Interactive wizard — only when we can actually prompt a human, and never
+		// on the AXI surface (docs/axi-audit.md Exception 14: the AXI surfaces do
+		// not prompt, even with a terminal on stdin). Any
 		// required flags already supplied were seeded into def above, so partial
 		// flag input carries into the prompts instead of being discarded.
 		//
@@ -254,7 +258,14 @@ func runDebtAdd(cmd *cobra.Command, _ []string) error {
 		return usageError(fmt.Errorf("missing required flags (%s)", strings.Join(missing, ", ")))
 	default:
 		missing := missingRequiredFlags(sev, file, problem, fix, category)
-		return usageError(fmt.Errorf("missing required flags (%s); provide them or run on an interactive terminal", strings.Join(missing, ", ")))
+		hint := "provide them or run on an interactive terminal"
+		if axiFromContext(cmd.Context()) {
+			// The wizard is off on the AXI path even with a terminal on stdin, so
+			// pointing at "an interactive terminal" would name a route that does
+			// not exist for this invocation.
+			hint = "provide them; the agent output mode never prompts (--human restores the wizard on a terminal)"
+		}
+		return usageError(fmt.Errorf("missing required flags (%s); %s", strings.Join(missing, ", "), hint))
 	}
 
 	rec.ReportedBy = mustFlag(cmd, "reported-by")
@@ -275,13 +286,35 @@ func runDebtAdd(cmd *cobra.Command, _ []string) error {
 	if err := localdebt.Append(dir, rec); err != nil {
 		return fmt.Errorf("atcr debt add: failed to file the item: %w", err)
 	}
+	if axiFromContext(cmd.Context()) {
+		// The agent-path receipt (epic 165.2 T5): the new item id, so the next
+		// `atcr debt resolve <id>` needs no scraping of a prose line. The
+		// superseded check runs first so a stdout-only reader learns the fold
+		// kept a terminal record — the stderr warning alone would be a silent
+		// no-op wearing a success message for an agent reading one stream.
+		superseded := warnDebtAddSuperseded(cmd, dir, rec)
+		summary := []toon.Field{
+			{Key: "id", Value: rec.ID},
+			{Key: "severity", Value: rec.Severity},
+			{Key: "store", Value: dir},
+		}
+		if superseded != "" {
+			summary = append(summary, toon.Field{Key: "superseded", Value: superseded})
+		}
+		return writeAXIResult(cmd.OutOrStdout(), axiResult{
+			Summary: summary,
+			Help:    renderSuggestions(suggestDebtAdd, debtAXIInvocation(cmd)),
+		})
+	}
 	_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Added %s item %s to %s.\n", rec.Severity, rec.ID, dir)
 	warnDebtAddSuperseded(cmd, dir, rec)
 	return nil
 }
 
 // warnDebtAddSuperseded reports, on stderr, that the record just appended is NOT
-// the effective one for its id.
+// the effective one for its id, and returns the terminal status that wins the
+// fold ("" when the append is the effective record), so the AXI receipt can
+// carry the same fact on stdout.
 //
 // StampID hashes file+line+problem, so re-filing an identical finding reuses the
 // id of an existing record. When that id already carries a terminal status the
@@ -297,10 +330,10 @@ func runDebtAdd(cmd *cobra.Command, _ []string) error {
 // the id and status are all it needs — so the check costs one streaming pass and
 // no record materialization. Any read failure is silently ignored: this is
 // advisory output on an already-successful write.
-func warnDebtAddSuperseded(cmd *cobra.Command, dir string, rec localdebt.Record) {
+func warnDebtAddSuperseded(cmd *cobra.Command, dir string, rec localdebt.Record) string {
 	sums, err := localdebt.ReadSummaries(dir, localdebt.ReadOpts{})
 	if err != nil {
-		return
+		return ""
 	}
 	for _, s := range localdebt.FoldSummaries(sums) {
 		if s.ID != rec.ID {
@@ -310,13 +343,14 @@ func warnDebtAddSuperseded(cmd *cobra.Command, dir string, rec localdebt.Record)
 		// `--status resolved` onto an already-resolved id changes nothing a reader
 		// can see, so there is nothing to warn about.
 		if !localdebt.IsClosedStatus(s.Status) || strings.EqualFold(s.Status, rec.Status) {
-			return
+			return ""
 		}
 		_, _ = fmt.Fprintf(cmd.ErrOrStderr(),
 			"warning: %s already carries status %q, which wins the fold — the item stays %s in `atcr debt list` and is not on the `atcr debt resolve` worklist\n",
 			rec.ID, s.Status, s.Status)
-		return
+		return s.Status
 	}
+	return ""
 }
 
 // finalizeDebtRecord validates the user-supplied fields and stamps the

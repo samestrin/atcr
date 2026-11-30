@@ -25,6 +25,22 @@ import (
 // resolve, debt locks). debt add piped without flags is a structured usage
 // error, never a prompt — even with a terminal on stdin.
 
+// The drift guard (TestSuggestions_RegistryMatchesCommandTree) reads
+// suggestionSources, one map literal in cli/suggestions_test.go. This group
+// adds its keys from its own file's init — the same own-file pattern
+// registerSuggestions gives the registry — so parallel 165.2 tasks never edit
+// one shared map. Package-level vars initialize before any init runs.
+func init() {
+	suggestionSources[suggestDebtList] = []string{"debt", "list"}
+	suggestionSources[suggestDebtAdd] = []string{"debt", "add"}
+	suggestionSources[suggestDebtResolve] = []string{"debt", "resolve"}
+	suggestionSources[suggestDebtResolveList] = []string{"debt", "resolve"}
+	suggestionSources[suggestDebtLock] = []string{"debt", "lock"}
+	suggestionSources[suggestDebtUnlock] = []string{"debt", "unlock"}
+	suggestionSources[suggestDebtLocks] = []string{"debt", "locks"}
+	suggestionSources[suggestIgnore] = []string{"ignore"}
+}
+
 // forceDebtStdinTTY pins debt add's stdin-terminal seam for one test, so the
 // wizard path can be exercised (or refused) without a real TTY.
 func forceDebtStdinTTY(t *testing.T, is bool) {
@@ -104,8 +120,8 @@ func TestDebtAXI_ListPopulated(t *testing.T) {
 	assert.Equal(t, debtSampleRecords()[2].ID, rows[0]["id"])
 	assert.Equal(t, "resolved", rows[3]["status"])
 	help := helpLines(t, m)
-	assert.Contains(t, help, "atcr debt resolve --store <store>")
-	assert.Contains(t, help, "atcr debt resolve <id> --store <store>")
+	assert.Contains(t, help, "atcr debt resolve")
+	assert.Contains(t, help, "atcr debt resolve <id>")
 }
 
 func TestDebtAXI_ListEmptySaysSo(t *testing.T) {
@@ -195,8 +211,8 @@ func TestDebtAXI_AddFlagDriven(t *testing.T) {
 	id, _ := m["id"].(string)
 	assert.Regexp(t, regexp.MustCompile(`^[0-9a-f]{16}$`), id, "the new item id is echoed")
 	help := helpLines(t, m)
-	assert.Contains(t, help, "atcr debt list --store <store>")
-	assert.Contains(t, help, "atcr debt resolve <id> --store <store>")
+	assert.Contains(t, help, "atcr debt list")
+	assert.Contains(t, help, "atcr debt resolve <id>")
 
 	// The filed item is listable under the same id.
 	code, stdout, stderr = mainPiped(t, "debt", "list", "--store", dir, "--json")
@@ -264,6 +280,33 @@ func TestDebtAXI_AddHumanFlagDrivenUnchanged(t *testing.T) {
 	assert.Contains(t, stdout, " to "+dir+".")
 }
 
+// A re-filed finding whose id already carries a terminal status is superseded
+// by the fold: the receipt must say so on stdout, not only in the stderr
+// warning a stdout-only agent never reads (warnDebtAddSuperseded's rationale).
+func TestDebtAXI_AddSupersededIsOnTheReceipt(t *testing.T) {
+	isolate(t)
+	clearOutputModeEnv(t)
+	dir := writeLocalDebt(t)
+	args := []string{"debt", "add", "--store", dir, "--severity", "LOW", "--file", "z.go:9", "--problem", "pp", "--fix", "ff", "--category", "cc"}
+	code, stdout, stderr := mainPiped(t, args...)
+	require.Equal(t, 0, code, "stderr: %s", stderr)
+	m := decodeAXI(t, stdout)
+	id, _ := m["id"].(string)
+	require.NotEmpty(t, id)
+	assert.NotContains(t, m, "superseded", "a fresh filing is not superseded")
+
+	code, _, stderr = mainPiped(t, "debt", "resolve", id, "--store", dir, "--status", "wontfix", "--reason", "accepted pattern")
+	require.Equal(t, 0, code, "stderr: %s", stderr)
+
+	code, stdout, stderr = mainPiped(t, args...)
+	require.Equal(t, 0, code, "stderr: %s", stderr)
+	m = decodeAXI(t, stdout)
+	assert.Equal(t, true, m["ok"])
+	assert.Equal(t, id, m["id"])
+	assert.Equal(t, "wontfix", m["superseded"], "the fold keeps the terminal record; the receipt names it")
+	assert.Contains(t, stderr, "warning:", "the existing stderr warning still fires")
+}
+
 func TestDebtAXI_AddErrorIsStructured(t *testing.T) {
 	isolate(t)
 	clearOutputModeEnv(t)
@@ -291,7 +334,7 @@ func TestDebtAXI_ResolveListPopulated(t *testing.T) {
 	assert.Equal(t, []string{"file", "id", "line", "severity"}, rowKeys(rows[0]))
 	assert.Equal(t, "CRITICAL", rows[0]["severity"])
 	help := helpLines(t, m)
-	assert.Contains(t, help, "atcr debt resolve <id> --store <store>")
+	assert.Contains(t, help, "atcr debt resolve <id>")
 }
 
 func TestDebtAXI_ResolveListEmptySaysSo(t *testing.T) {
@@ -320,7 +363,7 @@ func TestDebtAXI_ResolveMarkAndNoOp(t *testing.T) {
 	assert.Equal(t, id, m["id"])
 	assert.Equal(t, "resolved", m["status"])
 	assert.Equal(t, true, m["changed"])
-	assert.Contains(t, helpLines(t, m), "atcr debt list --store <store>")
+	assert.Contains(t, helpLines(t, m), "atcr debt list")
 
 	// A second resolve is a reported no-op, not a second write.
 	code, stdout, stderr = mainPiped(t, "debt", "resolve", id, "--store", dir)
@@ -388,7 +431,7 @@ func TestDebtAXI_LockAndUnlock(t *testing.T) {
 	assert.Equal(t, id, rows[0]["id"])
 	assert.Equal(t, "alice", rows[0]["holder"])
 	help := helpLines(t, m)
-	assert.Contains(t, help, "atcr debt locks --store <store>")
+	assert.Contains(t, help, "atcr debt locks")
 
 	code, stdout, stderr = mainPiped(t, "debt", "unlock", id, "--store", store, "--holder", "alice")
 	require.Equal(t, 0, code, "stderr: %s", stderr)
@@ -399,7 +442,7 @@ func TestDebtAXI_LockAndUnlock(t *testing.T) {
 	require.Len(t, rows, 1)
 	assert.Equal(t, id, rows[0]["id"])
 	assert.Equal(t, "alice", rows[0]["holder"])
-	assert.Contains(t, helpLines(t, m), "atcr debt locks --store <store>")
+	assert.Contains(t, helpLines(t, m), "atcr debt locks")
 }
 
 func TestDebtAXI_LockErrorsAreStructured(t *testing.T) {
@@ -447,15 +490,16 @@ func TestDebtAXI_LockHumanUnchanged(t *testing.T) {
 	assert.True(t, strings.HasPrefix(stdout, "Unlocked "+id+" (holder alice, "), "today's line: %q", stdout)
 }
 
-// A holder name carrying a newline, TOON punctuation and a terminal escape
-// stays one quoted cell value; it cannot forge a key, a row or a help line.
+// A holder name carrying TOON punctuation stays one quoted cell value; it
+// cannot forge a key, a row or a help line. (Control characters and escapes
+// are refused upstream by validateItemLockInput — asserted below.)
 func TestDebtAXI_LockHolderInjectionStaysOneValue(t *testing.T) {
 	isolate(t)
 	clearOutputModeEnv(t)
 	_, stores := itemLockClones(t, 1)
 	store := stores[0]
 	id := debtSampleRecords()[0].ID
-	holder := "evil, x: y\nok: false\n  forged,row\nhelp[1]: rm -rf / \x1b[31m\"q\""
+	holder := `evil, x: y "q" ok: false help[1]: rm -rf /`
 	code, stdout, stderr := mainPiped(t, "debt", "lock", id, "--store", store, "--holder", holder)
 	require.Equal(t, 0, code, "stderr: %s", stderr)
 	requireNoEscapeSequence(t, stdout, "debt lock payload")
@@ -464,6 +508,13 @@ func TestDebtAXI_LockHolderInjectionStaysOneValue(t *testing.T) {
 	rows := axiItems(t, m)
 	require.Len(t, rows, 1, "the holder cannot forge a row")
 	assert.Equal(t, goaxi.SanitizeString(holder), rows[0]["holder"])
+
+	// A control-character holder never reaches a payload: structured usage error.
+	code, stdout, stderr = mainPiped(t, "debt", "lock", id, "--store", store, "--holder", "evil\n\x1b[31m")
+	assert.Equal(t, 2, code)
+	assert.Empty(t, stderr)
+	doc := errorDoc(t, stdout, 2)
+	assert.Contains(t, doc["message"], "holder")
 }
 
 func TestDebtAXI_LocksPopulated(t *testing.T) {
@@ -487,7 +538,7 @@ func TestDebtAXI_LocksPopulated(t *testing.T) {
 	assert.Equal(t, id, rows[0]["id"])
 	assert.Equal(t, "alice", rows[0]["holder"])
 	assert.Equal(t, "", rows[0]["flags"], "a fresh lock on an open item is not flagged")
-	assert.Contains(t, helpLines(t, m), "atcr debt unlock --holder <holder> <id> --store <store>")
+	assert.Contains(t, helpLines(t, m), "atcr debt unlock --holder <holder> <id>")
 
 	// A tiny --older-than flags the lock, in the flags cell.
 	code, stdout, stderr = mainPiped(t, "debt", "locks", "--store", store, "--older-than", "1ns")

@@ -7,6 +7,8 @@ import (
 
 	"github.com/spf13/cobra"
 
+	toon "github.com/toon-format/toon-go"
+
 	"github.com/samestrin/atcr/internal/localdebt"
 )
 
@@ -37,7 +39,7 @@ func newDebtLockCmd() *cobra.Command {
 	}
 	addDebtStoreFlag(cmd)
 	addItemLockHolderFlag(cmd)
-	return cmd
+	return markAXIDefault(cmd)
 }
 
 // newDebtUnlockCmd builds `atcr debt unlock <id>...`, which deletes the refs
@@ -56,7 +58,7 @@ func newDebtUnlockCmd() *cobra.Command {
 	}
 	addDebtStoreFlag(cmd)
 	addItemLockHolderFlag(cmd)
-	return cmd
+	return markAXIDefault(cmd)
 }
 
 func addItemLockHolderFlag(cmd *cobra.Command) {
@@ -97,6 +99,13 @@ func runDebtLock(cmd *cobra.Command, ids []string) error {
 	if err != nil {
 		return itemLockError("lock", err)
 	}
+	if axiFromContext(cmd.Context()) {
+		remote := ""
+		if len(locks) > 0 {
+			remote = locks[0].Remote
+		}
+		return renderDebtLockActionAXI(cmd, locks, suggestDebtLock, remote)
+	}
 	for _, lk := range locks {
 		_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Locked %s (holder %s, at %s, %s on %s).\n",
 			lk.ID, lk.Holder, lk.At.Format(time.RFC3339), lk.Ref, lk.Remote)
@@ -113,11 +122,42 @@ func runDebtUnlock(cmd *cobra.Command, ids []string) error {
 	if err != nil {
 		return itemLockError("unlock", err)
 	}
+	if axiFromContext(cmd.Context()) {
+		return renderDebtLockActionAXI(cmd, locks, suggestDebtUnlock, "")
+	}
 	for _, lk := range locks {
 		_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Unlocked %s (holder %s, locked at %s).\n",
 			lk.ID, lk.Holder, lk.At.Format(time.RFC3339))
 	}
 	return nil
+}
+
+// renderDebtLockActionAXI is the agent-path receipt of a lock or unlock: one
+// row per item with the minimal default fields (id, holder — the holder is
+// published on the remote, so it is the fact a second clone must know), the
+// remote named for a lock, and the next steps. The encoder sanitizes the
+// holder, so a name carrying a newline or TOON punctuation stays one value.
+// A successful action always has at least one row (the command requires an
+// id); EmptyHelp is the renderer's required how-to-get-data line regardless.
+func renderDebtLockActionAXI(cmd *cobra.Command, locks []localdebt.ItemLock, key suggestionKey, remote string) error {
+	items := make([]toon.Object, 0, len(locks))
+	for _, lk := range locks {
+		items = append(items, toon.NewObject(
+			toon.Field{Key: "id", Value: lk.ID},
+			toon.Field{Key: "holder", Value: lk.Holder},
+		))
+	}
+	var summary []toon.Field
+	if remote != "" {
+		summary = append(summary, toon.Field{Key: "remote", Value: remote})
+	}
+	return writeAXIResult(cmd.OutOrStdout(), axiResult{
+		Summary:   summary,
+		List:      true,
+		Items:     items,
+		EmptyHelp: "atcr debt locks",
+		Help:      renderSuggestions(key, debtAXIInvocation(cmd)),
+	})
 }
 
 // itemLockError prefixes the command name, and marks invalid input as a usage

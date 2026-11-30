@@ -49,6 +49,21 @@ func TestSuggestions_RenderEveryRegistryTemplate(t *testing.T) {
 			"atcr review",
 			"atcr report <id>",
 		},
+		// debt capture and locks: epic 165.2 T5 (cli/axi_help_debt.go).
+		suggestDebtList: {
+			"atcr debt resolve",
+			"atcr debt resolve <id>",
+		},
+		suggestDebtAdd: {
+			"atcr debt list",
+			"atcr debt resolve <id>",
+		},
+		suggestDebtResolve:     {"atcr debt list"},
+		suggestDebtResolveList: {"atcr debt resolve <id>", "atcr debt list"},
+		suggestDebtLock:        {"atcr debt locks", "atcr debt unlock <id>"},
+		suggestDebtUnlock:      {"atcr debt locks"},
+		suggestDebtLocks:       {"atcr debt unlock --holder <holder> <id>"},
+		suggestIgnore:          {"atcr reconcile <id>", "atcr review"},
 	}
 	require.Len(t, suggestionRegistry, len(want), "a registry entry has no expected rendering here")
 	for key, steps := range want {
