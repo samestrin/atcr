@@ -264,11 +264,13 @@ func TestAXIError_HumanModeKeepsStderr(t *testing.T) {
 }
 
 // TestAXIError_CommandWithoutAXIModeKeepsStderr: a command with no AXI mode
-// keeps the stderr line even when piped.
+// keeps the stderr line even when piped. range is the written exception 7
+// (always JSON, no AXI mode); init was the example until epic 165.2 T3 gave it
+// a TOON receipt.
 func TestAXIError_CommandWithoutAXIModeKeepsStderr(t *testing.T) {
 	clearOutputModeEnv(t)
 	isolate(t)
-	code, stdout, stderr := mainPiped(t, "init", "--bogus")
+	code, stdout, stderr := mainPiped(t, "range", "--bogus")
 	assert.Equal(t, 2, code)
 	assert.Empty(t, stdout)
 	assert.Equal(t, "atcr: unknown flag: --bogus\n", stderr)

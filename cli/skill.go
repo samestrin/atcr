@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	toon "github.com/toon-format/toon-go"
 
 	"github.com/samestrin/atcr/skills"
 )
@@ -135,21 +136,30 @@ func dirIsNonEmpty(path string) (bool, error) {
 // verification until now; export is what makes that embedded copy reachable, so
 // installing no longer means hand-copying files out of a source checkout.
 func newSkillCmd() *cobra.Command {
-	cmd := &cobra.Command{
+	cmd := markAXIDefault(&cobra.Command{
 		Use:   "skill",
 		Short: "Install the atcr Agent Skill that ships inside this binary",
 		Long: "atcr skill installs the Agent Skill embedded in this binary.\n" +
 			"`atcr skill export` writes the skill directory to the location your agent\n" +
 			"harness reads skills from, so no source checkout or manual copy is needed.",
 		Args: usageArgs(cobra.NoArgs),
-		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
-	}
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			// On the agent path the bare group is a receipt pointing at the export
+			// (epic 165.2 T3), not cobra's help text.
+			if axiFromContext(cmd.Context()) {
+				return writeAXIResult(cmd.OutOrStdout(), axiResult{
+					Help: renderSuggestions(suggestSkill, invocation{}),
+				})
+			}
+			return cmd.Help()
+		},
+	})
 	cmd.AddCommand(newSkillExportCmd())
 	return cmd
 }
 
 func newSkillExportCmd() *cobra.Command {
-	cmd := &cobra.Command{
+	cmd := markAXIDefault(&cobra.Command{
 		Use:   "export",
 		Short: "Write the embedded skill tree to your agent harness's skills directory",
 		Long: "atcr skill export writes the embedded skill directory to disk, ready to load.\n\n" +
@@ -161,7 +171,7 @@ func newSkillExportCmd() *cobra.Command {
 			"opencode, and Antigravity CLI — so one export usually serves several tools.",
 		Args: usageArgs(cobra.NoArgs),
 		RunE: runSkillExport,
-	}
+	})
 	cmd.Flags().String("harness", "claude",
 		"target harness install convention: "+strings.Join(knownHarnesses(), "|"))
 	cmd.Flags().Bool("user", false,
@@ -236,6 +246,12 @@ func runSkillExport(cmd *cobra.Command, _ []string) error {
 	}
 	warnStaleSkillFiles(cmd.ErrOrStderr(), dest, written)
 
+	// On the agent path stdout carries one TOON receipt (epic 165.2 T3): the
+	// files written, the destination and the embedded version, and help[].
+	if axiFromContext(cmd.Context()) {
+		return writeAXIResult(cmd.OutOrStdout(), skillExportAXIResult(dest, written))
+	}
+
 	out := cmd.OutOrStdout()
 	// Name the version: the exported tree is the copy embedded in THIS binary,
 	// which is only the repo's skills/atcr/ when the two were built from the same
@@ -247,6 +263,30 @@ func runSkillExport(cmd *cobra.Command, _ []string) error {
 	}
 	_, err = fmt.Fprintf(out, "Point your agent at %s, or restart it if it indexes skills at startup.\n", dest)
 	return err
+}
+
+// skillExportAXIResult is `atcr skill export`'s receipt: the destination and
+// the embedded version, one {path, action} row per file written, and help[].
+func skillExportAXIResult(dest string, written map[string]bool) axiResult {
+	names := make([]string, 0, len(written))
+	for name := range written {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	files := make([]setupFile, 0, len(names))
+	for _, name := range names {
+		files = append(files, setupFile{path: filepath.Join(dest, filepath.FromSlash(name)), action: "written"})
+	}
+	return axiResult{
+		Summary: []toon.Field{
+			{Key: "dest", Value: dest},
+			{Key: "version", Value: atcrVersion()},
+		},
+		List:      true,
+		Items:     setupRows(files),
+		EmptyHelp: "re-run atcr skill export --force to write the embedded skill tree",
+		Help:      renderSuggestions(suggestSkillExport, invocation{}),
+	}
 }
 
 // warnStaleSkillFiles reports anything in dest that this export did not write.

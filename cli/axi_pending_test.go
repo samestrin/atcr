@@ -16,13 +16,6 @@ var axiPending = map[string][]string{
 		"atcr models refresh",
 		"atcr trust",
 	},
-	// setup: epic 165.2 T3.
-	"setup": {
-		"atcr init",
-		"atcr quickstart",
-		"atcr skill",
-		"atcr skill export",
-	},
 	// personas: epic 165.2.1 T1.
 	"personas": {
 		"atcr personas list",
