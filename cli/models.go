@@ -11,6 +11,7 @@ import (
 
 	commpersonas "github.com/samestrin/atcr/internal/personas"
 	"github.com/spf13/cobra"
+	toon "github.com/toon-format/toon-go"
 )
 
 // driftFoundError signals that `models check` found one or more drift,
@@ -49,13 +50,59 @@ func newModelsCmd() *cobra.Command {
 			"against a checked-in catalog snapshot — read-only, deterministic, and with\n" +
 			"no network I/O in its default path.",
 		Args: usageArgs(cobra.NoArgs),
-		// Bare `atcr models` prints help (exit 0); RunE keeps exit-code mapping
-		// centralized in main(), matching the personas parent command.
-		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
+		// Bare `atcr models` prints help (exit 0) on the human path; on the agent
+		// path it lists the installed community model bindings (epic 165.2 T2).
+		// RunE keeps exit-code mapping centralized in main(), matching the personas
+		// parent command.
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if axiFromContext(cmd.Context()) {
+				return runModelsListAXI(cmd)
+			}
+			return cmd.Help()
+		},
 	}
+	markAXIDefault(cmd)
 	cmd.AddCommand(newModelsCheckCmd())
 	cmd.AddCommand(newModelsRefreshCmd())
 	return cmd
+}
+
+// runModelsListAXI is the agent-path bare `atcr models`: a read-only listing of
+// the installed community personas' resolved model locks (name, model), the
+// same enumeration `models check` compares — no catalog snapshot and no network.
+// A per-persona read failure is surfaced on stderr and excluded, like check.
+// It always exits 0; the empty state names how to install a persona.
+func runModelsListAXI(cmd *cobra.Command) error {
+	dir, err := personasDir()
+	if err != nil {
+		return usageError(err)
+	}
+	projectDir := filepath.Join(".atcr", "personas")
+	metas, listErr := commpersonas.ListTiers(projectDir, dir)
+	if listErr != nil {
+		_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "warning: %v\n", listErr)
+	}
+	items := make([]toon.Object, 0, len(metas))
+	for _, m := range metas {
+		if m.Source != "community" || !commpersonas.IsCommunityInstalled(dir, m.Name) {
+			continue
+		}
+		lock, err := commpersonas.LoadLock(dir, m.Name)
+		if err != nil {
+			_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "%v\n", err)
+			continue
+		}
+		items = append(items, toon.NewObject(
+			toon.Field{Key: "name", Value: lock.Name},
+			toon.Field{Key: "model", Value: lock.Model},
+		))
+	}
+	return writeAXIResult(cmd.OutOrStdout(), axiResult{
+		List:      true,
+		Items:     items,
+		EmptyHelp: "atcr personas install <name>",
+		Help:      renderSuggestions(suggestModels, invocation{}),
+	})
 }
 
 // defaultSnapshotOutput is where `atcr models refresh` writes by default: the
@@ -80,7 +127,7 @@ func newModelsRefreshCmd() *cobra.Command {
 		RunE: runModelsRefresh,
 	}
 	cmd.Flags().String("output", "", "path to write the snapshot (default: "+defaultSnapshotOutput+")")
-	return cmd
+	return markAXIDefault(cmd)
 }
 
 func runModelsRefresh(cmd *cobra.Command, _ []string) error {
@@ -133,6 +180,12 @@ func runModelsRefresh(cmd *cobra.Command, _ []string) error {
 		return usageError(fmt.Errorf("writing catalog snapshot to %s: %w", output, err))
 	}
 
+	if axiFromContext(cmd.Context()) {
+		return writeAXIResult(cmd.OutOrStdout(), axiResult{
+			Summary: []toon.Field{{Key: "wrote", Value: len(models)}, {Key: "output", Value: output}},
+			Help:    renderSuggestions(suggestModelsRefresh, invocation{}),
+		})
+	}
 	_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Wrote %d models to %s\n", len(models), output)
 	return nil
 }
@@ -168,7 +221,7 @@ func newModelsCheckCmd() *cobra.Command {
 		RunE: runModelsCheck,
 	}
 	cmd.Flags().Bool("json", false, "emit machine-readable JSON (one object per condition)")
-	return cmd
+	return markAXIDefault(cmd)
 }
 
 func runModelsCheck(cmd *cobra.Command, args []string) error {
@@ -244,6 +297,10 @@ func runModelsCheck(cmd *cobra.Command, args []string) error {
 		// (DriftFinding is always encodable); the only possible error is an
 		// unrecoverable stdout write, which is not a usage/command failure.
 		_ = renderDriftJSON(cmd.OutOrStdout(), findings)
+	} else if axiFromContext(cmd.Context()) {
+		// Same identical-exit-code contract: a stdout write error is ignored so
+		// the exit code stays derived purely from the findings (epic 165.2 T2).
+		_ = writeAXIResult(cmd.OutOrStdout(), modelsCheckAXIResult(findings, checked, filter))
 	} else {
 		renderDriftText(cmd.OutOrStdout(), findings, checked, filter)
 	}
@@ -252,6 +309,42 @@ func runModelsCheck(cmd *cobra.Command, args []string) error {
 		return &driftFoundError{n: len(findings)}
 	}
 	return nil
+}
+
+// modelsCheckAXIResult builds the agent-path drift result: one row per finding
+// with the minimal default fields (persona, condition, current_slug,
+// suggested_slug, expiration_date); the advisory family/channel context stays
+// behind --json. `checked` records how many locks were compared, so the empty
+// state is definitive: no community personas, a name filter that matched none,
+// or a clean check each carry their own help[] line (epic 165.2 T2).
+func modelsCheckAXIResult(findings []commpersonas.DriftFinding, checked int, filter string) axiResult {
+	items := make([]toon.Object, 0, len(findings))
+	for _, f := range findings {
+		items = append(items, toon.NewObject(
+			toon.Field{Key: "persona", Value: f.Persona},
+			toon.Field{Key: "condition", Value: f.Condition},
+			toon.Field{Key: "current_slug", Value: f.CurrentSlug},
+			toon.Field{Key: "suggested_slug", Value: f.SuggestedSlug},
+			toon.Field{Key: "expiration_date", Value: f.ExpirationDate},
+		))
+	}
+	r := axiResult{
+		Failed:  len(findings) > 0,
+		Summary: []toon.Field{{Key: "checked", Value: checked}},
+		List:    true,
+		Items:   items,
+	}
+	switch {
+	case len(findings) > 0:
+		r.Help = renderSuggestions(suggestModelsCheckDrift, invocation{})
+	case checked == 0 && filter != "":
+		r.EmptyHelp = "atcr personas list"
+	case checked == 0:
+		r.EmptyHelp = "atcr personas install <name>"
+	default:
+		r.EmptyHelp = "atcr review"
+	}
+	return r
 }
 
 // renderDriftText writes one line per finding, or an explicit non-empty

@@ -6,16 +6,6 @@ package cli
 // that covers a group deletes its own entry and no two tasks edit one line.
 // 165.2.1 T5 leaves the map empty.
 var axiPending = map[string][]string{
-	// diagnostics: epic 165.2 T2.
-	"diagnostics": {
-		"atcr config set",
-		"atcr config reset-install-id",
-		"atcr doctor",
-		"atcr models",
-		"atcr models check",
-		"atcr models refresh",
-		"atcr trust",
-	},
 	// personas: epic 165.2.1 T1.
 	"personas": {
 		"atcr personas list",

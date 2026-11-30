@@ -124,6 +124,14 @@ var axiModeCommands = []string{
 	"debt group",
 	"debt validate",
 	"report",
+	// diagnostics (epic 165.2 T2): annotation-default, no --axi flag.
+	"config set",
+	"config reset-install-id",
+	"doctor",
+	"models",
+	"models check",
+	"models refresh",
+	"trust",
 }
 
 // axiDefaultModeCommands are the commands marked with markAXIDefault (epic
@@ -182,8 +190,8 @@ func TestOutputMode_EachAXICommand(t *testing.T) {
 // ATCR_FORMAT=text, is still AXI; the commands that own --axi keep it.
 func TestOutputMode_ExplicitAXIBeatsTheDefault(t *testing.T) {
 	for _, path := range axiModeCommands {
-		if path == "report" {
-			continue // report selects AXI with --format axi, not --axi
+		if !commandHasAXIFlag(path) {
+			continue // annotation-default commands (report, diagnostics) select AXI without an --axi flag
 		}
 		t.Run(strings.TrimSpace("atcr "+path), func(t *testing.T) {
 			isolate(t)
@@ -201,6 +209,18 @@ func TestOutputMode_ExplicitAXIBeatsTheDefault(t *testing.T) {
 	}
 }
 
+// commandHasAXIFlag reports whether the command at path owns an --axi flag.
+// Annotation-default commands (report's --format axi, the diagnostics group's
+// markAXIDefault) select AXI without one, so the explicit --axi test skips them.
+func commandHasAXIFlag(path string) bool {
+	root := NewRootCmd()
+	if path == "" {
+		return root.Flags().Lookup("axi") != nil
+	}
+	c, _, err := root.Find(strings.Fields(path))
+	return err == nil && c.Flags().Lookup("axi") != nil
+}
+
 // TestOutputMode_AXIAndHumanAreExclusive: both flags at once is a usage error.
 func TestOutputMode_AXIAndHumanAreExclusive(t *testing.T) {
 	isolate(t)
@@ -215,9 +235,9 @@ func TestOutputMode_AXIAndHumanAreExclusive(t *testing.T) {
 // TestOutputMode_CommandsWithoutAXIModeKeepText: a command with no AXI mode is
 // never flipped, on a pipe or under an agent marker, and accepts --human.
 func TestOutputMode_CommandsWithoutAXIModeKeepText(t *testing.T) {
-	// history left this list in epic 165.2 T4 and debt list in T5: both now
-	// have an AXI mode and are in axiDefaultModeCommands above.
-	for _, path := range []string{"doctor", "personas list", "debt report"} {
+	// doctor left this list in epic 165.2 T2, history in T4 and debt list in
+	// T5: all three now have an AXI mode and are in axiDefaultModeCommands above.
+	for _, path := range []string{"personas list", "debt report"} {
 		t.Run(path, func(t *testing.T) {
 			isolate(t)
 			clearOutputModeEnv(t)

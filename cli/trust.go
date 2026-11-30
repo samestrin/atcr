@@ -8,6 +8,7 @@ import (
 
 	"github.com/samestrin/atcr/internal/registry"
 	"github.com/spf13/cobra"
+	toon "github.com/toon-format/toon-go"
 )
 
 // newTrustCmd builds `atcr trust`: review and authorize the providers a project
@@ -32,19 +33,27 @@ func newTrustCmd() *cobra.Command {
 		RunE: runTrust,
 	}
 	cmd.Flags().Bool("all", false, "authorize every project-defined provider")
-	return cmd
+	return markAXIDefault(cmd)
 }
 
 // runTrust lists or authorizes project-defined providers. Configuration
 // problems map to exit 2.
 func runTrust(cmd *cobra.Command, args []string) error {
 	all, _ := cmd.Flags().GetBool("all")
+	axi := axiFromContext(cmd.Context())
 
 	pr, err := registry.LoadProjectRegistry(registry.DefaultProjectRegistryPath("."))
 	if err != nil {
 		return usageError(err)
 	}
 	if pr == nil || len(pr.Providers) == 0 {
+		if axi {
+			return writeAXIResult(cmd.OutOrStdout(), axiResult{
+				List:      true,
+				EmptyHelp: "define providers in .atcr/registry.yaml",
+				Help:      renderSuggestions(suggestTrust, invocation{}),
+			})
+		}
 		_, _ = fmt.Fprintln(cmd.OutOrStdout(), "No project-defined providers in .atcr/registry.yaml.")
 		return nil
 	}
@@ -61,6 +70,9 @@ func runTrust(cmd *cobra.Command, args []string) error {
 
 	// No selection → list status and exit.
 	if !all && len(args) == 0 {
+		if axi {
+			return writeAXIResult(cmd.OutOrStdout(), trustListAXIResult(pr, store))
+		}
 		listProjectProviders(cmd, pr, store)
 		return nil
 	}
@@ -86,24 +98,78 @@ func runTrust(cmd *cobra.Command, args []string) error {
 	}
 
 	var trusted int
+	items := make([]toon.Object, 0, len(want))
 	for _, name := range want {
 		p := pr.Providers[name]
 		if store.IsTrusted(p) {
-			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "already trusted: %s\n", name)
+			if axi {
+				items = append(items, trustRow(name, "action", "already_trusted"))
+			} else {
+				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "already trusted: %s\n", name)
+			}
 			continue
 		}
-		_, _ = fmt.Fprintf(cmd.OutOrStdout(),
-			"trusting %s → base_url=%s  api_key_env=%s\n", name, p.BaseURL, p.APIKeyEnv)
+		if !axi {
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(),
+				"trusting %s → base_url=%s  api_key_env=%s\n", name, p.BaseURL, p.APIKeyEnv)
+		}
 		store.Trust(name, p)
 		trusted++
+		if axi {
+			items = append(items, trustRow(name, "action", "trusted"))
+		}
 	}
 	if trusted > 0 {
 		if err := store.Save(); err != nil {
 			return usageError(err)
 		}
-		_, _ = fmt.Fprintf(cmd.OutOrStdout(), "wrote %d new trust entr%s to %s\n", trusted, plural(trusted), storePath)
+		if !axi {
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "wrote %d new trust entr%s to %s\n", trusted, plural(trusted), storePath)
+		}
+	}
+	if axi {
+		// The authorize receipt: one row per selected provider with the action
+		// taken. No base_url or key value rides in a row (epic 165.2 T2).
+		return writeAXIResult(cmd.OutOrStdout(), axiResult{
+			List:      true,
+			Items:     items,
+			EmptyHelp: "define providers in .atcr/registry.yaml",
+			Help:      renderSuggestions(suggestTrust, invocation{}),
+		})
 	}
 	return nil
+}
+
+// trustRow is one AXI trust row: the provider name and a second field — its
+// trust status (list) or the action taken (authorize). The credential-bearing
+// base_url and the key value never ride in a row; the human table keeps them
+// behind --human.
+func trustRow(name, field, value string) toon.Object {
+	return toon.NewObject(
+		toon.Field{Key: "name", Value: name},
+		toon.Field{Key: field, Value: value},
+	)
+}
+
+// trustListAXIResult builds the agent-path trust listing: one row per project
+// provider with its trusted/untrusted status. Reached only with providers
+// present (the empty case returns earlier), so the list is populated.
+func trustListAXIResult(pr *registry.ProjectRegistry, store *registry.TrustStore) axiResult {
+	names := sortedProviderNames(pr)
+	items := make([]toon.Object, 0, len(names))
+	for _, name := range names {
+		status := "untrusted"
+		if store.IsTrusted(pr.Providers[name]) {
+			status = "trusted"
+		}
+		items = append(items, trustRow(name, "status", status))
+	}
+	return axiResult{
+		List:      true,
+		Items:     items,
+		EmptyHelp: "define providers in .atcr/registry.yaml",
+		Help:      renderSuggestions(suggestTrust, invocation{}),
+	}
 }
 
 // listProjectProviders prints each project provider with its endpoint and a
