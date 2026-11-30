@@ -122,15 +122,14 @@ func TestAXICoverage_StubCommand(t *testing.T) {
 // entry is deleted.
 func TestAXICoverage_CoveredCommandLeavesItsList(t *testing.T) {
 	root := NewRootCmd()
-	// init is still on the gap list (setup, epic 165.2 T3); range is a written
-	// exception. (doctor graduated off the gap list in epic 165.2 T2.)
+	// range is a written exception. (doctor graduated off the gap list in epic
+	// 165.2 T2 and init in T3, so neither is still listed.)
 	for _, c := range root.Commands() {
-		if c.Name() == "init" || c.Name() == "range" {
+		if c.Name() == "range" {
 			markAXIDefault(c)
 		}
 	}
 	assert.Equal(t, []string{
-		"atcr init: has an AXI mode; delete it from axiExceptions or axiPending",
 		"atcr range: has an AXI mode; delete it from axiExceptions or axiPending",
 	}, axiCoverageViolations(root))
 }
