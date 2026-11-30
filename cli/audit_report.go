@@ -7,6 +7,8 @@ import (
 
 	"github.com/samestrin/atcr/internal/audit"
 	"github.com/spf13/cobra"
+
+	toon "github.com/toon-format/toon-go"
 )
 
 // newAuditReportCmd builds `atcr audit-report --pr <n>`: read the append-only
@@ -21,7 +23,7 @@ func newAuditReportCmd() *cobra.Command {
 		RunE:  runAuditReport,
 	}
 	cmd.Flags().Int("pr", 0, "pull-request number to report on (required)")
-	return cmd
+	return markAXIDefault(cmd)
 }
 
 func runAuditReport(cmd *cobra.Command, _ []string) error {
@@ -55,6 +57,31 @@ func runAuditReport(cmd *cobra.Command, _ []string) error {
 		return usageError(fmt.Errorf("no audit records found for PR #%d — run 'atcr review --pr %d' first, or verify the PR number", pr, pr))
 	}
 
+	// The agent-path default (epic 165.2 T4): one row per recorded run with the
+	// minimal default fields (the per-severity breakdown stays in the human
+	// report). An unknown PR is the exit-2 failure above, never an empty list.
+	if axiFromContext(cmd.Context()) {
+		items := make([]toon.Object, 0, len(forPR))
+		for _, r := range forPR {
+			total := 0
+			for _, n := range r.Findings {
+				total += n
+			}
+			items = append(items, toon.NewObject(
+				toon.Field{Key: "ts", Value: r.Timestamp.UTC().Format(time.RFC3339)},
+				toon.Field{Key: "base", Value: r.Base},
+				toon.Field{Key: "head", Value: r.Head},
+				toon.Field{Key: "findings", Value: total},
+			))
+		}
+		return writeAXIResult(cmd.OutOrStdout(), axiResult{
+			Summary:   []toon.Field{{Key: "pr", Value: pr}},
+			List:      true,
+			Items:     items,
+			EmptyHelp: fmt.Sprintf("atcr review --pr %d", pr),
+			Help:      renderSuggestions(suggestAuditReport, invocation{}),
+		})
+	}
 	_, _ = fmt.Fprint(cmd.OutOrStdout(), audit.RenderReport(forPR, pr, time.Now()))
 	return nil
 }

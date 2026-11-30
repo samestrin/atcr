@@ -7,6 +7,8 @@ import (
 
 	"github.com/samestrin/atcr/internal/history"
 	"github.com/spf13/cobra"
+
+	toon "github.com/toon-format/toon-go"
 )
 
 // defaultHistorySinceFlag is the query window used when --since is omitted: wide
@@ -43,7 +45,7 @@ func newHistoryCmd() *cobra.Command {
 	cmd.Flags().String("package", "", "only include findings whose package is at or under this path prefix (e.g. internal/registry)")
 	cmd.Flags().String("prune", "", "DELETE monthly shards older than this retention horizon before reporting (e.g. 24w, 365d, 6m); minimum 28d, no default")
 	addJSONFlag(cmd)
-	return cmd
+	return markAXIDefault(cmd)
 }
 
 // minPruneHorizon is the shortest retention horizon --prune accepts. The unit
@@ -115,9 +117,23 @@ func runHistory(cmd *cobra.Command, _ []string) error {
 
 	out := cmd.OutOrStdout()
 	asJSON := boolFlag(cmd, "json")
+	// The agent-path default (epic 165.2 T4): TOON on stdout through the shared
+	// result layer. An explicit --json already resolved the mode to human, so
+	// the JSON branch below is untouched.
+	axi := axiFromContext(cmd.Context())
 	// notice prints an empty-result message: on stdout for the table, on stderr
-	// under --json, where stdout is followed by an empty table instead.
-	notice := func(format string, a ...any) error {
+	// under --json, where stdout is followed by an empty table instead. In AXI
+	// mode it is the definitive empty state: count: 0 and a help[] line on how
+	// to get data (emptyHelp), never silence.
+	notice := func(emptyHelp, format string, a ...any) error {
+		if axi {
+			return writeAXIResult(out, axiResult{
+				Summary:   []toon.Field{{Key: "window", Value: raw}, {Key: "total", Value: 0}},
+				List:      true,
+				EmptyHelp: emptyHelp,
+				Help:      renderSuggestions(suggestHistory, invocation{}),
+			})
+		}
 		if !asJSON {
 			_, _ = fmt.Fprintf(out, format, a...)
 			return nil
@@ -179,7 +195,7 @@ func runHistory(cmd *cobra.Command, _ []string) error {
 	// After a prune the hint is suppressed outright: "run atcr review first"
 	// directly under "pruned 4 shard(s)" would contradict the line above it.
 	if len(recs) == 0 && !pruned && !history.HasAny(history.ShardDir(root), history.LegacyLedgerPath(root)) {
-		return notice("no history recorded yet — run 'atcr review' first\n")
+		return notice("atcr review", "no history recorded yet — run 'atcr review' first\n")
 	}
 
 	filtered := history.Filter(recs, since, pkg, now)
@@ -188,11 +204,36 @@ func runHistory(cmd *cobra.Command, _ []string) error {
 		if strings.TrimSpace(pkg) != "" {
 			scope = fmt.Sprintf("package %q within the selected window", strings.TrimSpace(pkg))
 		}
-		return notice("no history for %s\n", scope)
+		return notice("atcr history --since all", "no history for %s\n", scope)
 	}
 
 	if asJSON {
 		return writeJSON(out, history.BuildTable(filtered))
+	}
+	if axi {
+		// One row per package with the minimal default fields: the four
+		// canonical severity counts and the row total (which also counts any
+		// non-canonical severity; the full per-column breakdown stays behind
+		// --json). No cap applies, so every row is rendered.
+		tbl := history.BuildTable(filtered)
+		items := make([]toon.Object, 0, len(tbl.Rows))
+		for _, row := range tbl.Rows {
+			items = append(items, toon.NewObject(
+				toon.Field{Key: "package", Value: row.Package},
+				toon.Field{Key: "critical", Value: row.Counts["CRITICAL"]},
+				toon.Field{Key: "high", Value: row.Counts["HIGH"]},
+				toon.Field{Key: "medium", Value: row.Counts["MEDIUM"]},
+				toon.Field{Key: "low", Value: row.Counts["LOW"]},
+				toon.Field{Key: "total", Value: row.Total},
+			))
+		}
+		return writeAXIResult(out, axiResult{
+			Summary:   []toon.Field{{Key: "window", Value: raw}, {Key: "total", Value: tbl.Total}},
+			List:      true,
+			Items:     items,
+			EmptyHelp: "atcr history --since all",
+			Help:      renderSuggestions(suggestHistory, invocation{}),
+		})
 	}
 	_, _ = fmt.Fprint(out, history.RenderTable(filtered))
 	return nil

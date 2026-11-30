@@ -14,6 +14,8 @@ import (
 
 	"github.com/samestrin/atcr/internal/scorecard"
 	"github.com/spf13/cobra"
+
+	toon "github.com/toon-format/toon-go"
 )
 
 // newScorecardCmd builds `atcr scorecard [id-or-path]`: render the per-reviewer
@@ -33,7 +35,7 @@ func newScorecardCmd() *cobra.Command {
 		RunE: runScorecard,
 	}
 	addJSONFlag(cmd)
-	return cmd
+	return markAXIDefault(cmd)
 }
 
 // scorecardJSON is the `scorecard --json` document: the run the records were
@@ -89,6 +91,30 @@ func runScorecard(cmd *cobra.Command, args []string) error {
 
 	if boolFlag(cmd, "json") {
 		return writeJSON(cmd.OutOrStdout(), scorecardJSON{RunID: found, Reviewers: scorecardRows(reviewers)})
+	}
+	// The agent-path default (epic 165.2 T4): the same rows the table renders,
+	// with the minimal default fields; cost, latency and the verification
+	// columns stay behind --json and the human table. No records is the exit-1
+	// failure above, never an empty list.
+	if axiFromContext(cmd.Context()) {
+		rows := scorecardRows(reviewers)
+		items := make([]toon.Object, 0, len(rows))
+		for _, r := range rows {
+			items = append(items, toon.NewObject(
+				toon.Field{Key: "reviewer", Value: r.Reviewer},
+				toon.Field{Key: "model", Value: r.Model},
+				toon.Field{Key: "findings_raised", Value: r.FindingsRaised},
+				toon.Field{Key: "findings_corroborated", Value: r.FindingsCorroborated},
+				toon.Field{Key: "corroboration_rate", Value: r.CorroborationRate},
+			))
+		}
+		return writeAXIResult(cmd.OutOrStdout(), axiResult{
+			Summary:   []toon.Field{{Key: "run_id", Value: found}},
+			List:      true,
+			Items:     items,
+			EmptyHelp: "atcr reconcile",
+			Help:      renderSuggestions(suggestScorecard, invocation{}),
+		})
 	}
 	return renderScorecard(cmd.OutOrStdout(), reviewers)
 }
