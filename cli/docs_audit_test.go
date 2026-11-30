@@ -3540,6 +3540,28 @@ func axiPendingList(section string) []string {
 	return errs
 }
 
+// readmeAXIListErrors returns guard (c)'s errors for one README body: the
+// Agent consumption command list matches the compiled tree both directions, and
+// the "Not yet TOON" subsection matches axiPending both ways. A missing
+// subsection is an error while axiPending is non-empty, so deleting it cannot
+// pass silently.
+func readmeAXIListErrors(readme string) []string {
+	section, ok := markdownSection(readme, regexp.MustCompile(`^Agent consumption`))
+	if !ok {
+		return []string{"README.md has no `## Agent consumption` section"}
+	}
+	listedSection, pendingSection, hasPending := splitPendingSubsection(section)
+	errs, listed, listedReportAXI := axiListForward(listedSection)
+	errs = append(errs, axiListOmissions(listed, listedReportAXI)...)
+	if !hasPending && len(axiPending) > 0 {
+		errs = append(errs, "README is missing the \"Not yet TOON\" section while axiPending is non-empty")
+	}
+	if hasPending {
+		errs = append(errs, axiPendingList(pendingSection)...)
+	}
+	return errs
+}
+
 // TestReadmeAXICommandListMatchesCompiledTree is guard (c): the README Agent
 // consumption section's --axi command list matches the compiled command tree
 // in both directions. The "Not yet TOON" subsection is checked against the
@@ -3551,19 +3573,47 @@ func TestReadmeAXICommandListMatchesCompiledTree(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read README.md: %v", err)
 	}
-	section, ok := markdownSection(string(b), regexp.MustCompile(`^Agent consumption`))
-	if !ok {
-		t.Fatal("README.md has no `## Agent consumption` section")
-	}
-	listedSection, pendingSection, hasPending := splitPendingSubsection(section)
-	errs, listed, listedReportAXI := axiListForward(listedSection)
-	errs = append(errs, axiListOmissions(listed, listedReportAXI)...)
-	if hasPending {
-		errs = append(errs, axiPendingList(pendingSection)...)
-	}
-	for _, e := range errs {
+	for _, e := range readmeAXIListErrors(string(b)) {
 		t.Errorf("%s", e)
 	}
+}
+
+// TestReadmeAXICommandListRequiresPendingSection is the mutation test for the
+// guard against silent drift: deleting the real "Not yet TOON" section from a
+// copy of README must fail the guard while axiPending is non-empty.
+func TestReadmeAXICommandListRequiresPendingSection(t *testing.T) {
+	root := repoRootDir(t)
+	b, err := os.ReadFile(filepath.Join(root, "README.md"))
+	require.NoError(t, err)
+	readme := string(b)
+	require.Empty(t, readmeAXIListErrors(readme))
+
+	section, ok := markdownSection(readme, regexp.MustCompile(`^Agent consumption`))
+	require.True(t, ok)
+	_, _, has := splitPendingSubsection(section)
+	require.True(t, has, "README must have the pending section")
+
+	rePending := regexp.MustCompile(`^### Not yet TOON`)
+	var kept []string
+	skipping := false
+	for _, ln := range strings.Split(section, "\n") {
+		if rePending.MatchString(ln) {
+			skipping = true
+			continue
+		}
+		if skipping && strings.HasPrefix(ln, "### ") {
+			skipping = false
+		}
+		if !skipping {
+			kept = append(kept, ln)
+		}
+	}
+	trimmedSection := strings.Join(kept, "\n")
+	require.NotEqual(t, section, trimmedSection, "the pending section must be removable")
+	trimmed := strings.Replace(readme, section, trimmedSection, 1)
+	errs := readmeAXIListErrors(trimmed)
+	require.NotEmpty(t, errs)
+	require.Contains(t, strings.Join(errs, "\n"), "missing the \"Not yet TOON\" section")
 }
 
 // TestSplitPendingSubsection pins the splitter both ways: the pending body is
