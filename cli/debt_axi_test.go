@@ -140,6 +140,24 @@ func TestDebtAXI_ListEmptySaysSo(t *testing.T) {
 	assert.Equal(t, "atcr review", help[0], "the empty state says how to get data")
 }
 
+// A store whose committed conversion cannot be finished keeps the note on
+// stderr, as the --json branch does: stdout stays one TOON document, and the
+// "some items may be counted twice" warning is not lost on the agent path
+// (review of PR #1027: deleting the stderr branch left the suite green).
+func TestDebtAXI_ListUnfinishedConversionNoteOnStderr(t *testing.T) {
+	isolate(t)
+	clearOutputModeEnv(t)
+	dir := unfinishableConversion(t)
+	code, stdout, stderr := mainPiped(t, "debt", "list", "--store", dir)
+	require.Equal(t, 0, code, "stderr: %s", stderr)
+	m := decodeAXI(t, stdout)
+	assert.Equal(t, true, m["ok"])
+	assert.EqualValues(t, 4, m["count"], "the store is read as it stands")
+	assert.Contains(t, stderr, "could not be finished, so some items may be counted twice")
+	assert.Contains(t, stderr, "atcr debt convert")
+	assert.NotContains(t, stdout, "could not be finished", "stdout stays one TOON document")
+}
+
 func TestDebtAXI_ListErrorIsStructured(t *testing.T) {
 	isolate(t)
 	clearOutputModeEnv(t)
@@ -237,6 +255,9 @@ func TestDebtAXI_AddPipedWithoutFlagsIsUsageErrorNeverPrompt(t *testing.T) {
 	assert.Empty(t, stderr)
 	doc := errorDoc(t, stdout, 2)
 	assert.Contains(t, doc["message"], "missing required flags")
+	// The AXI hint names the mode, not a route this invocation does not have.
+	assert.Contains(t, doc["message"], "the agent output mode never prompts")
+	assert.NotContains(t, doc["message"], "interactive terminal")
 	assert.NotContains(t, stdout, "Severity (", "no prompt ever reaches stdout")
 
 	// Even with a terminal on stdin, the AXI surface does not prompt.
@@ -246,6 +267,8 @@ func TestDebtAXI_AddPipedWithoutFlagsIsUsageErrorNeverPrompt(t *testing.T) {
 	assert.Empty(t, stderr)
 	doc = errorDoc(t, stdout, 2)
 	assert.Contains(t, doc["message"], "missing required flags")
+	assert.Contains(t, doc["message"], "the agent output mode never prompts")
+	assert.NotContains(t, doc["message"], "interactive terminal")
 	assert.NotContains(t, stdout, "Severity (")
 
 	// Partial flags on the AXI path name the missing ones; no wizard either.
@@ -438,6 +461,7 @@ func TestDebtAXI_LockAndUnlock(t *testing.T) {
 	m = decodeAXI(t, stdout)
 	assert.Equal(t, true, m["ok"])
 	assert.EqualValues(t, 1, m["count"])
+	assert.NotContains(t, m, "remote", "an unlock receipt names no remote")
 	rows = axiItems(t, m)
 	require.Len(t, rows, 1)
 	assert.Equal(t, id, rows[0]["id"])
