@@ -220,7 +220,7 @@ A command with an AXI view picks it per invocation, first matching rule below:
 4. An agent harness marker (`CLAUDECODE`, `CODEX` or `OPENCODE`) is set: AXI, even on a terminal.
 5. stdout is not a terminal (a pipe, a redirect, a captured subprocess): AXI.
 
-An explicit `--axi` is therefore no longer needed in a script or agent, but it remains supported. `--human` or `ATCR_FORMAT=text` brings back the human output anywhere, and `report` also accepts `--format text` as an alias of `md` for one invocation. Commands without an AXI rendering keep their text, JSON or protocol output and are listed under [Written exceptions](#written-exceptions).
+An explicit `--axi` is therefore no longer needed in a script or agent, but it remains supported. `--human` or `ATCR_FORMAT=text` brings back the human output anywhere, and `report` also accepts `--format text` as an alias of `md` for one invocation. Commands without an AXI rendering keep their text, JSON or protocol output. Two groups do not default to TOON yet: the deliberate [Written exceptions](#written-exceptions), and the commands still waiting on epic 165.2.1 under [Not yet TOON](#not-yet-toon-epic-16521).
 
 Explicit AXI spelling on:
 
@@ -264,7 +264,7 @@ Every other command with an AXI rendering takes it from the agent-path default a
 
 ### Written exceptions
 
-A command here has no TOON rendering. Each exception has a reason, and the same list (with the same reasons) is in [docs/agentic-consumption.md](docs/agentic-consumption.md#written-exceptions).
+A command here has no TOON rendering and none is planned. Each exception has a reason, and the same list (with the same reasons) is in [docs/agentic-consumption.md](docs/agentic-consumption.md#written-exceptions). This is not the whole set of commands that print text when piped: the part-2 commands below are not migrated yet either.
 
 - `atcr completion` — cobra's shell-script generator; the script is the output.
 - `atcr help` and `--help` — cobra help text; the AXI answer to "what can I do" is the no-argument home view and each command's `help[]`.
@@ -275,6 +275,32 @@ A command here has no TOON rendering. Each exception has a reason, and the same 
 - `atcr version` — prints the bare version string in both modes.
 - Document-producing output — `atcr report --format md|sarif|checklist`, `atcr debt report`, `atcr debt dashboard`, `atcr leaderboard export` and `atcr benchmark export`: the document is the product and has its own schema (SARIF, Markdown, the public submission JSON); a TOON wrapper would break its consumers.
 - Group commands with no output of their own — `atcr benchmark`, `atcr config`, `atcr debt` and `atcr personas` print cobra help when run bare.
+
+### Not yet TOON (epic 165.2.1)
+
+These commands still print their text output when piped, exactly as they did before epic 165.2, because part 2 (epic 165.2.1) covers them. They are not written exceptions — they are scheduled work, tracked by the gap list `axiPending` in `cli/axi_pending_test.go` — so an agent that needs structured output from one of them must parse the text until that part lands:
+
+- `atcr personas list`
+- `atcr personas search`
+- `atcr personas install`
+- `atcr personas remove`
+- `atcr personas test`
+- `atcr personas submit`
+- `atcr personas upgrade`
+- `atcr benchmark verify`
+- `atcr benchmark run`
+- `atcr benchmark fit`
+- `atcr github`
+- `atcr diff-smell`
+- `atcr dedupe`
+- `atcr debt import`
+- `atcr debt sync-outcomes`
+- `atcr debt compact`
+- `atcr debt convert`
+- `atcr debt backfill-justifications`
+- `atcr debt recluster`
+
+Epic 165.2.1 removes this section and moves each command into the list above.
 
 ### Errors in AXI mode
 

@@ -3485,9 +3485,66 @@ func axiListOmissions(listed map[string]bool, listedReportAXI bool) []string {
 	return errs
 }
 
+// splitPendingSubsection removes the README's "Not yet TOON" subsection from
+// the Agent consumption section and returns its body. The part-2 gap list is
+// checked separately: those commands intentionally have no AXI mode yet, so
+// leaving them in the forward list walk would reject them.
+func splitPendingSubsection(section string) (rest, pending string, ok bool) {
+	var restLines, pendingLines []string
+	inPending := false
+	for _, ln := range strings.Split(section, "\n") {
+		if strings.HasPrefix(ln, "### ") {
+			inPending = strings.HasPrefix(ln, "### Not yet TOON")
+			if inPending {
+				ok = true
+				continue
+			}
+		}
+		if inPending {
+			pendingLines = append(pendingLines, ln)
+		} else {
+			restLines = append(restLines, ln)
+		}
+	}
+	return strings.Join(restLines, "\n"), strings.Join(pendingLines, "\n"), ok
+}
+
+// axiPendingList checks the README's "Not yet TOON" subsection both ways:
+// every command it names is on the coverage guard's gap list (axiPending), every
+// gap-list command is named, and no unrelated command is claimed as pending.
+// axiPending is the source of truth that docs/axi-audit.md and
+// docs/agentic-consumption.md point at.
+func axiPendingList(section string) []string {
+	listed := map[string]bool{}
+	for _, tokens := range atcrInvocations(section, canonicalCommands()) {
+		listed[strings.Join(tokens, " ")] = true
+	}
+	want := map[string]bool{}
+	for _, cmds := range axiPending {
+		for _, p := range cmds {
+			want[strings.TrimPrefix(p, "atcr ")] = true
+		}
+	}
+	var errs []string
+	for p := range listed {
+		if !want[p] {
+			errs = append(errs, fmt.Sprintf("README `Not yet TOON` names `atcr %s`, which is not on the axiPending gap list", p))
+		}
+	}
+	for p := range want {
+		if !listed[p] {
+			errs = append(errs, fmt.Sprintf("axiPending lists `atcr %s` but the README `Not yet TOON` section omits it", p))
+		}
+	}
+	slices.Sort(errs)
+	return errs
+}
+
 // TestReadmeAXICommandListMatchesCompiledTree is guard (c): the README Agent
 // consumption section's --axi command list matches the compiled command tree
-// in both directions.
+// in both directions. The "Not yet TOON" subsection is checked against the
+// axiPending gap list instead, so a part-2 command can neither be claimed as
+// migrated nor silently dropped.
 func TestReadmeAXICommandListMatchesCompiledTree(t *testing.T) {
 	root := repoRootDir(t)
 	b, err := os.ReadFile(filepath.Join(root, "README.md"))
@@ -3498,11 +3555,62 @@ func TestReadmeAXICommandListMatchesCompiledTree(t *testing.T) {
 	if !ok {
 		t.Fatal("README.md has no `## Agent consumption` section")
 	}
-	errs, listed, listedReportAXI := axiListForward(section)
+	listedSection, pendingSection, hasPending := splitPendingSubsection(section)
+	errs, listed, listedReportAXI := axiListForward(listedSection)
 	errs = append(errs, axiListOmissions(listed, listedReportAXI)...)
+	if hasPending {
+		errs = append(errs, axiPendingList(pendingSection)...)
+	}
 	for _, e := range errs {
 		t.Errorf("%s", e)
 	}
+}
+
+// TestSplitPendingSubsection pins the splitter both ways: the pending body is
+// removed from the forward list and returned separately, a section without the
+// subsection is returned untouched, and the split stops at the next heading.
+func TestSplitPendingSubsection(t *testing.T) {
+	section := "Intro\n\n- `atcr doctor`\n\n### Not yet TOON (epic 165.2.1)\n\n- `atcr github`\n\n### Errors in AXI mode\n\nerror text\n"
+	rest, pending, ok := splitPendingSubsection(section)
+	require.True(t, ok)
+	require.Contains(t, rest, "`atcr doctor`")
+	require.NotContains(t, rest, "`atcr github`")
+	require.Contains(t, rest, "### Errors in AXI mode")
+	require.Contains(t, pending, "`atcr github`")
+	require.NotContains(t, pending, "error text")
+
+	plain := "Intro\n\n- `atcr doctor`\n"
+	rest, pending, ok = splitPendingSubsection(plain)
+	require.False(t, ok)
+	require.Equal(t, plain, rest)
+	require.Empty(t, pending)
+}
+
+// TestAXIPendingListValidation is the both-ways test for the pending list: the
+// real axiPending gap list passes verbatim, while a missing command, an extra
+// command and a command that already has an AXI mode each fail.
+func TestAXIPendingListValidation(t *testing.T) {
+	var lines []string
+	for _, cmds := range axiPending {
+		for _, p := range cmds {
+			lines = append(lines, "- `"+p+"`")
+		}
+	}
+	slices.Sort(lines)
+	require.Empty(t, axiPendingList(strings.Join(lines, "\n")))
+
+	missing := strings.Join(lines[1:], "\n")
+	errs := axiPendingList(missing)
+	require.NotEmpty(t, errs)
+	require.Contains(t, strings.Join(errs, "\n"), "README `Not yet TOON` section omits it")
+
+	extra := strings.Join(append(lines, "- `atcr doctor`"), "\n")
+	errs = axiPendingList(extra)
+	require.NotEmpty(t, errs)
+	require.Contains(t, strings.Join(errs, "\n"), "not on the axiPending gap list")
+
+	errs = axiPendingList("")
+	require.NotEmpty(t, errs, "an empty pending section must not pass when axiPending is non-empty")
 }
 
 // TestFileLineCitationValidation is the both-ways test for guard (a)'s

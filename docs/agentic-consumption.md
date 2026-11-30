@@ -33,9 +33,11 @@ pagination/truncation, and the stdout/stderr isolation guarantee.
    output stays the default.
 
 Only commands with an AXI rendering follow this mode; the others keep their text
-or JSON output and are listed under [Written exceptions](#written-exceptions).
-Every command in the [Invocation](#invocation) table below has an AXI rendering
-and takes this default on the agent path. `--axi` remains supported for a script
+or JSON output. Those are either the deliberate [Written
+exceptions](#written-exceptions) or the [Not yet TOON](#not-yet-toon-epic-16521)
+commands that part 2 (epic 165.2.1) has not migrated yet. Every command in the
+[Invocation](#invocation) table below has an AXI rendering and takes this
+default on the agent path. `--axi` remains supported for a script
 that wants AXI on a terminal, and `--human` or `ATCR_FORMAT=text` brings the
 human output back on any command. `report` also accepts `--format text` as an
 alias of `md`, so one report can ask for Markdown even on the agent path.
@@ -92,8 +94,10 @@ no flag of its own.
 
 ### Written exceptions
 
-These commands have no TOON rendering. Each exception has a reason, and the
-full command list that does default to TOON is the table above.
+These commands have no TOON rendering and none is planned. Each exception has a
+reason, and the full command list that does default to TOON is the table above.
+This is not the whole set of commands that print text when piped: the part-2
+commands below are not migrated yet either.
 
 - `atcr completion` — cobra's shell-script generator; the script is the output.
 - `atcr help` and `--help` — cobra help text; the AXI answer to "what can I do"
@@ -112,6 +116,23 @@ full command list that does default to TOON is the table above.
   consumers. They gain a TOON receipt only where they write a file.
 - Group commands with no output of their own — `atcr benchmark`, `atcr config`,
   `atcr debt` and `atcr personas` print cobra help when run bare.
+
+### Not yet TOON (epic 165.2.1)
+
+These commands still print their text output when piped, exactly as they did
+before epic 165.2, because part 2 (epic 165.2.1) covers them. They are not
+written exceptions — they are scheduled work, tracked by the gap list
+`axiPending` in `cli/axi_pending_test.go` — so an agent that needs structured
+output from one of them must parse the text until that part lands:
+
+- `atcr personas`: `list`, `search`, `install`, `remove`, `test`, `submit`,
+  `upgrade`
+- `atcr benchmark`: `verify`, `run`, `fit`
+- `atcr github`, `atcr diff-smell`, `atcr dedupe`
+- `atcr debt`: `import`, `sync-outcomes`, `compact`, `convert`,
+  `backfill-justifications`, `recluster`
+
+Epic 165.2.1 removes this section and moves each command into the table above.
 
 ### Standard TOON and the legacy pipe fallback
 
