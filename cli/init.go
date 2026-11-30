@@ -11,6 +11,7 @@ import (
 	"syscall"
 
 	"github.com/spf13/cobra"
+	toon "github.com/toon-format/toon-go"
 
 	"github.com/samestrin/atcr/internal/atomicfs"
 	commpersonas "github.com/samestrin/atcr/internal/personas"
@@ -22,7 +23,7 @@ import (
 // newInitCmd builds `atcr init`: write the project config and editable
 // persona files from embedded defaults.
 func newInitCmd() *cobra.Command {
-	cmd := &cobra.Command{
+	cmd := markAXIDefault(&cobra.Command{
 		Use:   "init",
 		Short: "Write .atcr/config.yaml and editable persona files",
 		Args:  usageArgs(cobra.NoArgs),
@@ -44,6 +45,12 @@ func newInitCmd() *cobra.Command {
 				return err
 			}
 			out, errOut := cmd.OutOrStdout(), cmd.ErrOrStderr()
+			// On the agent path stdout carries one TOON receipt (epic 165.2 T3);
+			// the human report is suppressed, warnings stay on stderr.
+			axi := axiFromContext(cmd.Context())
+			if axi {
+				out = io.Discard
+			}
 			if refresh {
 				if force {
 					return usageError(errors.New("--refresh-personas cannot be combined with --force"))
@@ -53,36 +60,97 @@ func newInitCmd() *cobra.Command {
 				}
 				// A refresh touches only the built-in persona copies: no
 				// config.yaml, no .gitignore, no community fetch.
-				return runRefreshPersonas(".", dryRun, out, atomicfs.WriteFileAtomic)
+				files, err := runRefreshPersonasReport(".", dryRun, out, atomicfs.WriteFileAtomic)
+				if err != nil {
+					return err
+				}
+				if axi {
+					return writeAXIResult(cmd.OutOrStdout(), refreshAXIResult(files))
+				}
+				return nil
 			}
 			if dryRun {
 				return usageError(errors.New("--dry-run requires --refresh-personas"))
 			}
-			if err := runInit(".", force, out, errOut); err != nil {
-				return err
-			}
-			// Printed here, not in runInit: quickstart reuses runInit and then
-			// writes the registry itself, so the hint belongs to plain init only.
-			_, _ = fmt.Fprintln(out, "Next: define providers and agents in ~/.config/atcr/registry.yaml (see docs/registry.md)")
-			if offline {
-				// Scaffold from embedded built-ins only; make zero network calls.
-				return nil
-			}
-			dir, err := personasDir()
+			already := hasWorkspaceConfig(".")
+			files, err := runInitReport(".", force, out, errOut)
 			if err != nil {
 				return err
 			}
-			// nil roster → install the community set the fetched index publishes
-			// (Option B / TD-011); builtins.Names() is the embedded-scaffold roster,
-			// not the community fetch-and-pin roster.
-			return installCommunityPersonas(personasClient, commpersonas.BaseURL(), dir, nil, out, errOut)
+			if !axi {
+				// Printed here, not in runInit: quickstart reuses runInit and then
+				// writes the registry itself, so the hint belongs to plain init only.
+				_, _ = fmt.Fprintln(out, "Next: define providers and agents in ~/.config/atcr/registry.yaml (see docs/registry.md)")
+			}
+			if !offline {
+				// Online: fetch-and-pin the community set after the embedded scaffold.
+				dir, err := personasDir()
+				if err != nil {
+					return err
+				}
+				// nil roster → install the community set the fetched index publishes
+				// (Option B / TD-011); builtins.Names() is the embedded-scaffold roster,
+				// not the community fetch-and-pin roster.
+				more, err := installCommunityPersonasReport(personasClient, commpersonas.BaseURL(), dir, nil, out, errOut)
+				if err != nil {
+					return err
+				}
+				files = append(files, more...)
+			}
+			if axi {
+				return writeAXIResult(cmd.OutOrStdout(), initAXIResult(already, files))
+			}
+			return nil
 		},
-	}
+	})
 	cmd.Flags().Bool("force", false, "overwrite the existing config.yaml and .gitignore (persona files are never overwritten; see --refresh-personas)")
 	cmd.Flags().Bool("offline", false, "skip the community persona fetch; scaffold from embedded built-ins only")
 	cmd.Flags().Bool("refresh-personas", false, "overwrite built-in persona copies under .atcr/personas that differ from the embedded ones, hand edits included")
 	cmd.Flags().Bool("dry-run", false, "with --refresh-personas: list the files it would overwrite and write nothing")
 	return cmd
+}
+
+// setupFile is one row of a setup command's AXI receipt (epic 165.2 T3): a
+// file the run wrote or skipped, and what happened to it.
+type setupFile struct{ path, action string }
+
+// setupRows renders the receipt's items, one {path, action} row per file.
+func setupRows(files []setupFile) []toon.Object {
+	rows := make([]toon.Object, 0, len(files))
+	for _, f := range files {
+		rows = append(rows, toon.NewObject(
+			toon.Field{Key: "path", Value: f.path},
+			toon.Field{Key: "action", Value: f.action},
+		))
+	}
+	return rows
+}
+
+// initAXIResult is `atcr init`'s receipt: already_initialized as a definitive
+// state, the files written or skipped, and the next commands in help[].
+func initAXIResult(already bool, files []setupFile) axiResult {
+	return axiResult{
+		Summary:   []toon.Field{{Key: "already_initialized", Value: already}},
+		List:      true,
+		Items:     setupRows(files),
+		EmptyHelp: "run atcr init --force to regenerate the scaffold",
+		Help:      renderSuggestions(suggestInit, invocation{}),
+	}
+}
+
+// refreshAXIResult is `atcr init --refresh-personas`'s receipt. A dry run's
+// rows say would-refresh; an up-to-date tree is the definitive empty state.
+func refreshAXIResult(files []setupFile) axiResult {
+	help := renderSuggestions(suggestInitRefresh, invocation{})
+	if len(files) > 0 {
+		help = append([]string{"git diff .atcr/personas"}, help...)
+	}
+	return axiResult{
+		List:      true,
+		Items:     setupRows(files),
+		EmptyHelp: "persona copies match the embedded defaults; edit them under .atcr/personas, then re-run atcr init --refresh-personas",
+		Help:      help,
+	}
 }
 
 // runRefreshPersonas brings every built-in persona copy under dir's
@@ -101,18 +169,25 @@ func newInitCmd() *cobra.Command {
 // as it was and a re-run finishes the job. A missing .atcr/personas or one that
 // cannot be written to is a named error, raised before any file changes.
 func runRefreshPersonas(dir string, dryRun bool, out io.Writer, writeFile func(path string, data []byte) error) error {
+	_, err := runRefreshPersonasReport(dir, dryRun, out, writeFile)
+	return err
+}
+
+// runRefreshPersonasReport is runRefreshPersonas returning the files it wrote
+// (or, with dryRun, would write) for the AXI receipt.
+func runRefreshPersonasReport(dir string, dryRun bool, out io.Writer, writeFile func(path string, data []byte) error) ([]setupFile, error) {
 	personasDir := filepath.Join(dir, ".atcr", "personas")
 	if err := security.RefuseSymlinkUnder(dir, filepath.Join(".atcr", "personas")); err != nil {
-		return fmt.Errorf("cannot refresh personas: %w", err)
+		return nil, fmt.Errorf("cannot refresh personas: %w", err)
 	}
 	info, err := os.Stat(personasDir)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return fmt.Errorf("cannot refresh personas: %s does not exist — run atcr init first", personasDir)
+		return nil, fmt.Errorf("cannot refresh personas: %s does not exist — run atcr init first", personasDir)
 	case err != nil:
-		return fmt.Errorf("cannot refresh personas: %w", err)
+		return nil, fmt.Errorf("cannot refresh personas: %w", err)
 	case !info.IsDir():
-		return fmt.Errorf("cannot refresh personas: %s is not a directory", personasDir)
+		return nil, fmt.Errorf("cannot refresh personas: %s is not a directory", personasDir)
 	}
 
 	type refresh struct {
@@ -129,13 +204,13 @@ func runRefreshPersonas(dir string, dryRun bool, out io.Writer, writeFile func(p
 	var todo []refresh
 	base, err := builtins.Base()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	files := []refresh{{file: "_base.md", content: base}}
 	for _, name := range builtins.Names() {
 		content, err := builtins.Get(name)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		files = append(files, refresh{file: name + ".md", content: content})
 	}
@@ -145,7 +220,7 @@ func runRefreshPersonas(dir string, dryRun bool, out io.Writer, writeFile func(p
 		if errors.Is(err, fs.ErrNotExist) {
 			continue // no copy to refresh
 		} else if err != nil {
-			return fmt.Errorf("cannot check %s: %w", path, err)
+			return nil, fmt.Errorf("cannot check %s: %w", path, err)
 		}
 		embeddedHash := registry.HashPersonaContent([]byte(f.content))
 		stampHash, stamped := stamp.Files[f.file]
@@ -156,7 +231,7 @@ func runRefreshPersonas(dir string, dryRun bool, out io.Writer, writeFile func(p
 		f.state = copyNonRegular
 		if info.Mode().IsRegular() {
 			if fileHash, f.state, err = hashPersonaCopy(path, info); err != nil {
-				return fmt.Errorf("cannot read %s: %w", path, err)
+				return nil, fmt.Errorf("cannot read %s: %w", path, err)
 			}
 		}
 		if f.state == copyRegular && fileHash == embeddedHash {
@@ -174,14 +249,15 @@ func runRefreshPersonas(dir string, dryRun bool, out io.Writer, writeFile func(p
 		todo = append(todo, f)
 	}
 
+	stampPath := registry.PersonaStampPath(personasDir)
 	if len(todo) == 0 {
 		switch {
 		case stampFixed == 0:
 			_, _ = fmt.Fprintln(out, "Persona files are current; nothing to refresh")
-			return nil
+			return nil, nil
 		case dryRun:
 			_, _ = fmt.Fprintf(out, "Persona files are current; would refresh the stamp for %d file(s)\n", stampFixed)
-			return nil
+			return []setupFile{{path: stampPath, action: "would-refresh"}}, nil
 		}
 	} else {
 		verb := "Refreshing"
@@ -204,7 +280,11 @@ func runRefreshPersonas(dir string, dryRun bool, out io.Writer, writeFile func(p
 			_, _ = fmt.Fprintf(out, "  %s%s\n", f.file, note)
 		}
 		if dryRun {
-			return nil
+			var would []setupFile
+			for _, f := range todo {
+				would = append(would, setupFile{path: filepath.Join(personasDir, f.file), action: "would-refresh"})
+			}
+			return would, nil
 		}
 	}
 
@@ -213,28 +293,31 @@ func runRefreshPersonas(dir string, dryRun bool, out io.Writer, writeFile func(p
 	// stamp-only refresh skips the probe: its one write is atomic on its own.
 	if len(todo) > 0 {
 		if err := probeWritable(personasDir); err != nil {
-			return err
+			return nil, err
 		}
 	}
 
+	var refreshed []setupFile
 	for _, f := range todo {
 		// The rename replaces the directory entry itself, so a symlink becomes
 		// a regular file and its target is never written through.
 		path := filepath.Join(personasDir, f.file)
 		if err := writeFile(path, []byte(f.content)); err != nil {
-			return fmt.Errorf("failed to write %s: %w", path, err)
+			return nil, fmt.Errorf("failed to write %s: %w", path, err)
 		}
 		recorded[f.file] = registry.HashPersonaContent([]byte(f.content))
+		refreshed = append(refreshed, setupFile{path: path, action: "refreshed"})
 	}
 	if err := writePersonaStampMerged(personasDir, recorded); err != nil {
-		return err
+		return nil, err
 	}
+	refreshed = append(refreshed, setupFile{path: stampPath, action: "refreshed"})
 	if len(todo) > 0 {
 		_, _ = fmt.Fprintf(out, "Refreshed %d persona file(s); review the changes with git diff\n", len(todo))
 	} else {
 		_, _ = fmt.Fprintf(out, "Persona files are current; refreshed the stamp for %d file(s)\n", stampFixed)
 	}
-	return nil
+	return refreshed, nil
 }
 
 // maxPersonaCopyBytes caps how much of an on-disk persona copy the refresh
@@ -345,12 +428,20 @@ const offlineHint = " — retry with --force --offline to use the embedded built
 // every persona file this run created, so a mid-roster failure never leaves a
 // partial install behind. Pre-existing files are not touched by the rollback.
 func installCommunityPersonas(client commpersonas.HTTPClient, baseURL, destDir string, roster []string, out, errOut io.Writer) error {
+	_, err := installCommunityPersonasReport(client, baseURL, destDir, roster, out, errOut)
+	return err
+}
+
+// installCommunityPersonasReport is installCommunityPersonas returning the
+// unit files it wrote (created) or left untouched (skipped) for the AXI
+// receipt. A failed run rolls back and reports no files.
+func installCommunityPersonasReport(client commpersonas.HTTPClient, baseURL, destDir string, roster []string, out, errOut io.Writer) ([]setupFile, error) {
 	entries, err := commpersonas.FetchIndex(client, baseURL)
 	if err != nil {
-		return fmt.Errorf("failed to fetch community personas: %w%s", err, offlineHint)
+		return nil, fmt.Errorf("failed to fetch community personas: %w%s", err, offlineHint)
 	}
 	if len(entries) == 0 {
-		return fmt.Errorf("community persona index is empty: no personas to install%s", offlineHint)
+		return nil, fmt.Errorf("community persona index is empty: no personas to install%s", offlineHint)
 	}
 	// Pre-filter index entries whose name fails persona-name validation (empty or
 	// containing characters outside [a-zA-Z0-9_/-]): skip-with-warning here so one
@@ -389,6 +480,7 @@ func installCommunityPersonas(client commpersonas.HTTPClient, baseURL, destDir s
 		info fs.FileInfo
 	}
 	var written []writtenFile
+	var report []setupFile
 	rollback := func() {
 		for _, w := range written {
 			cur, err := os.Lstat(w.path)
@@ -411,6 +503,13 @@ func installCommunityPersonas(client commpersonas.HTTPClient, baseURL, destDir s
 		// .yaml) is not silently clobbered by the install.
 		if fileExists(yamlPath) || fileExists(mdPath) {
 			_, _ = fmt.Fprintf(errOut, "persona %q already installed — leaving it untouched\n", name)
+			// Name the file that exists: a lone hand-edited <name>.md has no
+			// sibling .yaml, and a receipt row must not point at an absent path.
+			skipped := yamlPath
+			if !fileExists(yamlPath) {
+				skipped = mdPath
+			}
+			report = append(report, setupFile{path: skipped, action: "skipped"})
 			continue
 		}
 		if err := commpersonas.InstallUnit(client, baseURL, name, destDir); err != nil {
@@ -423,7 +522,7 @@ func installCommunityPersonas(client commpersonas.HTTPClient, baseURL, destDir s
 				continue
 			}
 			rollback()
-			return fmt.Errorf("failed to install community persona %q: %w%s", name, err, offlineHint)
+			return nil, fmt.Errorf("failed to install community persona %q: %w%s", name, err, offlineHint)
 		}
 		// A binding-only persona has no .md, so a missing path is not recorded.
 		// Known window: InstallUnit does not return the identity of what it wrote,
@@ -433,11 +532,12 @@ func installCommunityPersonas(client commpersonas.HTTPClient, baseURL, destDir s
 		for _, path := range []string{yamlPath, mdPath} {
 			if info, err := lstatIdentity(path); err == nil {
 				written = append(written, writtenFile{path: path, info: info})
+				report = append(report, setupFile{path: path, action: "created"})
 			}
 		}
 		_, _ = fmt.Fprintf(out, "Installed %s (community)\n", name)
 	}
-	return nil
+	return report, nil
 }
 
 // errIdentityUnavailable reports that lstatIdentity could not load a file's
@@ -480,7 +580,14 @@ func fileExists(path string) bool {
 // written last, after the files it describes. A workspace with no stamp is never
 // retro-stamped: a run that writes no persona file leaves a missing stamp missing.
 func runInit(dir string, force bool, out, errOut io.Writer) error {
-	return runInitRoster(dir, force, builtins.Names(), builtins.Get, out, errOut)
+	_, err := runInitReport(dir, force, out, errOut)
+	return err
+}
+
+// runInitReport is runInit returning the files it wrote or skipped for the
+// AXI receipt (epic 165.2 T3).
+func runInitReport(dir string, force bool, out, errOut io.Writer) ([]setupFile, error) {
+	return runInitRosterReport(dir, force, builtins.Names(), builtins.Get, out, errOut)
 }
 
 // runInitRoster is runInit with the roster and its persona prompts supplied by
@@ -489,10 +596,18 @@ func runInit(dir string, force bool, out, errOut io.Writer) error {
 // embedded built-ins; `atcr quickstart --preset local` passes the local
 // community personas, whose prompts are embedded too.
 func runInitRoster(dir string, force bool, roster []string, personaText func(string) (string, error), out, errOut io.Writer) error {
+	_, err := runInitRosterReport(dir, force, roster, personaText, out, errOut)
+	return err
+}
+
+// runInitRosterReport is runInitRoster returning the files it wrote (created,
+// or overwritten under --force) or skipped (a preserved persona) for the AXI
+// receipt.
+func runInitRosterReport(dir string, force bool, roster []string, personaText func(string) (string, error), out, errOut io.Writer) ([]setupFile, error) {
 	// A cloned repository can ship .atcr (or .atcr/personas) as a symlink;
 	// writing through it would overwrite files outside the project.
 	if err := security.RefuseSymlinkUnder(dir, filepath.Join(".atcr", "personas")); err != nil {
-		return fmt.Errorf("cannot create .atcr/: %w", err)
+		return nil, fmt.Errorf("cannot create .atcr/: %w", err)
 	}
 	targets := initTargets(dir)
 	// A config holding only what atcr writes on its own (the first-run notice
@@ -508,7 +623,7 @@ func runInitRoster(dir string, force bool, roster []string, personaText func(str
 		case err == nil:
 			existing = append(existing, path)
 		case !errors.Is(err, fs.ErrNotExist):
-			return fmt.Errorf("cannot check %s: %w", path, err)
+			return nil, fmt.Errorf("cannot check %s: %w", path, err)
 		}
 	}
 	if len(existing) > 0 && !force {
@@ -518,7 +633,7 @@ func runInitRoster(dir string, force bool, roster []string, personaText func(str
 			rels = append(rels, rel)
 		}
 		msg := fmt.Sprintf("existing files would be overwritten: %s — use --force to overwrite", strings.Join(rels, ", "))
-		return usageError(errors.New(msg))
+		return nil, usageError(errors.New(msg))
 	}
 	if len(existing) > 0 {
 		_, _ = fmt.Fprintln(errOut, "Regenerating configuration (existing persona files are preserved)")
@@ -526,12 +641,12 @@ func runInitRoster(dir string, force bool, roster []string, personaText func(str
 
 	personasDir := filepath.Join(dir, ".atcr", "personas")
 	if err := os.MkdirAll(personasDir, 0o755); err != nil {
-		return fmt.Errorf("cannot create .atcr/: %w", err)
+		return nil, fmt.Errorf("cannot create .atcr/: %w", err)
 	}
 	// Pin documented modes regardless of process umask.
 	for _, d := range []string{filepath.Join(dir, ".atcr"), personasDir} {
 		if err := os.Chmod(d, 0o755); err != nil {
-			return fmt.Errorf("cannot set permissions on %s: %w", d, err)
+			return nil, fmt.Errorf("cannot set permissions on %s: %w", d, err)
 		}
 	}
 
@@ -540,6 +655,7 @@ func runInitRoster(dir string, force bool, roster []string, personaText func(str
 	recorded := map[string]string{}
 
 	var created []string
+	var files []setupFile
 	// write creates path with content. preserve marks a persona file, which is
 	// NEVER overwritten if it already exists — even under --force (AC 01-05 /
 	// Phase 3 Clarification Q1): hand edits survive. --force only overwrites the
@@ -550,14 +666,18 @@ func runInitRoster(dir string, force bool, roster []string, personaText func(str
 	write := func(path, content string, preserve bool) error {
 		if preserve {
 			if _, err := os.Lstat(path); err == nil {
+				files = append(files, setupFile{path: path, action: "skipped"})
 				return nil // exists → preserve untouched, skip
 			} else if !errors.Is(err, fs.ErrNotExist) {
 				return fmt.Errorf("cannot check %s: %w", path, err)
 			}
 		}
+		action := "created"
 		if force {
 			// Drop any existing file (or symlink — never write through one).
-			if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			if err := os.Remove(path); err == nil {
+				action = "overwritten"
+			} else if !errors.Is(err, fs.ErrNotExist) {
 				return fmt.Errorf("failed to write %s: %w", path, err)
 			}
 		}
@@ -576,6 +696,7 @@ func runInitRoster(dir string, force bool, roster []string, personaText func(str
 			return fmt.Errorf("cannot set permissions on %s: %w", path, err)
 		}
 		created = append(created, path)
+		files = append(files, setupFile{path: path, action: action})
 		if preserve {
 			recorded[filepath.Base(path)] = registry.HashPersonaContent([]byte(content))
 		}
@@ -584,39 +705,39 @@ func runInitRoster(dir string, force bool, roster []string, personaText func(str
 
 	if stub && !force {
 		if err := os.Remove(targets[0]); err != nil {
-			return fmt.Errorf("failed to write %s: %w", targets[0], err)
+			return nil, fmt.Errorf("failed to write %s: %w", targets[0], err)
 		}
 	}
 	if err := write(targets[0], registry.DefaultProjectConfigYAML(roster), false); err != nil {
-		return err
+		return nil, err
 	}
 	if err := reapplyStubSettings(dir, stubSettings); err != nil {
-		return err
+		return nil, err
 	}
 
 	if err := write(filepath.Join(dir, ".atcr", ".gitignore"), atcrGitignore, false); err != nil {
-		return err
+		return nil, err
 	}
 
 	base, err := builtins.Base()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err := write(filepath.Join(personasDir, "_base.md"), base, true); err != nil {
-		return err
+		return nil, err
 	}
 	for _, name := range roster {
 		content, err := personaText(name)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if err := write(filepath.Join(personasDir, name+".md"), content, true); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if len(recorded) > 0 {
 		if err := writePersonaStampMerged(personasDir, recorded); err != nil {
-			return err
+			return nil, err
 		}
 	}
 
@@ -624,7 +745,7 @@ func runInitRoster(dir string, force bool, roster []string, personaText func(str
 	for _, path := range created {
 		_, _ = fmt.Fprintf(out, "  created %s\n", path)
 	}
-	return nil
+	return files, nil
 }
 
 // reapplyStubSettings writes the settings a replaced stub config held into the

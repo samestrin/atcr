@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	toon "github.com/toon-format/toon-go"
 	"golang.org/x/term"
 
 	"github.com/samestrin/atcr/internal/pathutil"
@@ -35,6 +36,22 @@ type quickstartOpts struct {
 	out            io.Writer
 	errOut         io.Writer
 	openFn         func(string) error
+	axi            bool              // AXI mode: never prompt (Exception 14); the command layer prints the receipt
+	report         *quickstartReport // non-nil collects the files written or skipped for the AXI receipt
+}
+
+// quickstartReport is what one quickstart run did, for its AXI receipt: the
+// files written or skipped and the provider's key env var (the export hint).
+type quickstartReport struct {
+	files  []setupFile
+	keyEnv string
+}
+
+// recordFile adds one receipt row when a report is being collected.
+func (o quickstartOpts) recordFile(path, action string) {
+	if o.report != nil {
+		o.report.files = append(o.report.files, setupFile{path: path, action: action})
+	}
 }
 
 // newQuickstartCmd builds `atcr quickstart`: the interactive onboarding wizard.
@@ -42,7 +59,7 @@ type quickstartOpts struct {
 // then layers on an interactive synthetic-provider + key-env setup and a CI
 // workflow scaffold so a new user reaches their first review quickly.
 func newQuickstartCmd() *cobra.Command {
-	cmd := &cobra.Command{
+	cmd := markAXIDefault(&cobra.Command{
 		Use:   "quickstart",
 		Short: "Interactive onboarding: scaffold config, provider, and a CI workflow",
 		Args:  usageArgs(cobra.NoArgs),
@@ -66,7 +83,7 @@ func newQuickstartCmd() *cobra.Command {
 			if preset != "" && resolvePreset(preset) == "" {
 				return usageError(fmt.Errorf("unknown preset %q: the presets are %q, %q and %q", preset, presetLocal32GB, presetLocal64GB, presetLocal))
 			}
-			return runQuickstart(quickstartOpts{
+			o := quickstartOpts{
 				dir:            ".",
 				force:          force,
 				open:           open,
@@ -75,9 +92,26 @@ func newQuickstartCmd() *cobra.Command {
 				in:             cmd.InOrStdin(),
 				out:            cmd.OutOrStdout(),
 				errOut:         cmd.ErrOrStderr(),
-			})
+			}
+			// On the agent path stdout carries one TOON receipt (epic 165.2 T3):
+			// the human wizard prose is suppressed and no prompt is ever shown.
+			axi := axiFromContext(cmd.Context())
+			var rep quickstartReport
+			if axi {
+				o.axi = true
+				o.out = io.Discard
+				o.report = &rep
+			}
+			already := hasWorkspaceConfig(".")
+			if err := runQuickstart(o); err != nil {
+				return err
+			}
+			if axi {
+				return writeAXIResult(cmd.OutOrStdout(), quickstartAXIResult(already, preset, rep))
+			}
+			return nil
 		},
-	}
+	})
 	cmd.Flags().Bool("force", false, "overwrite existing configuration and workflow files")
 	cmd.Flags().Bool("open", false, "open the provider signup page in a browser")
 	cmd.Flags().Bool("offline", false, "skip the community persona fetch; scaffold from embedded built-ins only")
@@ -180,6 +214,32 @@ func hasWorkspaceConfig(dir string) bool {
 	return !stub
 }
 
+// quickstartAXIResult is `atcr quickstart`'s receipt: already_initialized as a
+// definitive state, the files written or skipped, and help[] carrying the
+// export hint (the non-TTY behaviour's hint, now structured) then the next
+// atcr commands. A local preset names its resolved tier and the ollama pulls.
+func quickstartAXIResult(already bool, preset string, rep quickstartReport) axiResult {
+	summary := []toon.Field{{Key: "already_initialized", Value: already}}
+	var help []string
+	if p := resolvePreset(preset); p != "" {
+		summary = append(summary, toon.Field{Key: "preset", Value: p})
+		help = append(help, "export OLLAMA_API_KEY=local-no-key-needed")
+		for _, a := range localPresets[p] {
+			help = append(help, "ollama pull "+a.model)
+		}
+	} else {
+		help = append(help, fmt.Sprintf("export %s=<your-key>", rep.keyEnv))
+	}
+	help = append(help, renderSuggestions(suggestQuickstart, invocation{})...)
+	return axiResult{
+		Summary:   summary,
+		List:      true,
+		Items:     setupRows(rep.files),
+		EmptyHelp: "run atcr quickstart --force to regenerate the scaffold",
+		Help:      help,
+	}
+}
+
 // runQuickstart orchestrates the onboarding wizard. It first reuses `atcr init`'s
 // writers to lay down .atcr/config.yaml and the editable personas, then (in later
 // steps) sets up the synthetic provider, guides the user through the API-key env
@@ -197,8 +257,14 @@ func runQuickstart(o quickstartOpts) error {
 	cfgPath := registry.DefaultProjectConfigPath(o.dir)
 	if hasWorkspaceConfig(o.dir) && !o.force {
 		_, _ = fmt.Fprintf(o.errOut, "Using existing workspace at %s (run with --force to regenerate config + personas).\n", filepath.Dir(cfgPath))
-	} else if err := runInit(o.dir, o.force, o.out, o.errOut); err != nil {
-		return err
+	} else {
+		files, err := runInitReport(o.dir, o.force, o.out, o.errOut)
+		if err != nil {
+			return err
+		}
+		if o.report != nil {
+			o.report.files = append(o.report.files, files...)
+		}
 	}
 
 	// Fetch-and-pin the community personas into the resolver's pin dir. When not
@@ -212,14 +278,21 @@ func runQuickstart(o quickstartOpts) error {
 		// nil roster → the index-derived community set (Option B / TD-011), the
 		// same shared reconciliation source `init` consumes; builtins.Names() below
 		// remains the embedded-scaffold / synthetic-registry roster, untouched.
-		if err := installCommunityPersonas(personasClient, commpersonas.BaseURL(), dir, nil, o.out, o.errOut); err != nil {
+		more, err := installCommunityPersonasReport(personasClient, commpersonas.BaseURL(), dir, nil, o.out, o.errOut)
+		if err != nil {
 			return err
+		}
+		if o.report != nil {
+			o.report.files = append(o.report.files, more...)
 		}
 	}
 
 	manifest, err := quickstart.LoadManifest()
 	if err != nil {
 		return err
+	}
+	if o.report != nil {
+		o.report.keyEnv = manifest.Provider.APIKeyEnv
 	}
 
 	// The project roster init just wrote lists the persona names; define one
@@ -260,8 +333,14 @@ func runQuickstartLocal(o quickstartOpts) error {
 	if hasWorkspaceConfig(o.dir) && !o.force {
 		_, _ = fmt.Fprintf(o.errOut, "Using existing workspace at %s (run with --force to regenerate config + personas).\n", filepath.Dir(cfgPath))
 		_, _ = fmt.Fprintf(o.errOut, "Its roster is unchanged: add %s to the agents list in %s to review with the local models.\n", strings.Join(roster, ", "), cfgPath)
-	} else if err := runInitRoster(o.dir, o.force, roster, builtins.CommunityGet, o.out, o.errOut); err != nil {
-		return err
+	} else {
+		files, err := runInitRosterReport(o.dir, o.force, roster, builtins.CommunityGet, o.out, o.errOut)
+		if err != nil {
+			return err
+		}
+		if o.report != nil {
+			o.report.files = append(o.report.files, files...)
+		}
 	}
 
 	if err := registry.SetTelemetrySetting(o.dir, false); err != nil {
@@ -296,9 +375,11 @@ func scaffoldWorkflow(o quickstartOpts, m *quickstart.Manifest, registryYAML str
 	}
 	if existed {
 		_, _ = fmt.Fprintf(o.errOut, "\nA workflow already exists at %s — not overwriting it (use --force to replace).\n", wfPath)
+		o.recordFile(wfPath, "skipped")
 		return nil
 	}
 	_, _ = fmt.Fprintf(o.out, "  created %s\n", wfPath)
+	o.recordFile(wfPath, "created")
 	return nil
 }
 
@@ -337,6 +418,10 @@ func createExclusive(path string, data []byte, perm os.FileMode, force bool) (ex
 	return false, nil
 }
 
+// stdinIsTerminal reports whether f is an interactive terminal. A seam so a
+// test can stand a pipe in for a terminal on stdin (Exception 14's AXI guard).
+var stdinIsTerminal = func(f *os.File) bool { return term.IsTerminal(int(f.Fd())) }
+
 // stdinIsNotTerminal reports whether in is an *os.File that is not an
 // interactive terminal: a pipe, a regular file, or a character device such as
 // /dev/null. Any other reader (a test's strings.Reader) counts as answerable.
@@ -345,7 +430,7 @@ func stdinIsNotTerminal(in io.Reader) bool {
 	if !ok {
 		return false
 	}
-	return !term.IsTerminal(int(f.Fd()))
+	return !stdinIsTerminal(f)
 }
 
 // keyEnvFlow shows the referral signup link, optionally opens it, then walks the
@@ -370,6 +455,12 @@ func keyEnvFlow(o quickstartOpts, m *quickstart.Manifest) error {
 		if err := openFn(link); err != nil {
 			_, _ = fmt.Fprintf(o.errOut, "could not open browser (%v) — open the link above manually.\n", err)
 		}
+	}
+
+	// The AXI surfaces do not prompt (docs/axi-audit.md Exception 14): even with
+	// a terminal on stdin, an AXI quickstart prints its receipt and moves on.
+	if o.axi {
+		return nil
 	}
 
 	// Off a TTY (an agent's or CI's open pipe, or /dev/null) nobody can answer the prompt, and
@@ -665,6 +756,7 @@ func writeUserRegistry(o quickstartOpts, content, what string, roster []string) 
 		// just written to .atcr/config.yaml references agents the registry lacks —
 		// until they are merged, `atcr review` will fail to resolve the roster.
 		_, _ = fmt.Fprintf(o.errOut, "\nA registry already exists at %s — not overwriting it (use --force to replace).\n", regPath)
+		o.recordFile(regPath, "skipped")
 		missing := missingRosterAgents(regPath, o.dir, roster)
 		if len(missing) == 0 {
 			_, _ = fmt.Fprintf(o.errOut, "It already defines every agent in .atcr/config.yaml (%s); nothing to merge.\n", strings.Join(roster, ", "))
@@ -676,6 +768,7 @@ func writeUserRegistry(o quickstartOpts, content, what string, roster []string) 
 		return nil
 	}
 	_, _ = fmt.Fprintf(o.out, "  created %s\n", regPath)
+	o.recordFile(regPath, "created")
 	return nil
 }
 
