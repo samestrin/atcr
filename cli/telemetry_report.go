@@ -9,6 +9,8 @@ import (
 
 	"github.com/samestrin/atcr/internal/localdebt"
 	"github.com/spf13/cobra"
+
+	toon "github.com/toon-format/toon-go"
 )
 
 // telemetry_report.go implements `atcr quality-report`: the maintainer-facing view
@@ -72,7 +74,7 @@ func newQualityReportCmd() *cobra.Command {
 	addDebtStoreFlag(cmd)
 	cmd.Flags().String("format", "md", "output format: md or json")
 	addJSONFlag(cmd)
-	return cmd
+	return markAXIDefault(cmd)
 }
 
 func runQualityReport(cmd *cobra.Command, _ []string) error {
@@ -101,6 +103,32 @@ func runQualityReport(cmd *cobra.Command, _ []string) error {
 		return &codedError{code: exitFailure, err: fmt.Errorf("reading local debt store: %w", err)}
 	}
 	rows := localdebt.AggregateQualitySignal(records)
+	// The agent-path default (epic 165.2 T4, owner Q3): TOON only when the mode
+	// is AXI and --format was NOT set — the flag's default is md, so an explicit
+	// --format md|json (Changed) wins, as does --json (which already resolved the
+	// mode to human). No axi format value exists. axiModeFromContext tolerates a
+	// nil context: the existing tests drive this RunE without Execute.
+	if axi, _ := axiModeFromContext(cmd.Context()); axi && !cmd.Flags().Changed("format") {
+		ranked := qualityReportRows(rows)
+		items := make([]toon.Object, 0, len(ranked))
+		for _, r := range ranked {
+			items = append(items, toon.NewObject(
+				toon.Field{Key: "persona", Value: r.Persona},
+				toon.Field{Key: "model", Value: r.Model},
+				toon.Field{Key: "dismissed_count", Value: r.DismissedCount},
+				toon.Field{Key: "confirmed_count", Value: r.ConfirmedCount},
+				toon.Field{Key: "unreproducible_count", Value: r.UnreproducibleCount},
+				toon.Field{Key: "attempts_exhausted_count", Value: r.AttemptsExhaustedCount},
+				toon.Field{Key: "dismissal_rate", Value: r.DismissalRate},
+			))
+		}
+		return writeAXIResult(cmd.OutOrStdout(), axiResult{
+			List:      true,
+			Items:     items,
+			EmptyHelp: "atcr debt resolve <id>",
+			Help:      renderSuggestions(suggestQualityReport, invocation{}),
+		})
+	}
 	return renderQualityReport(cmd.OutOrStdout(), rows, format)
 }
 

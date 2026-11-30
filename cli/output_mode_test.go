@@ -198,7 +198,8 @@ func TestOutputMode_AXIAndHumanAreExclusive(t *testing.T) {
 // TestOutputMode_CommandsWithoutAXIModeKeepText: a command with no AXI mode is
 // never flipped, on a pipe or under an agent marker, and accepts --human.
 func TestOutputMode_CommandsWithoutAXIModeKeepText(t *testing.T) {
-	for _, path := range []string{"history", "doctor", "personas list", "debt list", "debt report"} {
+	// history left this list in epic 165.2 T4: it now has an AXI mode.
+	for _, path := range []string{"doctor", "personas list", "debt list", "debt report"} {
 		t.Run(path, func(t *testing.T) {
 			isolate(t)
 			clearOutputModeEnv(t)
