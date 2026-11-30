@@ -16,16 +16,6 @@ var axiPending = map[string][]string{
 		"atcr models refresh",
 		"atcr trust",
 	},
-	// debt capture and locks: epic 165.2 T5.
-	"debt capture": {
-		"atcr debt list",
-		"atcr debt add",
-		"atcr debt resolve",
-		"atcr debt lock",
-		"atcr debt unlock",
-		"atcr debt locks",
-		"atcr ignore",
-	},
 	// personas: epic 165.2.1 T1.
 	"personas": {
 		"atcr personas list",

@@ -2923,8 +2923,8 @@ func TestAXICatalogEntryCitationsResolveAndAreReviewed(t *testing.T) {
 // in all three documents and update its key here.
 var axiCitationPins = map[string]string{
 	"cli/axi.go:49-67":                        "// legacyPipeFromEnv reports whether ATCR_LEGACY_PIPE requests the legacy pipe",
-	"cli/debt_add.go:103-134":                 "func newDebtAddCmd() *cobra.Command {",
-	"cli/debt_add.go:204-253":                 "func runDebtAdd(cmd *cobra.Command, _ []string) error {",
+	"cli/debt_add.go:105-136":                 "func newDebtAddCmd() *cobra.Command {",
+	"cli/debt_add.go:206-258":                 "func runDebtAdd(cmd *cobra.Command, _ []string) error {",
 	"cli/debt_clean.go:170-203":               "// renderDebtCleanAXI emits {items, summary} as standard TOON, items i",
 	"cli/debt_clean.go:172-199":               "func renderDebtCleanAXI(w io.Writer, doc debtCleanDoc) error {",
 	"cli/debt_dashboard.go:276":               "const exitDrift = 4",
@@ -2936,7 +2936,7 @@ var axiCitationPins = map[string]string{
 	"cli/debt_group.go:276-305":               "// renderDebtGroupAXI emits {groups, ungrouped, summary} as standard T",
 	"cli/debt_group.go:279-301":               "func renderDebtGroupAXI(w io.Writer, doc debtGroupDoc) error {",
 	"cli/debt_report.go:88-89":                "case check:",
-	"cli/debt_resolve.go:213-224":             "// The retired flags fail with guidance, not a bare pflag \"unknown fla",
+	"cli/debt_resolve.go:215-226":             "// The retired flags fail with guidance, not a bare pflag \"unknown fla",
 	"cli/debt_validate.go:270-290":            "func renderDebtValidateAXI(w interface{ Write([]byte) (int, error) }, ",
 	"cli/home.go:149-188":                     "if axiFromContext(ctx) {",
 	"cli/home.go:157-177":                     "telemetryState := \"off\"",

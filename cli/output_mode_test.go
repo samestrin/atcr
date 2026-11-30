@@ -107,8 +107,11 @@ func probeAXI(t *testing.T, path string, extra ...string) (axi bool, code int, s
 	return axi, code, stderr
 }
 
-// axiModeCommands is every command that has an AXI mode, so the only ones the
-// default flips (report decides its format from the same mode).
+// axiModeCommands is every command that owns an --axi flag (plus the bare
+// home view and report, which decide their format from the same mode). The
+// commands that gain the default through markAXIDefault instead are in
+// axiDefaultModeCommands: the same mode matrix applies to them, but --axi is
+// not theirs to pass.
 var axiModeCommands = []string{
 	"", // bare atcr: the home view
 	"review",
@@ -121,6 +124,20 @@ var axiModeCommands = []string{
 	"debt group",
 	"debt validate",
 	"report",
+}
+
+// axiDefaultModeCommands are the commands marked with markAXIDefault (epic
+// 165.2): no --axi flag, but the agent-path default flips them all the same.
+// Each 165.2 task adds its own group here.
+var axiDefaultModeCommands = []string{
+	// debt capture and locks: epic 165.2 T5.
+	"debt list",
+	"debt add",
+	"debt resolve",
+	"debt lock",
+	"debt unlock",
+	"debt locks",
+	"ignore",
 }
 
 func TestOutputMode_EachAXICommand(t *testing.T) {
@@ -142,7 +159,7 @@ func TestOutputMode_EachAXICommand(t *testing.T) {
 		{name: "agent marker ATCR_FORMAT=text", env: map[string]string{"CLAUDECODE": "1", "ATCR_FORMAT": "text"}, want: false},
 		{name: "ATCR_FORMAT=axi --human", env: map[string]string{"ATCR_FORMAT": "axi"}, extra: []string{"--human"}, want: false},
 	}
-	for _, path := range axiModeCommands {
+	for _, path := range append(append([]string{}, axiModeCommands...), axiDefaultModeCommands...) {
 		for _, tc := range cases {
 			t.Run(strings.TrimSpace("atcr "+path)+"/"+tc.name, func(t *testing.T) {
 				isolate(t)
@@ -198,8 +215,9 @@ func TestOutputMode_AXIAndHumanAreExclusive(t *testing.T) {
 // TestOutputMode_CommandsWithoutAXIModeKeepText: a command with no AXI mode is
 // never flipped, on a pipe or under an agent marker, and accepts --human.
 func TestOutputMode_CommandsWithoutAXIModeKeepText(t *testing.T) {
-	// history left this list in epic 165.2 T4: it now has an AXI mode.
-	for _, path := range []string{"doctor", "personas list", "debt list", "debt report"} {
+	// history left this list in epic 165.2 T4 and debt list in T5: both now
+	// have an AXI mode and are in axiDefaultModeCommands above.
+	for _, path := range []string{"doctor", "personas list", "debt report"} {
 		t.Run(path, func(t *testing.T) {
 			isolate(t)
 			clearOutputModeEnv(t)
@@ -254,7 +272,7 @@ func TestOutputMode_NonFileWriterKeepsText(t *testing.T) {
 // TestOutputMode_ExplicitJSONBeatsTheDefault: the debt commands' --json is an
 // explicit format choice, so it wins over the pipe default and ATCR_FORMAT=axi.
 func TestOutputMode_ExplicitJSONBeatsTheDefault(t *testing.T) {
-	for _, path := range []string{"debt clean", "debt filter", "debt group", "debt validate"} {
+	for _, path := range []string{"debt clean", "debt filter", "debt group", "debt validate", "debt list", "debt resolve", "debt locks"} {
 		t.Run(path, func(t *testing.T) {
 			isolate(t)
 			clearOutputModeEnv(t)

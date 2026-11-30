@@ -10,6 +10,8 @@ import (
 
 	"github.com/spf13/cobra"
 
+	toon "github.com/toon-format/toon-go"
+
 	"github.com/samestrin/atcr/internal/reconcile"
 )
 
@@ -36,7 +38,7 @@ func newIgnoreCmd() *cobra.Command {
 	}
 	cmd.Flags().String("reason", "", "why this finding is a false positive (required)")
 	cmd.Flags().String("review", "", "review id or directory to read findings from (default: .atcr/latest)")
-	return cmd
+	return markAXIDefault(cmd)
 }
 
 // ignoreFilePath is the rule file the reconcile phase reads, relative to the
@@ -84,6 +86,9 @@ func runIgnoreCmd(cmd *cobra.Command, args []string) error {
 	}
 	for _, r := range existing {
 		if r.File == rule.File && r.Package == "" && r.Category == rule.Category && r.Match == rule.Match {
+			if axiFromContext(cmd.Context()) {
+				return writeIgnoreAXI(cmd, id, path, "already-ignored")
+			}
 			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "finding %s is already ignored by a rule in %s\n", id, path)
 			return nil
 		}
@@ -91,8 +96,25 @@ func runIgnoreCmd(cmd *cobra.Command, args []string) error {
 	if err := reconcile.AppendIgnoreRule(path, rule); err != nil {
 		return err
 	}
+	if axiFromContext(cmd.Context()) {
+		return writeIgnoreAXI(cmd, id, path, "added")
+	}
 	_, _ = fmt.Fprintf(cmd.OutOrStdout(), "ignored finding %s: added a rule for %s to %s\n", id, rule.File, path)
 	return nil
+}
+
+// writeIgnoreAXI is the agent-path receipt: the suppressed finding's id, the
+// rule file the reconcile phase reads, and whether this invocation appended a
+// rule or found one already there — a reported no-op is not a second write.
+func writeIgnoreAXI(cmd *cobra.Command, id, path, action string) error {
+	return writeAXIResult(cmd.OutOrStdout(), axiResult{
+		Summary: []toon.Field{
+			{Key: "id", Value: id},
+			{Key: "rule_file", Value: path},
+			{Key: "action", Value: action},
+		},
+		Help: renderSuggestions(suggestIgnore, debtAXIInvocation(cmd)),
+	})
 }
 
 // ruleForFinding derives the ignore rule for f: scoped to its file (glob-

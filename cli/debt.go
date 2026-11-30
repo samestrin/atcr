@@ -12,6 +12,8 @@ import (
 
 	"github.com/spf13/cobra"
 
+	toon "github.com/toon-format/toon-go"
+
 	"github.com/samestrin/atcr/internal/localdebt"
 	"github.com/samestrin/atcr/internal/validation"
 )
@@ -389,7 +391,7 @@ func newDebtListCmd() *cobra.Command {
 	// default of 0, not resolve's 10: list is a query surface, and any other
 	// default would silently truncate every existing scripted call.
 	cmd.Flags().Int("max", 0, "cap on how many items are listed, applied after the sort (0 = no cap)")
-	return cmd
+	return markAXIDefault(cmd)
 }
 
 // statusOpen is the CLI's word for the EMPTY on-disk status.
@@ -494,6 +496,15 @@ func runDebtList(cmd *cobra.Command, _ []string) error {
 		}
 		return renderDebtJSON(out, recs)
 	}
+	// The agent-path default (epic 165.2 T5): one TOON document with the minimal
+	// default fields. The unfinished-conversion note goes to stderr, as in the
+	// JSON branch, so stdout stays one document.
+	if axiFromContext(cmd.Context()) {
+		if res.ConversionUnfinished {
+			noteConversionUnfinished(cmd.ErrOrStderr())
+		}
+		return renderDebtListAXI(cmd, out, recs)
+	}
 	if err := renderDebtListing(cmd, out, recs, res.ConversionUnfinished); err != nil {
 		return err
 	}
@@ -530,6 +541,31 @@ func renderDebtListing(cmd *cobra.Command, out io.Writer, recs []localdebt.Recor
 		noteConversionUnfinished(out)
 	}
 	return nil
+}
+
+// renderDebtListAXI writes `debt list`'s agent-path result: one row per item
+// with the minimal default fields (id, severity, file, status), the store read
+// named as in the human empty message, and the definitive empty state. The
+// encoder sanitizes every cell, so a store field carrying a newline or TOON
+// punctuation stays one value.
+func renderDebtListAXI(cmd *cobra.Command, w io.Writer, recs []localdebt.Record) error {
+	dir, _ := debtStoreDir(cmd) // resolved without error by readDebtForList
+	items := make([]toon.Object, 0, len(recs))
+	for _, r := range recs {
+		items = append(items, toon.NewObject(
+			toon.Field{Key: "id", Value: r.ID},
+			toon.Field{Key: "severity", Value: r.Severity},
+			toon.Field{Key: "file", Value: r.File},
+			toon.Field{Key: "status", Value: debtStatusBucket(r.Status)},
+		))
+	}
+	return writeAXIResult(w, axiResult{
+		Summary:   []toon.Field{{Key: "store", Value: dir}},
+		List:      true,
+		Items:     items,
+		EmptyHelp: "atcr review",
+		Help:      renderSuggestions(suggestDebtList, debtAXIInvocation(cmd)),
+	})
 }
 
 // renderDebtJSON writes records as a JSON array (never null, so an empty store

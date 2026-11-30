@@ -12,6 +12,8 @@ import (
 
 	"github.com/spf13/cobra"
 
+	toon "github.com/toon-format/toon-go"
+
 	"github.com/samestrin/atcr/internal/localdebt"
 	"github.com/samestrin/atcr/internal/reconcile"
 )
@@ -224,7 +226,7 @@ func newDebtResolveCmd() *cobra.Command {
 			return usageError(err)
 		}
 	})
-	return cmd
+	return markAXIDefault(cmd)
 }
 
 func runDebtResolve(cmd *cobra.Command, args []string) error {
@@ -301,7 +303,33 @@ func runDebtResolve(cmd *cobra.Command, args []string) error {
 	if jsonOut, _ := cmd.Flags().GetBool("json"); jsonOut {
 		return renderDebtJSON(cmd.OutOrStdout(), open)
 	}
+	if axiFromContext(cmd.Context()) {
+		return renderResolveListAXI(cmd, dir, open)
+	}
 	return renderResolveList(cmd.OutOrStdout(), dir, open)
+}
+
+// renderResolveListAXI writes the resolve worklist's agent-path result: one
+// row per open item with the minimal default fields (id, severity, file,
+// line — the location a fix needs), the store read named, and the definitive
+// empty state. Every item is open by construction, so no status column.
+func renderResolveListAXI(cmd *cobra.Command, dir string, recs []localdebt.Record) error {
+	items := make([]toon.Object, 0, len(recs))
+	for _, r := range recs {
+		items = append(items, toon.NewObject(
+			toon.Field{Key: "id", Value: r.ID},
+			toon.Field{Key: "severity", Value: r.Severity},
+			toon.Field{Key: "file", Value: r.File},
+			toon.Field{Key: "line", Value: r.Line},
+		))
+	}
+	return writeAXIResult(cmd.OutOrStdout(), axiResult{
+		Summary:   []toon.Field{{Key: "store", Value: dir}},
+		List:      true,
+		Items:     items,
+		EmptyHelp: "atcr review",
+		Help:      renderSuggestions(suggestDebtResolveList, debtAXIInvocation(cmd)),
+	})
 }
 
 // isClosedStatus reports whether a record CARRIES a terminal status marker. The
@@ -595,14 +623,35 @@ func markDebtResolved(cmd *cobra.Command, dir, id, status, reason string) error 
 	// terminals by precedence (wontfix outranks resolved) rather than by shard read
 	// order — so it is well-defined, not order-dependent.
 	if closedStatus != "" {
+		if axiFromContext(cmd.Context()) {
+			return writeDebtResolveMarkAXI(cmd, id, closedStatus, false)
+		}
 		_, _ = fmt.Fprintf(cmd.OutOrStdout(), "%s is already closed as %s; nothing to do.\n", id, closedStatus)
 		return nil
 	}
 	if err := appendDebtResolution(dir, rec, "atcr debt resolve"); err != nil {
 		return err
 	}
+	if axiFromContext(cmd.Context()) {
+		return writeDebtResolveMarkAXI(cmd, id, status, true)
+	}
 	_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Marked %s %s.\n", id, status)
 	return nil
+}
+
+// writeDebtResolveMarkAXI is the mark action's agent-path receipt: the id, the
+// status it now carries, and whether this invocation wrote anything — a
+// reported no-op on an already-settled item is changed: false, not a second
+// success that reads like a second write.
+func writeDebtResolveMarkAXI(cmd *cobra.Command, id, status string, changed bool) error {
+	return writeAXIResult(cmd.OutOrStdout(), axiResult{
+		Summary: []toon.Field{
+			{Key: "id", Value: id},
+			{Key: "status", Value: status},
+			{Key: "changed", Value: changed},
+		},
+		Help: renderSuggestions(suggestDebtResolve, debtAXIInvocation(cmd)),
+	})
 }
 
 // buildDebtResolution is the record-building half of markDebtResolved, shared with
