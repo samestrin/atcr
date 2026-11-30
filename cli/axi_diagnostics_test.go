@@ -17,19 +17,8 @@ import (
 // codes are unchanged. Each test clears the output-mode environment first so the
 // agent markers the suite may run under cannot flip the mode it asserts.
 
-// axiItems pulls the items[] rows out of a decoded result as maps.
-func axiItems(t *testing.T, m map[string]any) []map[string]any {
-	t.Helper()
-	raw, ok := m["items"].([]any)
-	require.True(t, ok, "result has an items[] block: %#v", m)
-	out := make([]map[string]any, 0, len(raw))
-	for _, r := range raw {
-		row, ok := r.(map[string]any)
-		require.True(t, ok, "item row is an object: %#v", r)
-		out = append(out, row)
-	}
-	return out
-}
+// The items[] rows are pulled out with axiItems (cli/axi_reports_test.go),
+// shared with the reports group since epic 165.2 T4 merged.
 
 // --- config set -------------------------------------------------------------
 
