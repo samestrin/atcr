@@ -3365,10 +3365,12 @@ func TestAXICatalogExceptionsAppearInReadmeLimits(t *testing.T) {
 // axiListForward checks the listed half of guard (c): every `atcr ...`
 // invocation the Agent consumption section lists must address a real command
 // and carry --axi registered on that very command (a local flag, not one
-// inherited from an ancestor), or --format axi on a command whose --format
-// enum admits axi. It returns the errors plus the coverage the reverse check
-// needs: the set of listed command paths ("" is the bare root) and whether
-// `report --format axi` was listed.
+// inherited from an ancestor), --format axi on a command whose --format enum
+// admits axi, or take the agent-path default (hasAXIMode). A command with no AXI
+// mode is only accepted when it is a written exception (axiExceptions), which
+// the section lists with its reason. It returns the errors plus the coverage the
+// reverse check needs: the set of listed command paths ("" is the bare root) and
+// whether `report --format axi` was listed.
 func axiListForward(section string) (errs []string, listed map[string]bool, listedReportAXI bool) {
 	listed = map[string]bool{}
 	cmds := canonicalCommands()
@@ -3377,6 +3379,12 @@ func axiListForward(section string) (errs []string, listed map[string]bool, list
 		return []string{"the Agent consumption section lists no `atcr ...` invocations"}, listed, false
 	}
 	for _, tokens := range invs {
+		// `completion` and `help` are cobra's own generators: they are not in the
+		// compiled root.Commands() tree until cobra adds them lazily, so resolve
+		// them as the documented exceptions they are rather than as commands.
+		if len(tokens) > 0 && (tokens[0] == "completion" || tokens[0] == "help") {
+			continue
+		}
 		cur := NewRootCmd()
 		var path []string
 		bad := false
@@ -3402,6 +3410,7 @@ func axiListForward(section string) (errs []string, listed map[string]bool, list
 		if bad {
 			continue
 		}
+		key := strings.Join(path, " ")
 		hasAXI, hasFormatAXI := false, false
 		for i, tok := range tokens {
 			switch {
@@ -3414,7 +3423,7 @@ func axiListForward(section string) (errs []string, listed map[string]bool, list
 		switch {
 		case hasFormatAXI:
 			if cur.LocalFlags().Lookup("format") == nil {
-				errs = append(errs, fmt.Sprintf("the Agent consumption list gives `atcr %s` a --format axi route, but that command has no --format flag", strings.Join(path, " ")))
+				errs = append(errs, fmt.Sprintf("the Agent consumption list gives `atcr %s` a --format axi route, but that command has no --format flag", key))
 				continue
 			}
 			if !report.ValidFormat(report.FormatAXI) {
@@ -3422,33 +3431,44 @@ func axiListForward(section string) (errs []string, listed map[string]bool, list
 				continue
 			}
 			listedReportAXI = true
+			listed[key] = true
 		case hasAXI:
 			if cur.LocalFlags().Lookup("axi") == nil {
-				errs = append(errs, fmt.Sprintf("the Agent consumption list names `atcr %s --axi` but that command does not register --axi", strings.Join(path, " ")))
+				errs = append(errs, fmt.Sprintf("the Agent consumption list names `atcr %s --axi` but that command does not register --axi", key))
 				continue
 			}
-			listed[strings.Join(path, " ")] = true
+			listed[key] = true
 		default:
-			errs = append(errs, fmt.Sprintf("the Agent consumption list names `atcr %s` without --axi or --format axi", strings.Join(tokens, " ")))
+			if !hasAXIMode(cur) {
+				if _, exception := axiExceptions["atcr "+key]; exception {
+					continue
+				}
+				errs = append(errs, fmt.Sprintf("the Agent consumption list names `atcr %s` with no AXI mode and no written exception", strings.Join(tokens, " ")))
+				continue
+			}
+			listed[key] = true
 		}
 	}
 	return errs, listed, listedReportAXI
 }
 
 // axiListOmissions checks the reverse half of guard (c) (plan 114 AC2: the
-// list "matches the code"): every command registering a local --axi must be
-// listed, and while the format enum admits axi, `report --format axi` must be
-// listed too. Deleting a bullet (e.g. `debt validate`) is red.
+// list "matches the code"): every command with an AXI rendering (an --axi flag
+// or the markAXIDefault annotation) must be listed, and while the format enum
+// admits axi, `report --format axi` must be listed too. Deleting a bullet (e.g.
+// `debt validate`) is red, and a new default-mode command that never reaches
+// the docs is red too.
 func axiListOmissions(listed map[string]bool, listedReportAXI bool) []string {
 	var errs []string
 	var walk func(c *cobra.Command, path []string)
 	walk = func(c *cobra.Command, path []string) {
-		if c.LocalFlags().Lookup("axi") != nil && !listed[strings.Join(path, " ")] {
-			name := strings.Join(path, " ")
-			if name == "" {
-				name = "(bare atcr)"
+		name := strings.Join(path, " ")
+		if hasAXIMode(c) && !listed[name] {
+			shown := name
+			if shown == "" {
+				shown = "(bare atcr)"
 			}
-			errs = append(errs, fmt.Sprintf("`atcr %s` registers --axi but the Agent consumption list omits it", name))
+			errs = append(errs, fmt.Sprintf("`atcr %s` has an AXI rendering but the Agent consumption list omits it", shown))
 		}
 		for _, sub := range c.Commands() {
 			// Fresh slice per child: no shared backing array between siblings.
@@ -3465,24 +3485,182 @@ func axiListOmissions(listed map[string]bool, listedReportAXI bool) []string {
 	return errs
 }
 
+// splitPendingSubsection removes the README's "Not yet TOON" subsection from
+// the Agent consumption section and returns its body. The part-2 gap list is
+// checked separately: those commands intentionally have no AXI mode yet, so
+// leaving them in the forward list walk would reject them.
+func splitPendingSubsection(section string) (rest, pending string, ok bool) {
+	var restLines, pendingLines []string
+	inPending := false
+	for _, ln := range strings.Split(section, "\n") {
+		if strings.HasPrefix(ln, "### ") {
+			inPending = strings.HasPrefix(ln, "### Not yet TOON")
+			if inPending {
+				ok = true
+				continue
+			}
+		}
+		if inPending {
+			pendingLines = append(pendingLines, ln)
+		} else {
+			restLines = append(restLines, ln)
+		}
+	}
+	return strings.Join(restLines, "\n"), strings.Join(pendingLines, "\n"), ok
+}
+
+// axiPendingList checks the README's "Not yet TOON" subsection both ways:
+// every command it names is on the coverage guard's gap list (axiPending), every
+// gap-list command is named, and no unrelated command is claimed as pending.
+// axiPending is the source of truth that docs/axi-audit.md and
+// docs/agentic-consumption.md point at.
+func axiPendingList(section string) []string {
+	listed := map[string]bool{}
+	for _, tokens := range atcrInvocations(section, canonicalCommands()) {
+		listed[strings.Join(tokens, " ")] = true
+	}
+	want := map[string]bool{}
+	for _, cmds := range axiPending {
+		for _, p := range cmds {
+			want[strings.TrimPrefix(p, "atcr ")] = true
+		}
+	}
+	var errs []string
+	for p := range listed {
+		if !want[p] {
+			errs = append(errs, fmt.Sprintf("README `Not yet TOON` names `atcr %s`, which is not on the axiPending gap list", p))
+		}
+	}
+	for p := range want {
+		if !listed[p] {
+			errs = append(errs, fmt.Sprintf("axiPending lists `atcr %s` but the README `Not yet TOON` section omits it", p))
+		}
+	}
+	slices.Sort(errs)
+	return errs
+}
+
+// readmeAXIListErrors returns guard (c)'s errors for one README body: the
+// Agent consumption command list matches the compiled tree both directions, and
+// the "Not yet TOON" subsection matches axiPending both ways. A missing
+// subsection is an error while axiPending is non-empty, so deleting it cannot
+// pass silently.
+func readmeAXIListErrors(readme string) []string {
+	section, ok := markdownSection(readme, regexp.MustCompile(`^Agent consumption`))
+	if !ok {
+		return []string{"README.md has no `## Agent consumption` section"}
+	}
+	listedSection, pendingSection, hasPending := splitPendingSubsection(section)
+	errs, listed, listedReportAXI := axiListForward(listedSection)
+	errs = append(errs, axiListOmissions(listed, listedReportAXI)...)
+	if !hasPending && len(axiPending) > 0 {
+		errs = append(errs, "README is missing the \"Not yet TOON\" section while axiPending is non-empty")
+	}
+	if hasPending {
+		errs = append(errs, axiPendingList(pendingSection)...)
+	}
+	return errs
+}
+
 // TestReadmeAXICommandListMatchesCompiledTree is guard (c): the README Agent
 // consumption section's --axi command list matches the compiled command tree
-// in both directions.
+// in both directions. The "Not yet TOON" subsection is checked against the
+// axiPending gap list instead, so a part-2 command can neither be claimed as
+// migrated nor silently dropped.
 func TestReadmeAXICommandListMatchesCompiledTree(t *testing.T) {
 	root := repoRootDir(t)
 	b, err := os.ReadFile(filepath.Join(root, "README.md"))
 	if err != nil {
 		t.Fatalf("read README.md: %v", err)
 	}
-	section, ok := markdownSection(string(b), regexp.MustCompile(`^Agent consumption`))
-	if !ok {
-		t.Fatal("README.md has no `## Agent consumption` section")
-	}
-	errs, listed, listedReportAXI := axiListForward(section)
-	errs = append(errs, axiListOmissions(listed, listedReportAXI)...)
-	for _, e := range errs {
+	for _, e := range readmeAXIListErrors(string(b)) {
 		t.Errorf("%s", e)
 	}
+}
+
+// TestReadmeAXICommandListRequiresPendingSection is the mutation test for the
+// guard against silent drift: deleting the real "Not yet TOON" section from a
+// copy of README must fail the guard while axiPending is non-empty.
+func TestReadmeAXICommandListRequiresPendingSection(t *testing.T) {
+	root := repoRootDir(t)
+	b, err := os.ReadFile(filepath.Join(root, "README.md"))
+	require.NoError(t, err)
+	readme := string(b)
+	require.Empty(t, readmeAXIListErrors(readme))
+
+	section, ok := markdownSection(readme, regexp.MustCompile(`^Agent consumption`))
+	require.True(t, ok)
+	_, _, has := splitPendingSubsection(section)
+	require.True(t, has, "README must have the pending section")
+
+	rePending := regexp.MustCompile(`^### Not yet TOON`)
+	var kept []string
+	skipping := false
+	for _, ln := range strings.Split(section, "\n") {
+		if rePending.MatchString(ln) {
+			skipping = true
+			continue
+		}
+		if skipping && strings.HasPrefix(ln, "### ") {
+			skipping = false
+		}
+		if !skipping {
+			kept = append(kept, ln)
+		}
+	}
+	trimmedSection := strings.Join(kept, "\n")
+	require.NotEqual(t, section, trimmedSection, "the pending section must be removable")
+	trimmed := strings.Replace(readme, section, trimmedSection, 1)
+	errs := readmeAXIListErrors(trimmed)
+	require.NotEmpty(t, errs)
+	require.Contains(t, strings.Join(errs, "\n"), "missing the \"Not yet TOON\" section")
+}
+
+// TestSplitPendingSubsection pins the splitter both ways: the pending body is
+// removed from the forward list and returned separately, a section without the
+// subsection is returned untouched, and the split stops at the next heading.
+func TestSplitPendingSubsection(t *testing.T) {
+	section := "Intro\n\n- `atcr doctor`\n\n### Not yet TOON (epic 165.2.1)\n\n- `atcr github`\n\n### Errors in AXI mode\n\nerror text\n"
+	rest, pending, ok := splitPendingSubsection(section)
+	require.True(t, ok)
+	require.Contains(t, rest, "`atcr doctor`")
+	require.NotContains(t, rest, "`atcr github`")
+	require.Contains(t, rest, "### Errors in AXI mode")
+	require.Contains(t, pending, "`atcr github`")
+	require.NotContains(t, pending, "error text")
+
+	plain := "Intro\n\n- `atcr doctor`\n"
+	rest, pending, ok = splitPendingSubsection(plain)
+	require.False(t, ok)
+	require.Equal(t, plain, rest)
+	require.Empty(t, pending)
+}
+
+// TestAXIPendingListValidation is the both-ways test for the pending list: the
+// real axiPending gap list passes verbatim, while a missing command, an extra
+// command and a command that already has an AXI mode each fail.
+func TestAXIPendingListValidation(t *testing.T) {
+	var lines []string
+	for _, cmds := range axiPending {
+		for _, p := range cmds {
+			lines = append(lines, "- `"+p+"`")
+		}
+	}
+	slices.Sort(lines)
+	require.Empty(t, axiPendingList(strings.Join(lines, "\n")))
+
+	missing := strings.Join(lines[1:], "\n")
+	errs := axiPendingList(missing)
+	require.NotEmpty(t, errs)
+	require.Contains(t, strings.Join(errs, "\n"), "README `Not yet TOON` section omits it")
+
+	extra := strings.Join(append(lines, "- `atcr doctor`"), "\n")
+	errs = axiPendingList(extra)
+	require.NotEmpty(t, errs)
+	require.Contains(t, strings.Join(errs, "\n"), "not on the axiPending gap list")
+
+	errs = axiPendingList("")
+	require.NotEmpty(t, errs, "an empty pending section must not pass when axiPending is non-empty")
 }
 
 // TestFileLineCitationValidation is the both-ways test for guard (a)'s
@@ -3614,15 +3792,16 @@ func TestExceptionWordRunAnchor(t *testing.T) {
 }
 
 // TestAXIListForwardValidation is the both-ways test for guard (c)'s listed
-// half: real --axi commands and the report format route pass; a command
-// without the flag, an inherited-only flag, an unknown command and a listing
-// with no AXI route at all are each rejected.
+// half: real --axi commands, a default-mode command, a written exception and the
+// report format route pass; a command without the flag, an inherited-only flag,
+// an unknown command and a command with no AXI mode at all are each rejected.
 func TestAXIListForwardValidation(t *testing.T) {
-	good := "Available on:\n\n- Bare `atcr --axi`\n- `atcr debt validate --axi`\n- `atcr report --format axi`\n"
+	good := "Available on:\n\n- Bare `atcr --axi`\n- `atcr debt validate --axi`\n- `atcr report --format axi`\n- `atcr doctor`\n- `atcr range`\n"
 	errs, listed, listedReportAXI := axiListForward(good)
 	require.Empty(t, errs)
 	require.True(t, listed[""])
 	require.True(t, listed["debt validate"])
+	require.True(t, listed["doctor"])
 	require.True(t, listedReportAXI)
 
 	for _, tc := range []struct {
@@ -3633,7 +3812,7 @@ func TestAXIListForwardValidation(t *testing.T) {
 		{"command without the flag", "- `atcr init --axi`\n", "does not register --axi"},
 		{"flag is local, not inherited", "- `atcr config --axi`\n", "does not register --axi"},
 		{"unknown command", "- `atcr frobnicate --axi`\n", "not a real command"},
-		{"no axi route", "- `atcr review`\n", "without --axi or --format axi"},
+		{"no axi mode", "- `atcr github`\n", "no AXI mode and no written exception"},
 		{"format route on a command without --format", "- `atcr review --format axi`\n", "no --format flag"},
 		{"empty list", "Available on: nothing yet.\n", "lists no `atcr ...` invocations"},
 	} {
@@ -3646,13 +3825,23 @@ func TestAXIListForwardValidation(t *testing.T) {
 }
 
 // TestAXIListOmissions pins the reverse half of guard (c): a fully listed tree
-// has no omissions, while dropping a registered command's bullet (the
+// has no omissions, while dropping a command with an AXI rendering (the
 // `debt validate` case the issue names) or the report format route is red.
 func TestAXIListOmissions(t *testing.T) {
-	full := map[string]bool{
-		"": true, "review": true, "reconcile": true, "verify": true, "debate": true, "status": true,
-		"debt clean": true, "debt filter": true, "debt group": true, "debt validate": true,
+	full := map[string]bool{}
+	var walk func(c *cobra.Command, path []string)
+	walk = func(c *cobra.Command, path []string) {
+		if hasAXIMode(c) {
+			full[strings.Join(path, " ")] = true
+		}
+		for _, sub := range c.Commands() {
+			childPath := make([]string, len(path)+1)
+			copy(childPath, path)
+			childPath[len(path)] = sub.Name()
+			walk(sub, childPath)
+		}
 	}
+	walk(NewRootCmd(), nil)
 	require.Empty(t, axiListOmissions(full, true))
 
 	withoutValidate := map[string]bool{}
