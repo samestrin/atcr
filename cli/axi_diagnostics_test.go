@@ -73,11 +73,10 @@ func TestAXIConfigSet_ExitCodeParity(t *testing.T) {
 	isolate(t)
 	clearOutputModeEnv(t)
 	writeAtcrConfig(t, "agents: [bruce]\n")
-	code, stdout, _ := execPiped(t, "config", "set", "nope", "true")
+	code, stdout, _ := mainPiped(t, "config", "set", "nope", "true")
 	assert.Equal(t, 2, code)
-	m := decodeAXI(t, stdout)
-	assert.Equal(t, true, m["error"])
-	assert.EqualValues(t, 2, m["code"])
+	doc := errorDoc(t, stdout, 2)
+	assert.Contains(t, doc["message"], "unsupported config key")
 
 	isolate(t)
 	clearOutputModeEnv(t)
@@ -164,12 +163,10 @@ func TestAXIDoctor_EmptyRosterIsDefinitive(t *testing.T) {
 	// An empty roster: LoadProjectConfig refuses it (exit 2) before any probe.
 	require.NoError(t, os.WriteFile(filepath.Join(".atcr", "config.yaml"), []byte("agents: []\n"), 0o644))
 
-	code, stdout, _ := execPiped(t, "doctor")
+	code, stdout, _ := mainPiped(t, "doctor")
 	require.Equal(t, 2, code, "an empty roster is a usage/config error, unchanged")
-	m := decodeAXI(t, stdout)
-	assert.Equal(t, true, m["error"])
-	assert.Contains(t, m["message"], "no agents selected", "the empty state names the cause definitively")
-	assert.EqualValues(t, 2, m["code"])
+	doc := errorDoc(t, stdout, 2)
+	assert.Contains(t, doc["message"], "no agents selected", "the empty state names the cause definitively")
 }
 
 func TestAXIDoctor_JSONUnchanged(t *testing.T) {

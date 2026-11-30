@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/samestrin/atcr/internal/registry"
+	toon "github.com/toon-format/toon-go"
 )
 
 // newConfigCmd builds `atcr config`: a thin mutation namespace over the
@@ -39,7 +40,7 @@ func newConfigCmd() *cobra.Command {
 // and prints the first-use notice. It never makes an ID itself, so it is safe
 // to run with the quality signal off.
 func newConfigResetInstallIDCmd() *cobra.Command {
-	return &cobra.Command{
+	return markAXIDefault(&cobra.Command{
 		Use:   "reset-install-id",
 		Short: "Reset the quality signal's anonymous install ID",
 		Long: "atcr config reset-install-id removes the anonymous install ID the quality\n" +
@@ -55,10 +56,16 @@ func newConfigResetInstallIDCmd() *cobra.Command {
 			if err := resetInstallID(dir); err != nil {
 				return err
 			}
+			if axiFromContext(cmd.Context()) {
+				return writeAXIResult(cmd.OutOrStdout(), axiResult{
+					Summary: []toon.Field{{Key: "reset", Value: "install_id"}},
+					Help:    renderSuggestions(suggestConfigResetInstallID, invocation{}),
+				})
+			}
 			_, _ = fmt.Fprintln(cmd.OutOrStdout(), "install ID reset; a new one is made the next time the quality signal is sent")
 			return nil
 		},
-	}
+	})
 }
 
 // newConfigSetCmd builds `atcr config set <key> <value>`. The key is restricted
@@ -67,7 +74,7 @@ func newConfigResetInstallIDCmd() *cobra.Command {
 // .atcr/config.yaml via the registry's surgical yaml-node edit, leaving every
 // other key untouched.
 func newConfigSetCmd() *cobra.Command {
-	return &cobra.Command{
+	return markAXIDefault(&cobra.Command{
 		Use:   "set <key> <value>",
 		Short: "Set a project config key (telemetry or quality_signal)",
 		Long: "atcr config set persists a single project-config key to .atcr/config.yaml.\n\n" +
@@ -93,7 +100,7 @@ func newConfigSetCmd() *cobra.Command {
 			"On I/O failure (missing/unwritable .atcr/config.yaml) the command returns exit 1.",
 		Args: usageArgs(cobra.ExactArgs(2)),
 		RunE: runConfigSet,
-	}
+	})
 }
 
 func runConfigSet(cmd *cobra.Command, args []string) error {
@@ -132,6 +139,15 @@ func runConfigSet(cmd *cobra.Command, args []string) error {
 				registry.DefaultProjectConfigPath(root), err)
 		}
 		return err
+	}
+	if axiFromContext(cmd.Context()) {
+		// Only the allowlisted key and the parsed boolean are echoed; the raw
+		// input spelling never reaches stdout (a non-boolean is a usage error
+		// above, whose message goes through terminalErrorLine's redaction).
+		return writeAXIResult(cmd.OutOrStdout(), axiResult{
+			Summary: []toon.Field{{Key: "key", Value: key}, {Key: "value", Value: enabled}},
+			Help:    renderSuggestions(suggestConfigSet, invocation{}),
+		})
 	}
 	_, _ = fmt.Fprintf(cmd.OutOrStdout(), "set %s = %t in .atcr/config.yaml\n", key, enabled)
 	return nil
