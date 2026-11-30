@@ -11,6 +11,7 @@ import (
 	"github.com/samestrin/atcr/internal/payload"
 	"github.com/samestrin/atcr/internal/registry"
 	"github.com/spf13/cobra"
+	toon "github.com/toon-format/toon-go"
 )
 
 // newDoctorCmd builds `atcr doctor`: a pre-flight self-test that invokes every
@@ -30,6 +31,7 @@ func newDoctorCmd() *cobra.Command {
 		Args: usageArgs(cobra.NoArgs),
 		RunE: runDoctor,
 	}
+	markAXIDefault(cmd)
 	// payload.DefaultOutputTokens, matching the review fan-out's own
 	// defaultMaxTokens (both reference the same constant, so they cannot drift).
 	// A probe is only
@@ -189,6 +191,14 @@ func runDoctor(cmd *cobra.Command, _ []string) error {
 		if err := doctor.RenderJSON(cmd.OutOrStdout(), rep); err != nil {
 			return err
 		}
+	} else if axiFromContext(cmd.Context()) {
+		// Agent path: one TOON result document, one row per endpoint with the
+		// minimal default fields. The extra columns and the advisory stderr
+		// warnings stay behind --human / --json; a failing endpoint's help[]
+		// points at them (epic 165.2 T2).
+		if err := writeAXIResult(cmd.OutOrStdout(), doctorAXIResult(rep)); err != nil {
+			return err
+		}
 	} else {
 		if err := doctor.RenderTableError(cmd.OutOrStdout(), rep); err != nil {
 			return err
@@ -339,6 +349,36 @@ func runDoctor(cmd *cobra.Command, _ []string) error {
 		return fmt.Errorf("one or more agents have no working endpoint")
 	}
 	return nil
+}
+
+// doctorAXIResult builds the agent-path result: one row per endpoint with the
+// minimal default fields (name, status, latency_ms). ok reflects the run
+// verdict; a failing endpoint's help[] points at the human view (the HINT
+// column carries the fix) and --json (the full report). The extra per-endpoint
+// fields and the advisory persona/response_format/thinking warnings stay behind
+// those flags. An empty roster never reaches here — LoadProjectConfig refuses it
+// first (exit 2) — so the list is always populated; EmptyHelp is a safeguard.
+func doctorAXIResult(rep *doctor.Report) axiResult {
+	items := make([]toon.Object, 0, len(rep.Agents))
+	for _, a := range rep.Agents {
+		items = append(items, toon.NewObject(
+			toon.Field{Key: "name", Value: a.Agent},
+			toon.Field{Key: "status", Value: a.Status},
+			toon.Field{Key: "latency_ms", Value: a.LatencyMS},
+		))
+	}
+	r := axiResult{
+		Failed:    rep.ExitCode != 0,
+		List:      true,
+		Items:     items,
+		EmptyHelp: "atcr init",
+	}
+	if rep.ExitCode != 0 {
+		r.Help = renderSuggestions(suggestDoctorFailed, invocation{})
+	} else {
+		r.Help = renderSuggestions(suggestDoctor, invocation{})
+	}
+	return r
 }
 
 // filterRoster restricts the roster to the named subset, preserving each
