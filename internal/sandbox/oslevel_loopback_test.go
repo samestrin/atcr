@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -320,7 +321,7 @@ func TestCheckLoopbackPortsFree_InterfaceAddressTimeoutIsNotLocal(t *testing.T) 
 			timedOut = append(timedOut, addr)
 			return nil, &net.OpError{Op: "dial", Net: network, Err: os.ErrDeadlineExceeded}
 		}
-		return nil, &net.OpError{Op: "dial", Net: network, Err: errors.New("connect: connection refused")}
+		return nil, &net.OpError{Op: "dial", Net: network, Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}
 	}
 
 	require.NoError(t, checkLoopbackPortsFree(context.Background(), []int{49178}))
@@ -354,7 +355,7 @@ func TestCheckLoopbackPortsFree_TunnelInterfaceTimeoutIsNotLocal(t *testing.T) {
 			mu.Unlock()
 			return nil, &net.OpError{Op: "dial", Net: network, Err: os.ErrDeadlineExceeded}
 		}
-		return nil, &net.OpError{Op: "dial", Net: network, Err: errors.New("connect: connection refused")}
+		return nil, &net.OpError{Op: "dial", Net: network, Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}
 	}
 
 	require.NoError(t, checkLoopbackPortsFree(context.Background(), []int{3000, 3001}))
@@ -371,7 +372,7 @@ func timeoutOnlyAt(want string) func(ctx context.Context, network, addr string) 
 		if host, _, err := net.SplitHostPort(addr); err == nil && host == want {
 			return nil, &net.OpError{Op: "dial", Net: network, Err: os.ErrDeadlineExceeded}
 		}
-		return nil, &net.OpError{Op: "dial", Net: network, Err: errors.New("connect: connection refused")}
+		return nil, &net.OpError{Op: "dial", Net: network, Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}
 	}
 }
 
@@ -508,7 +509,7 @@ func TestCheckLoopbackPortsFree_DeadInterfaceAddressesCostOneTimeout(t *testing.
 		if host, _, _ := net.SplitHostPort(addr); dead[host] {
 			return wave.dial(ctx, network)
 		}
-		return nil, &net.OpError{Op: "dial", Net: network, Err: errors.New("connect: connection refused")}
+		return nil, &net.OpError{Op: "dial", Net: network, Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}
 	}
 
 	// Real time only bounds a failure: serial probing blocks here.
@@ -562,7 +563,7 @@ func TestCheckLoopbackPortsFree_InterfaceProbesAreBounded(t *testing.T) {
 			inFlight--
 			mu.Unlock()
 		}
-		return nil, &net.OpError{Op: "dial", Net: network, Err: errors.New("connect: connection refused")}
+		return nil, &net.OpError{Op: "dial", Net: network, Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}
 	}
 
 	done := make(chan error, 1)
@@ -608,7 +609,7 @@ func TestCheckLoopbackPortsFree_ConcurrentResultsAreJudgedInAddressOrder(t *test
 		case "192.168.1.21:3000":
 			return nil, &net.OpError{Op: "dial", Net: network, Err: os.ErrDeadlineExceeded}
 		}
-		return nil, &net.OpError{Op: "dial", Net: network, Err: errors.New("connect: connection refused")}
+		return nil, &net.OpError{Op: "dial", Net: network, Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}
 	}
 
 	for range 20 {
@@ -664,7 +665,7 @@ func TestCheckLoopbackPortsFree_RoutableInterfaceAddressTimeoutFailsClosed(t *te
 				if strings.Contains(addr, ip) {
 					return nil, &net.OpError{Op: "dial", Net: network, Err: os.ErrDeadlineExceeded}
 				}
-				return nil, &net.OpError{Op: "dial", Net: network, Err: errors.New("connect: connection refused")}
+				return nil, &net.OpError{Op: "dial", Net: network, Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}
 			}
 
 			err := checkLoopbackPortsFree(context.Background(), []int{3000})
@@ -696,7 +697,7 @@ func TestCheckLoopbackPortsFree_LinkLocalTimeoutIsProbedOncePerCall(t *testing.T
 			return nil, &net.OpError{Op: "dial", Net: network, Err: os.ErrDeadlineExceeded}
 		}
 		refused = append(refused, addr)
-		return nil, &net.OpError{Op: "dial", Net: network, Err: errors.New("connect: connection refused")}
+		return nil, &net.OpError{Op: "dial", Net: network, Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}
 	}
 
 	require.NoError(t, checkLoopbackPortsFree(context.Background(), []int{3000, 5173, 8080}))
@@ -720,7 +721,7 @@ func TestCheckLoopbackPortsFree_DeadLinkLocalSkipIsLoggedOncePerCall(t *testing.
 		if strings.Contains(addr, "%utun0") {
 			return nil, &net.OpError{Op: "dial", Net: network, Err: os.ErrDeadlineExceeded}
 		}
-		return nil, &net.OpError{Op: "dial", Net: network, Err: errors.New("connect: connection refused")}
+		return nil, &net.OpError{Op: "dial", Net: network, Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}
 	}
 	var buf bytes.Buffer
 	ctx := log.NewContext(context.Background(), slog.New(slog.NewTextHandler(&buf, nil)))
@@ -757,7 +758,7 @@ func TestCheckLoopbackPortsFree_LinkLocalThatAnswersIsProbedOnEveryPort(t *testi
 				return c1, nil
 			}
 		}
-		return nil, &net.OpError{Op: "dial", Net: network, Err: errors.New("connect: connection refused")}
+		return nil, &net.OpError{Op: "dial", Net: network, Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}
 	}
 
 	err := checkLoopbackPortsFree(context.Background(), []int{3000, 5173})
@@ -776,7 +777,7 @@ func TestCheckLoopbackPortsFree_IPv6LoopbackTimeoutFailsClosed(t *testing.T) {
 		if addr == "[::1]:3000" {
 			return nil, &net.OpError{Op: "dial", Net: network, Err: os.ErrDeadlineExceeded}
 		}
-		return nil, &net.OpError{Op: "dial", Net: network, Err: errors.New("connect: connection refused")}
+		return nil, &net.OpError{Op: "dial", Net: network, Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}
 	}
 
 	err := checkLoopbackPortsFree(context.Background(), []int{3000})
@@ -794,11 +795,125 @@ func TestCheckLoopbackPortsFree_RefusedDialMeansFree(t *testing.T) {
 	var dials int
 	loopbackDial = func(ctx context.Context, network, addr string) (net.Conn, error) {
 		dials++
-		return nil, &net.OpError{Op: "dial", Net: network, Err: errors.New("connect: connection refused")}
+		return nil, &net.OpError{Op: "dial", Net: network, Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}
 	}
 
 	require.NoError(t, checkLoopbackPortsFree(context.Background(), []int{3000, 5173}))
 	assert.Equal(t, 4, dials, "every port at 127.0.0.1 and ::1")
+}
+
+// errnoDial returns a loopbackDial that fails with errno at host and is
+// refused everywhere else, each error wrapped the way net.Dialer wraps a
+// connect(2) failure.
+func errnoDial(host string, errno syscall.Errno, dialed *[]string) func(ctx context.Context, network, addr string) (net.Conn, error) {
+	var mu sync.Mutex
+	return func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if h, _, err := net.SplitHostPort(addr); err == nil && h == host {
+			mu.Lock()
+			*dialed = append(*dialed, addr)
+			mu.Unlock()
+			return nil, &net.OpError{Op: "dial", Net: network, Err: os.NewSyscallError("connect", errno)}
+		}
+		return nil, &net.OpError{Op: "dial", Net: network, Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}
+	}
+}
+
+func TestCheckLoopbackPortsFree_OtherDialErrorsFailClosed(t *testing.T) {
+	// Only a refused connect says nothing listens. Any other failure at an
+	// address the grant reaches (out of file descriptors, a firewall rule that
+	// rejects with EACCES, no route) leaves the port's state unknown, so the
+	// run is refused with the cause, not reported free.
+	for _, host := range []struct {
+		name, ip, class string
+		ifaces          []net.Interface
+		addrs           []net.Addr
+	}{
+		{name: "127.0.0.1", ip: "127.0.0.1", class: "loopback"},
+		{
+			name: "en0", ip: "192.168.1.20", class: "address of en0",
+			ifaces: []net.Interface{{Name: "en0"}},
+			addrs:  []net.Addr{&net.IPNet{IP: net.IPv4(192, 168, 1, 20).To4(), Mask: net.CIDRMask(24, 32)}},
+		},
+	} {
+		for _, errno := range []syscall.Errno{syscall.EMFILE, syscall.EACCES, syscall.ENETUNREACH} {
+			t.Run(host.name+" "+errno.Error(), func(t *testing.T) {
+				origIfaces, origAddrs, origDial := netInterfaces, interfaceAddrs, loopbackDial
+				t.Cleanup(func() { netInterfaces, interfaceAddrs, loopbackDial = origIfaces, origAddrs, origDial })
+				netInterfaces = func() ([]net.Interface, error) { return host.ifaces, nil }
+				interfaceAddrs = func(net.Interface) ([]net.Addr, error) { return host.addrs, nil }
+				var dialed []string
+				loopbackDial = errnoDial(host.ip, errno, &dialed)
+
+				err := checkLoopbackPortsFree(context.Background(), []int{3000})
+				require.Error(t, err, "a dial that failed with %v must not report the port free", errno)
+				assert.True(t, errors.Is(err, ErrOSLevelLoopbackCheckUnavailable), "got %v", err)
+				assert.False(t, errors.Is(err, ErrOSLevelLoopbackPortHeld), "no port was found held: %v", err)
+				assert.ErrorIs(t, err, errno, "the refusal wraps the cause")
+				assert.Contains(t, err.Error(), "port 3000 on "+host.ip, "the refusal names the port and address")
+				assert.Contains(t, err.Error(), "("+host.class+")", "the refusal names the address class")
+			})
+		}
+	}
+}
+
+func TestCheckLoopbackPortsFree_OffLoDialErrorsMarkTheAddressDead(t *testing.T) {
+	// A zone-suffixed IPv6 link-local or a Tailscale tunnel address is reached
+	// through its interface, not lo0, and the grant does not reach it. Any
+	// failure there other than a refused connect (no route, no host, out of
+	// descriptors, a rejecting rule) is read like a timeout: the address is
+	// skipped for later ports in the call, and the skip is logged.
+	for _, host := range []struct {
+		name, ip, dialHost string
+		ifc                net.Interface
+	}{
+		{name: "utun0 link-local", ip: "fe80::e493:3041:b67b:a5b2", dialHost: "fe80::e493:3041:b67b:a5b2%utun0", ifc: net.Interface{Name: "utun0"}},
+		{name: "Tailscale", ip: "100.101.102.103", dialHost: "100.101.102.103", ifc: net.Interface{Name: "utun4", Flags: net.FlagUp | net.FlagPointToPoint}},
+	} {
+		for _, errno := range []syscall.Errno{syscall.ENETUNREACH, syscall.EHOSTUNREACH, syscall.EMFILE, syscall.EACCES} {
+			t.Run(host.name+" "+errno.Error(), func(t *testing.T) {
+				ip, size := net.ParseIP(host.ip), 128
+				if v4 := ip.To4(); v4 != nil {
+					ip, size = v4, 32
+				}
+				origIfaces, origAddrs, origDial := netInterfaces, interfaceAddrs, loopbackDial
+				t.Cleanup(func() { netInterfaces, interfaceAddrs, loopbackDial = origIfaces, origAddrs, origDial })
+				netInterfaces = func() ([]net.Interface, error) { return []net.Interface{host.ifc}, nil }
+				interfaceAddrs = func(net.Interface) ([]net.Addr, error) {
+					return []net.Addr{&net.IPNet{IP: ip, Mask: net.CIDRMask(size, size)}}, nil
+				}
+				var dialed []string
+				loopbackDial = errnoDial(host.dialHost, errno, &dialed)
+				var buf bytes.Buffer
+				ctx := log.NewContext(context.Background(), slog.New(slog.NewTextHandler(&buf, nil)))
+
+				require.NoError(t, checkLoopbackPortsFree(ctx, []int{3000, 5173, 8080}))
+				assert.Equal(t, []string{net.JoinHostPort(host.dialHost, "3000")}, dialed, "the address is probed once, then skipped")
+				out := buf.String()
+				assert.Equal(t, 1, strings.Count(out, "address="+host.dialHost), "one line per dead address per call: %s", out)
+				assert.Contains(t, out, "level=WARN")
+				assert.Contains(t, out, "unchecked_ports=\"[5173 8080]\"", "the line names the ports left unchecked: %s", out)
+				assert.Contains(t, out, errno.Error(), "the line names the cause: %s", out)
+			})
+		}
+	}
+}
+
+func TestCheckLoopbackPortsFree_RefusedAtTunnelAddressIsProbedOnEveryPort(t *testing.T) {
+	// A refused connect is a real answer at a tunnel address too: the port is
+	// free there and the address is not marked dead.
+	origIfaces, origAddrs, origDial := netInterfaces, interfaceAddrs, loopbackDial
+	t.Cleanup(func() { netInterfaces, interfaceAddrs, loopbackDial = origIfaces, origAddrs, origDial })
+	netInterfaces = func() ([]net.Interface, error) {
+		return []net.Interface{{Name: "utun4", Flags: net.FlagUp | net.FlagPointToPoint}}, nil
+	}
+	interfaceAddrs = func(net.Interface) ([]net.Addr, error) {
+		return []net.Addr{&net.IPNet{IP: net.IPv4(100, 101, 102, 103).To4(), Mask: net.CIDRMask(32, 32)}}, nil
+	}
+	var tunnel []string
+	loopbackDial = errnoDial("100.101.102.103", syscall.ECONNREFUSED, &tunnel)
+
+	require.NoError(t, checkLoopbackPortsFree(context.Background(), []int{3000, 5173}))
+	assert.Equal(t, []string{"100.101.102.103:3000", "100.101.102.103:5173"}, tunnel)
 }
 
 func TestCheckLoopbackPortsFree_CancelledContextFailsClosed(t *testing.T) {
