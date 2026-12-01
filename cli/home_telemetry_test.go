@@ -1,20 +1,43 @@
 package cli
 
 import (
+	"bytes"
+	"context"
+	"io"
 	"strings"
 	"testing"
 
+	"github.com/samestrin/atcr/internal/telemetry"
+	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-// homeAXITelemetryCell runs bare `atcr --axi` and returns the telemetry cell of
-// the home row plus the captured stderr. The cell is the last comma-separated
-// field of the single data row (on/off never contains a comma, so LastIndex is
-// safe even though the quoted description carries commas).
+// homeTelemetryEndpoint is a well-formed https usage destination, so a client
+// built on it reports HasUsageDestination. The home view only reads the gate and
+// the destination; it never sends.
+const homeTelemetryEndpoint = "https://telemetry.test/usage"
+
+// homeAXITelemetryCell runs bare `atcr --axi` on a root whose telemetry client
+// has a usage destination (NewRootCmdWithClient), so the reported cell tracks
+// the consent gate alone. See homeAXITelemetryCellWith.
 func homeAXITelemetryCell(t *testing.T) (cell, stderr string) {
 	t.Helper()
-	code, stdout, stderr := execCmdSplit(t, "--axi")
+	return homeAXITelemetryCellWith(t, NewRootCmdWithClient(telemetry.NewSingleDestination(homeTelemetryEndpoint)))
+}
+
+// homeAXITelemetryCellWith runs bare `atcr --axi` on root and returns the
+// telemetry cell of the home row plus the captured stderr. The cell is the last
+// comma-separated field of the single data row (on/off never contains a comma,
+// so LastIndex is safe even though the quoted description carries commas).
+func homeAXITelemetryCellWith(t *testing.T, root *cobra.Command) (cell, stderr string) {
+	t.Helper()
+	var outBuf, errBuf bytes.Buffer
+	root.SetArgs([]string{"--axi"})
+	root.SetOut(&outBuf)
+	root.SetErr(&errBuf)
+	code := exitCode(root.ExecuteContext(context.Background()))
+	stdout, stderr := outBuf.String(), errBuf.String()
 	require.Equal(t, 0, code, "stderr: %s", stderr)
 	body, _, ok := strings.Cut(stdout, "help[")
 	require.True(t, ok, "home --axi output carries a help[] block: %q", stdout)
@@ -38,6 +61,28 @@ func TestHomeAXI_TelemetryDefaultOn(t *testing.T) {
 	cell, stderr := homeAXITelemetryCell(t)
 	assert.Equal(t, "on", cell, "no opt-out means the default-on ping is disclosed as on")
 	assert.NotContains(t, stderr, "warning:", "a clean env produces no warning")
+}
+
+// TestHomeAXI_TelemetryNoDestinationReportsOff (epic 171): with the consent
+// gate on, a root built by NewRootCmd — whose injected client has no usage
+// destination and can never transmit — reports telemetry off, the same client
+// maybeDiscloseTelemetry keys on. Disclosing "on" there would be false.
+func TestHomeAXI_TelemetryNoDestinationReportsOff(t *testing.T) {
+	isolate(t)
+	unsetEnvForTest(t, "ATCR_TELEMETRY")
+	require.True(t, telemetryGate(io.Discard), "precondition: the consent gate is on")
+	cell, stderr := homeAXITelemetryCellWith(t, NewRootCmd())
+	assert.Equal(t, "off", cell, "a no-destination client sends nothing, so the home view reports off")
+	assert.NotContains(t, stderr, "warning:", "a clean env produces no warning")
+}
+
+// TestHomeAXI_TelemetryNilClientReportsOff: an embedder injecting a nil client
+// reports off rather than panicking (HasUsageDestination is nil-safe).
+func TestHomeAXI_TelemetryNilClientReportsOff(t *testing.T) {
+	isolate(t)
+	unsetEnvForTest(t, "ATCR_TELEMETRY")
+	cell, _ := homeAXITelemetryCellWith(t, NewRootCmdWithClient(nil))
+	assert.Equal(t, "off", cell)
 }
 
 // TestHomeAXI_TelemetryEnvOptOut: ATCR_TELEMETRY=0 alone turns the reported

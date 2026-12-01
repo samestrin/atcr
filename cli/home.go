@@ -12,9 +12,9 @@ import (
 	"github.com/samestrin/atcr/internal/log"
 	"github.com/samestrin/atcr/internal/pathutil"
 	"github.com/samestrin/atcr/internal/report"
-	"github.com/spf13/cobra"
-
+	"github.com/samestrin/atcr/internal/telemetry"
 	goaxi "github.com/samestrin/go-axi"
+	"github.com/spf13/cobra"
 )
 
 // homeExecutable and homeUserDir are seams over os.Executable / os.UserHomeDir so
@@ -155,17 +155,17 @@ func runHome(cmd *cobra.Command) error {
 			reviewID, status = st.reviewID, "unavailable"
 		}
 		// Telemetry disclosure (epic 165 T4): the home view reports the usage
-		// ping's resolved state so an agent can see the default-on anonymous ping
-		// and its opt-out without reading docs. telemetryGate combines the live
-		// ATCR_TELEMETRY env var with the persisted config `telemetry` exactly as
-		// the send path does (env opt-out wins; a malformed config fails safe to
-		// disabled). The unrecognized-env warning routes to cmd.ErrOrStderr():
-		// a bare invocation reads the gate only here, so this is the one place a
-		// misspelled opt-out can surface. The state reflects the consent gate, not
-		// the injected client's destination (an embedder's no-destination client
-		// sends nothing regardless; see docs/telemetry.md "Embedding atcr").
+		// ping's resolved state. telemetryGate combines ATCR_TELEMETRY with the
+		// persisted config `telemetry` exactly as the send path does (env opt-out
+		// wins; a malformed config fails safe to disabled), and its unrecognized-
+		// env warning routes to cmd.ErrOrStderr(): a bare invocation reads the gate
+		// only here. The gate is evaluated first so that warning still surfaces,
+		// then ANDed with the injected client's destination (nil-safe): an
+		// embedder's NewRootCmd tree has no destination and sends nothing, so it
+		// reports off, as maybeDiscloseTelemetry keys on the same client (epic 171;
+		// see docs/telemetry.md "Embedding atcr").
 		telemetryState := "off"
-		if telemetryGate(cmd.ErrOrStderr()) {
+		if telemetryGate(cmd.ErrOrStderr()) && telemetry.FromContext(ctx).HasUsageDestination() {
 			telemetryState = "on"
 		}
 		view := report.HomeViewAXI{
