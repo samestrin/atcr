@@ -83,6 +83,14 @@ func TestSuggestions_RenderEveryRegistryTemplate(t *testing.T) {
 		suggestDebtUnlock:      {"atcr debt locks"},
 		suggestDebtLocks:       {"atcr debt unlock --holder <holder> <id>"},
 		suggestIgnore:          {"atcr reconcile <id>", "atcr review"},
+		// personas: epic 165.2.1 T1 (cli/axi_help_personas.go).
+		suggestPersonasList:    {"atcr personas search <keyword>", "atcr personas test <name>"},
+		suggestPersonasSearch:  {"atcr personas install <namespace/name>"},
+		suggestPersonasInstall: {"atcr personas list", "atcr personas test <name>"},
+		suggestPersonasRemove:  {"atcr personas list"},
+		suggestPersonasTest:    {"atcr personas submit <name>"},
+		suggestPersonasSubmit:  {"atcr personas list"},
+		suggestPersonasUpgrade: {"atcr personas list", "atcr personas test <name>"},
 		// Epic 165.2 T2: the diagnostics group registers its keys from
 		// cli/axi_help_diagnostics.go; none carries flags or gates on state,
 		// so each renders the same under any invocation.

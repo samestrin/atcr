@@ -108,6 +108,11 @@ func loadPersonasPairs() (personasPairData, error) {
 // can point it at a temp directory.
 var personasDir = commpersonas.PersonasDir
 
+// personasListTiers lists the three resolver tiers for the bare `personas list`.
+// A package var so tests can drive the empty-roster state, which the embedded
+// built-ins otherwise never allow.
+var personasListTiers = commpersonas.ListTiers
+
 // personasClient is the HTTP client used for community-repo fetches. Tests point
 // ATCR_PERSONAS_URL at an httptest server and let the default client hit it.
 var personasClient commpersonas.HTTPClient = &http.Client{Timeout: 30 * time.Second}
@@ -271,7 +276,7 @@ func newPersonasListCmd() *cobra.Command {
 			}
 			// Show all three resolver tiers (project > community > built-in).
 			projectDir := filepath.Join(".atcr", "personas")
-			metas, listErr := commpersonas.ListTiers(projectDir, dir)
+			metas, listErr := personasListTiers(projectDir, dir)
 			if listErr != nil {
 				// Degrade gracefully: warn but still render the built-ins.
 				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "warning: %v\n", listErr)
