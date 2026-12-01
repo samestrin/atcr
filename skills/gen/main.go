@@ -61,7 +61,7 @@ var routeNotes = map[string]string{
 	"status":         "on the agent path it prints TOON; `--human` prints the JSON document",
 	"leaderboard":    "`--json` prints the table's rows, and `atcr leaderboard export [--output <file>]` prints the anonymized public submission document",
 	"debt":           "`atcr debt resolve` lists and marks-resolved the public `.atcr/`-scoped local store, and autonomously fixes its items through the RED→GREEN→ADVERSARIAL→REFACTOR cycle — load the sibling `debt-resolve.md` on demand for that route",
-	"ignore":         "`atcr ignore <finding-id> --reason <why>` appends a rule to `.atcr/ignore.yaml`",
+	"ignore":         "`atcr ignore <finding-id> --reason <why>` appends the rule",
 	"skill":          "`atcr skill export [--harness <name>] [--user] [--dest <path>] [--force]` writes the skill directory to your harness's skills location. If the destination exists and is not empty, the command exits 2 — surface its message and ask the user before re-running with `--force`, and report any stale-file warning it prints on stderr",
 	"config":         "`atcr config set <telemetry|quality_signal> <true|false>` toggles the anonymous usage-ping opt-out or the community quality-signal opt-in",
 }
@@ -96,8 +96,14 @@ func routed(c *cobra.Command) bool {
 // returns its first line, the home row's TOON header. Only the header is
 // static; the row's cells are live state and stay out of the skill.
 func homeHeader(description string) (string, error) {
+	return homeHeaderFrom(report.RenderHomeViewAXI, description)
+}
+
+// homeHeaderFrom is homeHeader with the renderer passed in, so tests can
+// prove a renderer that stops emitting a one-row home table is refused.
+func homeHeaderFrom(renderHome func(io.Writer, report.HomeViewAXI) error, description string) (string, error) {
 	var buf bytes.Buffer
-	if err := report.RenderHomeViewAXI(&buf, report.HomeViewAXI{
+	if err := renderHome(&buf, report.HomeViewAXI{
 		ExecPath: "~/bin/atcr", Description: description, ReviewStatus: "none", Telemetry: "off",
 	}); err != nil {
 		return "", fmt.Errorf("render home view: %w", err)

@@ -107,7 +107,7 @@ Invoke the dispatcher as `/atcr <command> <flags>`. Every command maps 1:1 to an
 | `atcr doctor` | Self-test every configured model endpoint |
 | `atcr github` | Post reconciled findings to a GitHub pull request as a check run |
 | `atcr history` | Show finding history over time as a markdown table |
-| `atcr ignore` | Suppress a reconciled finding in future reconciles via .atcr/ignore.yaml; `atcr ignore <finding-id> --reason <why>` appends a rule to `.atcr/ignore.yaml` |
+| `atcr ignore` | Suppress a reconciled finding in future reconciles via .atcr/ignore.yaml; `atcr ignore <finding-id> --reason <why>` appends the rule |
 | `atcr init` | Write .atcr/config.yaml and editable persona files |
 | `atcr leaderboard` | Aggregate scorecard records across runs, ranked by corroboration rate; `--json` prints the table's rows, and `atcr leaderboard export [--output <file>]` prints the anonymized public submission document |
 | `atcr models` | Inspect model bindings, drift, and the catalog snapshot |
