@@ -70,4 +70,8 @@ func TestLstatIdentity_RefusesSymlink(t *testing.T) {
 	_, err := lstatIdentity(link)
 	require.ErrorIs(t, err, errIdentityUnavailable)
 	assert.Contains(t, err.Error(), link)
+	// Refused by the regular-file guard itself, before anything opens the
+	// path: hashSameFile's later identity check would also refuse a symlink,
+	// but only after opening through it.
+	assert.ErrorContains(t, err, "not a regular file")
 }
