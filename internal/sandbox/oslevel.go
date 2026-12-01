@@ -498,9 +498,11 @@ const loopbackProbeConcurrency = 16
 // ErrOSLevelLoopbackCheckUnavailable is returned by a darwin Run when the
 // held-port check behind ErrOSLevelLoopbackPortHeld could not finish: the
 // host's addresses could not be listed, a probe at one of the host's own
-// addresses timed out (a firewall dropping the connect; zone-suffixed
-// link-local addresses and Tailscale tunnel addresses excepted), or the run's
-// context ended mid-check.
+// addresses failed with anything but a refused connect (a timeout from a
+// firewall dropping the connect, or an error such as EMFILE, EACCES or
+// ENETUNREACH; zone-suffixed link-local addresses and Tailscale tunnel
+// addresses excepted), or the run's context ended mid-check. The message
+// names the port, address and address class, and the error wraps the cause.
 // The run is refused, as for a held port, because an unfinished check cannot
 // say the grant reaches nothing of the host's; the sentinel is separate so the
 // message does not claim a port was found in use.
@@ -565,18 +567,20 @@ func classifyLoopbackHost(ifc net.Interface, ip net.IP) loopbackHost {
 // the host accepts a TCP connect on a port in ports, at any of the host's own
 // addresses: 127.0.0.1 and ::1, plus every interface address. It returns
 // ErrOSLevelLoopbackCheckUnavailable when it cannot finish: the addresses
-// cannot be listed, ctx ends, or a probe times out at any address but a
-// zone-suffixed IPv6 link-local one or a point-to-point interface address
-// inside 100.64.0.0/10 or fd7a:115c:a1e0::/48 (Tailscale). For each port,
-// 127.0.0.1 and ::1 are probed first, then the interface addresses
-// concurrently, at most loopbackProbeConcurrency at once; each probe is
-// bounded by loopbackDialTimeout and by ctx, and the results are read in
+// cannot be listed, ctx ends, or a probe fails with anything but a refused
+// connect (ECONNREFUSED, the one answer that says the port is free) at any
+// address but a zone-suffixed IPv6 link-local one or a point-to-point
+// interface address inside 100.64.0.0/10 or fd7a:115c:a1e0::/48 (Tailscale).
+// For each port, 127.0.0.1 and ::1 are probed first, then the interface
+// addresses concurrently, at most loopbackProbeConcurrency at once; each probe
+// is bounded by loopbackDialTimeout and by ctx, and the results are read in
 // address order. Under a firewall that drops traffic to the host's own
 // addresses rather than refusing it, the first such timeout ends the check: a
 // dropped connect says nothing about whether a host service listens there. A
-// link-local or tunnel address that times out is not probed again for later
-// ports in the same call; the skip is logged as a warning, once per address,
-// naming the ports left unchecked there.
+// link-local or tunnel address that times out, or fails any other way but a
+// refusal, is not probed again for later ports in the same call; the skip is
+// logged as a warning, once per address, naming the ports left unchecked
+// there and the cause.
 //
 // The interface addresses are not belt-and-braces. Measured on the macOS CI
 // runner (PR #753): under a grant on port P the workload connected to a host
@@ -615,8 +619,9 @@ func checkLoopbackPortsFree(ctx context.Context, ports []int) error {
 			ifaceHosts = append(ifaceHosts, classifyLoopbackHost(ifc, ipn.IP))
 		}
 	}
-	// dead holds the offLo hosts that have timed out in this call. Each such
-	// probe costs the full loopbackDialTimeout and learns nothing, so later
+	// dead holds the offLo hosts that have timed out or otherwise failed
+	// unrefused in this call. Such a probe can cost the full
+	// loopbackDialTimeout and learns nothing, so later
 	// ports skip them. It lives for one call: the host's interfaces can change
 	// between runs.
 	dead := map[string]bool{}
@@ -684,14 +689,16 @@ func judgeLoopbackProbe(ctx context.Context, ports []int, i int, h loopbackHost,
 		// "refused", it would report a port free that was never checked.
 		return fmt.Errorf("%w: %w", ErrOSLevelLoopbackCheckUnavailable, ctxErr)
 	}
-	ne := net.Error(nil)
-	if !errors.As(dialErr, &ne) || !ne.Timeout() {
+	if errors.Is(dialErr, syscall.ECONNREFUSED) {
+		// The one answer that says nothing listens: the port is free here.
 		return nil
 	}
-	// The probe's own bound fired. A connect to the host's own address goes
-	// over lo0 and is answered or refused at once, so silence means a
-	// firewall dropped the SYN, not that nothing listens: the port's state is
-	// unknown. The one exception is a zone-suffixed link-local address:
+	// Anything else leaves the port's state unknown. The probe's own bound
+	// fired: a connect to the host's own address goes over lo0 and is
+	// answered or refused at once, so silence means a firewall dropped the
+	// SYN, not that nothing listens. Or the connect failed outright (no
+	// descriptors, a rule rejecting it, no route): nothing was learned about
+	// a listener. The one exception is a zone-suffixed link-local address:
 	// measured on the macOS CI runner (PR #849), every probe to utun0's IPv6
 	// link-local address timed out, because a scoped link-local dial leaves
 	// through its interface rather than lo0. Nothing on the host answers
@@ -699,7 +706,9 @@ func judgeLoopbackProbe(ctx context.Context, ports []int, i int, h loopbackHost,
 	// point-to-point interface is the same case: seen on a Mac with Tailscale
 	// (EST-8465), every probe to its utun address (fd7a:115c:...) timed out,
 	// since the dial goes into the tunnel rather than over lo0. Other
-	// point-to-point addresses may be locally routed and are not exempt.
+	// point-to-point addresses may be locally routed and are not exempt. At
+	// such an address any failure but a refusal, not only a timeout, means
+	// the dial went off lo0 and found nothing the grant reaches.
 	if !h.offLo {
 		return fmt.Errorf("%w: port %d on %s (%s): %w", ErrOSLevelLoopbackCheckUnavailable, p, h.addr, h.class, dialErr)
 	}
@@ -708,8 +717,8 @@ func judgeLoopbackProbe(ctx context.Context, ports []int, i int, h loopbackHost,
 	// learning anything at this address for the later ports. Logged once,
 	// when the address goes dead.
 	if rest := ports[i+1:]; len(rest) > 0 {
-		log.FromContext(ctx).Warn("sandbox loopback check: address timed out; later ports not probed there",
-			"address", h.addr, "class", h.class, "port", p, "unchecked_ports", rest)
+		log.FromContext(ctx).Warn("sandbox loopback check: address did not answer; later ports not probed there",
+			"address", h.addr, "class", h.class, "port", p, "unchecked_ports", rest, "error", dialErr)
 	}
 	return nil
 }
