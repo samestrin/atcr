@@ -110,10 +110,12 @@ commands below are not migrated yet either.
   reads; it has no human form to migrate.
 - `atcr version` — prints the bare version string in both modes.
 - Document-producing output — `atcr report --format md|sarif|checklist`,
-  `atcr debt report`, `atcr debt dashboard`, `atcr leaderboard export` and
-  `atcr benchmark export`: the document is the product and has its own schema
-  (SARIF, Markdown, the public submission JSON); a TOON wrapper would break its
+  `atcr debt report` and `atcr debt dashboard`: the document is the product and
+  has its own schema (SARIF, Markdown); a TOON wrapper would break its
   consumers. They gain a TOON receipt only where they write a file.
+  (`atcr benchmark run`, `atcr benchmark export` and `atcr leaderboard export`
+  left this list in epic 165.2.1 T2: their JSON document stays byte-identical on
+  stdout, and `--output` prints a TOON receipt.)
 - Group commands with no output of their own — `atcr benchmark`, `atcr config`,
   `atcr debt` and `atcr personas` print cobra help when run bare.
 
@@ -127,7 +129,6 @@ output from one of them must parse the text until that part lands:
 
 - `atcr personas`: `list`, `search`, `install`, `remove`, `test`, `submit`,
   `upgrade`
-- `atcr benchmark`: `verify`, `run`, `fit`
 - `atcr github`, `atcr diff-smell`, `atcr dedupe`
 - `atcr debt`: `import`, `sync-outcomes`, `compact`, `convert`,
   `backfill-justifications`, `recluster`

@@ -331,6 +331,10 @@ atcr leaderboard export --output /tmp/submission.json
 atcr leaderboard export --since 30d --model claude-sonnet-4-6
 ```
 
+Stdout is the submission JSON in every mode, piped or not. On the agent path
+(piped, an agent marker or `ATCR_FORMAT=axi`), `--output` prints a TOON receipt
+(`output`, `submission_schema`, `reviewers`, `help[]`) instead of nothing.
+
 The document is the Epic 10.0 submission envelope. It is an **aggregate over the
 selected slice** — the active filters are applied but are deliberately **not
 echoed** (they would leak query parameters about your local dataset):

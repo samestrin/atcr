@@ -10,6 +10,8 @@ import (
 
 	"github.com/samestrin/atcr/internal/benchmark"
 	"github.com/spf13/cobra"
+
+	toon "github.com/toon-format/toon-go"
 )
 
 // Fit verdicts `atcr benchmark fit` prints, one per (persona, model) pair.
@@ -40,7 +42,7 @@ func newBenchmarkFitCmd() *cobra.Command {
 	}
 	cmd.Flags().String("in", "", "path to a benchmark run-result JSON file (produced by atcr benchmark run, ideally with --replicates)")
 	_ = cmd.MarkFlagRequired("in")
-	return cmd
+	return markAXIDefault(cmd)
 }
 
 func runBenchmarkFit(cmd *cobra.Command, _ []string) error {
@@ -62,6 +64,9 @@ func runBenchmarkFit(cmd *cobra.Command, _ []string) error {
 	rows, err := buildFitReport(rr.Fit)
 	if err != nil {
 		return fmt.Errorf("run-result %s: %w", in, err)
+	}
+	if axiFromContext(cmd.Context()) {
+		return writeFitReportAXI(cmd, rows)
 	}
 	return writeFitReport(cmd, rows)
 }
@@ -242,6 +247,39 @@ func writeFitReport(cmd *cobra.Command, rows []fitPairRow) error {
 			joinReplicates(r.TokensOutByReplicate, r.ObservedReplicates), reason)
 	}
 	return tw.Flush()
+}
+
+// writeFitReportAXI is fit's agent-path result: one row per (persona, model) pair
+// with the verdict and the call-health columns the table prints, under the same
+// values. It carries no file or hash field. fit is advisory, so an unfit pair is
+// still ok: true, as the exit code is 0.
+func writeFitReportAXI(cmd *cobra.Command, rows []fitPairRow) error {
+	items := make([]toon.Object, 0, len(rows))
+	for _, r := range rows {
+		items = append(items, toon.NewObject(
+			toon.Field{Key: "persona", Value: r.Persona},
+			toon.Field{Key: "model", Value: r.Model},
+			toon.Field{Key: "verdict", Value: r.Verdict},
+			toon.Field{Key: "calls", Value: r.Calls},
+			toon.Field{Key: "truncated", Value: r.Truncated},
+			toon.Field{Key: "unparseable", Value: r.Unparseable},
+			toon.Field{Key: "failed", Value: r.Failed},
+			toon.Field{Key: "timed_out", Value: r.TimedOut},
+			toon.Field{Key: "silent_chunks", Value: r.SilentChunks},
+			toon.Field{Key: "chunks", Value: r.Chunks},
+			toon.Field{Key: "findings_per_replicate", Value: joinReplicates(r.FindingsByReplicate, r.ObservedReplicates)},
+			toon.Field{Key: "tokens_out_per_replicate", Value: joinReplicates(r.TokensOutByReplicate, r.ObservedReplicates)},
+			toon.Field{Key: "reasons", Value: strings.Join(r.Reasons, "; ")},
+		))
+	}
+	return writeAXIResult(cmd.OutOrStdout(), axiResult{
+		List:  true,
+		Items: items,
+		// Unreachable today (a run-result without reviewer_fit rows is an error),
+		// but the renderer requires the line for an empty list.
+		EmptyHelp: "atcr benchmark run --suite-path " + benchmarkSuitePlaceholder + " --replicates <n>",
+		Help:      renderSuggestions(suggestBenchmarkFit, invocation{Flags: invocationFlags(cmd)}),
+	})
 }
 
 // joinReplicates prints per-replicate values, with "-" for a replicate the pair

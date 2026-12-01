@@ -91,6 +91,12 @@ func TestSuggestions_RenderEveryRegistryTemplate(t *testing.T) {
 		suggestPersonasTest:    {"atcr personas submit <name>"},
 		suggestPersonasSubmit:  {"atcr personas list"},
 		suggestPersonasUpgrade: {"atcr personas list", "atcr personas test <name>"},
+		// benchmark and leaderboard export: epic 165.2.1 T2 (cli/axi_help_benchmark.go).
+		suggestBenchmarkVerify:   {"atcr benchmark run --suite-path <dir>"},
+		suggestBenchmarkRun:      {"atcr benchmark export --in <run-result.json>", "atcr benchmark fit --in <run-result.json>"},
+		suggestBenchmarkFit:      {"atcr benchmark run --suite-path <dir> --replicates <n>"},
+		suggestBenchmarkExport:   {"atcr benchmark verify --suite-path <dir>"},
+		suggestLeaderboardExport: {"atcr leaderboard"},
 		// Epic 165.2 T2: the diagnostics group registers its keys from
 		// cli/axi_help_diagnostics.go; none carries flags or gates on state,
 		// so each renders the same under any invocation.

@@ -55,9 +55,9 @@ func newLeaderboardCmd() *cobra.Command {
 	_ = cmd.Flags().MarkHidden("export")
 	_ = cmd.Flags().MarkHidden("output")
 	cmd.AddCommand(newLeaderboardExportCmd())
-	// Only the table view gains the AXI default; `leaderboard export` (and the
-	// hidden --export alias below) stays the public submission JSON, written
-	// exception 6.
+	// The table view renders TOON on the agent path. The export document (here
+	// through the hidden --export alias, and from `leaderboard export`) keeps its
+	// public JSON on stdout in every mode; only --output prints a TOON receipt.
 	return markAXIDefault(cmd)
 }
 
@@ -98,7 +98,9 @@ func newLeaderboardExportCmd() *cobra.Command {
 	}
 	addLeaderboardFilterFlags(cmd)
 	cmd.Flags().String("output", "", "write the JSON to this file instead of stdout (atomically replaces the target; a symlink at the path is replaced, not followed)")
-	return cmd
+	// AXI-capable (epic 165.2.1 T2): the submission JSON stays stdout's payload
+	// in every mode; --output prints a TOON receipt instead.
+	return markAXIDefault(cmd)
 }
 
 // addLeaderboardFilterFlags declares the --since, --model and --persona filters
@@ -507,7 +509,10 @@ func runLeaderboardExportAt(cmd *cobra.Command, records []scorecard.Record, filt
 		_, werr := cmd.OutOrStdout().Write(append(data, '\n'))
 		return werr
 	}
-	return writeExportFile(output, data)
+	if err := writeExportFile(output, data); err != nil {
+		return err
+	}
+	return writeExportReceipt(cmd, suggestLeaderboardExport, output, data)
 }
 
 // selectPublishableRecordIdentities returns the subset of the selection whose published
