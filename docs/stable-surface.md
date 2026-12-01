@@ -548,6 +548,15 @@ No flags.
 
 No flags.
 
+### `atcr setup`
+
+| Flag | Type | Default | Status |
+|---|---|---|---|
+| `--dry-run` | bool | `false` |  |
+| `--project` | bool | `false` |  |
+| `--target` | stringSlice | `[]` |  |
+| `--uninstall` | bool | `false` |  |
+
 ### `atcr skill`
 
 No flags.
