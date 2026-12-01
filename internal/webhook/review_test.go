@@ -399,12 +399,14 @@ func TestGitHubEscape_LabelKeepsCrossRepoRef(t *testing.T) {
 
 // The trusted label keeps any owner/repo#N reference, decided by the
 // owner/repo shape rather than the byte before the #: a repo name may end in
-// - (acme/widget-#7) or hold an underscore the markdown escaper turned into \_.
+// - (acme/widget-#7), including after an underscore the markdown escaper
+// turned into \_ (acme/widget_-#7).
 func TestGitHubEscape_LabelKeepsOwnerRepoRef(t *testing.T) {
 	cases := map[string]string{
 		"acme/widget-#7":   "acme/widget-#7",
 		"acme/w-#7":        "acme/w-#7",
 		"acme/my_repo#7":   `acme/my\_repo#7`,
+		"acme/widget_-#7":  `acme/widget\_-#7`,
 		"my-org/re.po#12":  "my-org/re.po#12",
 		"review of a/b-#3": "review of a/b-#3",
 		"widget-#7":        "widget-#\u200b7",
