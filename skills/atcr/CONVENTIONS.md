@@ -6,7 +6,7 @@ added (this file was extracted when the second public skill landed).
 
 ## Prerequisites
 
-- The `atcr` binary must be on `PATH`. If it is not, halt and report: `atcr binary not found. Install atcr or add it to PATH before using the skill.`
+- The `atcr` binary must be on `PATH`, or Go 1.25+ must be available to run each command without a global install as `go run github.com/samestrin/atcr/cmd/atcr@latest <command>`. If neither is, halt and report: `atcr binary not found. Install atcr or add it to PATH before using the skill.`
 - The working directory must be inside a git work tree. If not, halt: `Not a git repository. Run the skill from within a git working tree.`
 - Resolving a PR reference requires the `gh` CLI, authenticated. If `gh` is missing or unauthenticated, do not crash — report that PR resolution needs `gh` and ask for an explicit `--base`/`--head` range instead.
 

@@ -1,9 +1,9 @@
 ---
 name: atcr
-description: The /atcr <command> dispatcher for atcr, a multi-reviewer code-review engine. Routes a request to a single atcr CLI command — review, reconcile, dedupe, verify, diff-smell, debate, report, quality-report, github, range, status, init, quickstart, serve, webhook, doctor, trust, scorecard, leaderboard, benchmark, personas, models, debt, ignore, history, audit-report, skill, config, version. The review command fans a git range, branch, or PR out to a reviewer panel, adds a host (+1) review, and reconciles findings into one deduplicated, confidence-scored report. Use when asked to review a branch, PR, or git range, or to run any atcr command.
+description: Reviews a branch, PR, git range or repo with a panel of AI reviewers plus your own pass and returns one deduplicated, confidence-scored report. Use for code review or any atcr command.
 ---
 
-# atcr — Agent Team Code Review
+# atcr: Agent Team Code Review — a review panel, not a reviewer
 
 ## Overview
 
@@ -17,9 +17,16 @@ This skill is the `/atcr <command>` dispatcher: it routes a user request to a si
 
 ## Prerequisites
 
-Before running any command, satisfy the shared prerequisites — the `atcr` binary on `PATH`, a git work tree, and the `gh` CLI for PR resolution — and the `.atcr/` path-safety rules. These are defined once in `CONVENTIONS.md`; load it on demand.
+Before running any command, satisfy the shared prerequisites — the `atcr` binary on `PATH` (or the no-install form below), a git work tree, and the `gh` CLI for PR resolution — and the `.atcr/` path-safety rules. These are defined once in `CONVENTIONS.md`; load it on demand.
 
 For a routed review, check `atcr version` before step 2 starts the pool: the host (+1) pass needs atcr v0.4.0 or later, and `host-review.md` says how to read the version string (source builds print `dev`, `dev+<sha>` or a Go pseudo-version and pass). On an older release, stop and ask the user to upgrade before any pool run is paid for.
+
+Not installed? Every `atcr <command>` in this skill also runs without a global install, given Go 1.25 or later: replace `atcr` with `go run github.com/samestrin/atcr/cmd/atcr@latest` (put a release tag in place of `latest` to pin one version). The first run downloads and builds atcr; later runs reuse Go's build cache. The two forms side by side:
+
+```bash
+atcr version
+go run github.com/samestrin/atcr/cmd/atcr@latest version
+```
 
 ## Output Mode and Errors
 
@@ -86,44 +93,44 @@ If the pool partially fails (some agents error, at least one succeeds), reconcil
 
 ## Commands
 
-Invoke the dispatcher as `/atcr <command> <flags>`. Every command maps 1:1 to an `atcr <command>` CLI invocation — never a direct engine call — and runs as a single `atcr` subprocess, except the two multi-step routes (`review` per *Orchestration Steps*, `debt resolve` per `debt-resolve.md`). If invoked with no command, list the commands below and ask which to run; do not silently default to the review flow. Top-level commands that own subcommands (`personas`, `models`, `debt`, `benchmark`, `leaderboard`, `skill`, `config`) expose them via `atcr <command> --help`; never invent subcommand names. `atcr --help` lists the reporting commands under one `Reporting Commands` heading: `report`, `quality-report`, `history`, `scorecard`, `leaderboard`, `audit-report` and `debt dashboard`. For machine-readable output from any of them except `audit-report`, which has no `--json` yet, pass `--json`. Outside that group, `personas list` also takes `--json`; `benchmark fit`, `debt report` and `personas search` have none yet (use `debt list --json` for debt).
+Invoke the dispatcher as `/atcr <command> <flags>`. Every command maps 1:1 to an `atcr <command>` CLI invocation — never a direct engine call — and runs as a single `atcr` subprocess, except the two multi-step routes (`review` per *Orchestration Steps*, `debt resolve` per `debt-resolve.md`). If invoked with no command, list the commands below and ask which to run; do not silently default to the review flow. Top-level commands that own subcommands (`benchmark`, `config`, `debt`, `leaderboard`, `models`, `personas`, `skill`) expose them via `atcr <command> --help`; never invent subcommand names. `atcr --help` lists the reporting commands under one `Reporting Commands` heading: `report`, `quality-report`, `history`, `scorecard`, `leaderboard`, `audit-report` and `debt dashboard`. For machine-readable output from any of them except `audit-report`, which has no `--json` yet, pass `--json`. Outside that group, `personas list` also takes `--json`; `benchmark fit`, `debt report` and `personas search` have none yet (use `debt list --json` for debt).
 
 | Command | What it does |
 |---------|--------------|
-| `atcr review` | Fan a code change out to the reviewer pool |
-| `atcr reconcile` | Merge findings from all sources into reconciled artifacts |
-| `atcr dedupe` | Cluster and merge reviewer td-streams (`--streams a,b`) into `{merged, summary}` JSON for adjudication; every cluster of 2+ is `needs_review` with its members (replaces `llm-support td-dedupe`) |
-| `atcr verify` | Run adversarial skeptics over reconciled findings |
-| `atcr diff-smell` | Scan a unified diff for over-simplification (reward-hack) fingerprints; deterministic and model-free |
-| `atcr debate` | Cross-examine disputed findings (proposer/challenger/judge) |
-| `atcr report` | Render md, json, checklist, sarif, axi, pipe (deprecated) views over reconciled findings |
-| `atcr quality-report` | Rank persona+model reviewer prompts by dismissal rate from the content-free local quality signal |
-| `atcr github` | Post reconciled findings to a GitHub pull request as a check run |
-| `atcr range` | Resolve the review range and print resolution JSON |
-| `atcr status` | Print a review's fan-out progress as JSON |
-| `atcr init` | Write .atcr/config.yaml and editable persona files |
-| `atcr quickstart` | Interactive onboarding: scaffold config, provider, and a CI workflow. An agent uses `--preset local-32gb` (asks nothing) or runs `atcr quickstart </dev/null`, which skips the API-key prompt and prints the `export` line to set |
-| `atcr serve` | Run the MCP stdio server over the review engine |
-| `atcr webhook` | Run the loopback-only daemon that reviews a GitHub pull request when the Slack app is mentioned with `review <pr-url>`, or when a configured Linear issue moves to a trigger status (see docs/webhook.md) |
-| `atcr doctor` | Self-test every configured model endpoint |
-| `atcr trust` | Authorize project-defined providers (.atcr/registry.yaml) |
-| `atcr scorecard` | Display the per-reviewer scorecard for a single reconcile run |
-| `atcr leaderboard` | Aggregate scorecard records across runs, ranked by corroboration rate; `--json` prints the table's rows, and `atcr leaderboard export [--output <file>]` prints the anonymized public submission document |
-| `atcr benchmark` | Standard benchmark-suite tooling for the public leaderboard |
-| `atcr personas` | Manage community reviewer personas |
-| `atcr models` | Inspect model bindings, drift, and the catalog snapshot |
-| `atcr debt` | Query and report on technical debt; `atcr debt resolve` lists and marks-resolved the public `.atcr/`-scoped local store, and autonomously fixes its items through the RED→GREEN→ADVERSARIAL→REFACTOR cycle — load the sibling `debt-resolve.md` on demand for that route |
-| `atcr ignore` | Suppress a false-positive finding in future reconciles: `atcr ignore <finding-id> --reason <why>` appends a rule to `.atcr/ignore.yaml` |
-| `atcr history` | Show finding history over time as a markdown table |
 | `atcr audit-report` | Render a one-page compliance report for a PR's review runs |
-| `atcr skill` | Install this Agent Skill from the binary; `atcr skill export [--harness <name>] [--user] [--dest <path>] [--force]` writes the skill directory to your harness's skills location. If the destination exists and is not empty, the command exits 2 — surface its message and ask the user before re-running with `--force`, and report any stale-file warning it prints on stderr |
-| `atcr config` | Update project config; `atcr config set <telemetry\|quality_signal> <true\|false>` toggles the anonymous usage-ping opt-out or the community quality-signal opt-in |
+| `atcr benchmark` | Standard benchmark-suite tooling for the public leaderboard |
+| `atcr config` | Update project configuration (.atcr/config.yaml); `atcr config set <telemetry\|quality_signal> <true\|false>` toggles the anonymous usage-ping opt-out or the community quality-signal opt-in |
+| `atcr debate` | Cross-examine disputed findings (proposer/challenger/judge) |
+| `atcr debt` | Query, capture, and report on technical debt; `atcr debt resolve` lists and marks-resolved the public `.atcr/`-scoped local store, and autonomously fixes its items through the RED→GREEN→ADVERSARIAL→REFACTOR cycle — load the sibling `debt-resolve.md` on demand for that route |
+| `atcr dedupe` | Cluster and merge reviewer td-streams into {merged, summary} JSON for model adjudication (replaces llm-support td-dedupe); pass `--streams a,b`; every cluster of 2+ is `needs_review` with its members |
+| `atcr diff-smell` | Scan a unified diff for over-simplification (reward-hack) fingerprints; deterministic and model-free |
+| `atcr doctor` | Self-test every configured model endpoint |
+| `atcr github` | Post reconciled findings to a GitHub pull request as a check run |
+| `atcr history` | Show finding history over time as a markdown table |
+| `atcr ignore` | Suppress a reconciled finding in future reconciles via .atcr/ignore.yaml; `atcr ignore <finding-id> --reason <why>` appends the rule |
+| `atcr init` | Write .atcr/config.yaml and editable persona files |
+| `atcr leaderboard` | Aggregate scorecard records across runs, ranked by corroboration rate; `--json` prints the table's rows, and `atcr leaderboard export [--output <file>]` prints the anonymized public submission document |
+| `atcr models` | Inspect model bindings, drift, and the catalog snapshot |
+| `atcr personas` | Manage community reviewer personas |
+| `atcr quality-report` | Render the aggregate persona+model dismissed/confirmed quality signal; it ranks persona+model reviewer prompts by dismissal rate from the content-free local quality signal |
+| `atcr quickstart` | Interactive onboarding: scaffold config, provider, and a CI workflow; an agent uses `--preset local-32gb` (asks nothing) or runs `atcr quickstart </dev/null`, which skips the API-key prompt and prints the `export` line to set |
+| `atcr range` | Resolve the review range and print resolution JSON |
+| `atcr reconcile` | Merge findings from all sources into reconciled artifacts |
+| `atcr report` | Render md, json, checklist, sarif, axi, pipe views over reconciled findings; the `pipe` view is deprecated |
+| `atcr review` | Fan a code change out to the reviewer pool |
+| `atcr scorecard` | Display the per-reviewer scorecard for a single reconcile run |
+| `atcr serve` | Run the MCP stdio server over the review engine |
+| `atcr skill` | Install the atcr Agent Skill that ships inside this binary; `atcr skill export [--harness <name>] [--user] [--dest <path>] [--force]` writes the skill directory to your harness's skills location. If the destination exists and is not empty, the command exits 2 — surface its message and ask the user before re-running with `--force`, and report any stale-file warning it prints on stderr |
+| `atcr status` | Print a review's progress as JSON (counts, stage, per-persona rows); on the agent path it prints TOON; `--human` prints the JSON document |
+| `atcr trust` | Authorize project-defined providers (.atcr/registry.yaml) |
+| `atcr verify` | Run adversarial skeptics over reconciled findings |
 | `atcr version` | Print the atcr version |
+| `atcr webhook` | Run the webhook daemon that reviews a pull request from a Slack mention or a Linear status change; loopback-only; it fires when the Slack app is mentioned with `review <pr-url>`, or when a configured Linear issue moves to a trigger status (see docs/webhook.md) |
 
-<!-- Convention: one line per command, mirroring NewRootCmd (cli/main.go).
-When a command is added to or removed from newRootCmd, update exactly one row
-here (and skills/skills_test.go's dispatcherCommands list) so routing-table drift
-is caught, and keep SKILL.md within its ~500-line budget. -->
+<!-- Generated file: `go run ./skills/gen` writes this file from the template in skills/gen and
+the command tree (each routing row is the command's Short plus its routeNotes entry).
+Edit the template, never this file; `go run ./skills/gen --check` and
+TestCheck_CommittedSkillMatchesSource fail CI when the two drift. -->
 
 ## Host Review Instructions
 

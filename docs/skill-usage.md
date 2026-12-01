@@ -7,6 +7,7 @@ The skill is [`skills/atcr/SKILL.md`](../skills/atcr/SKILL.md) — a `/atcr <com
 ## Prerequisites
 
 - The `atcr` binary on your `PATH` — `go install github.com/samestrin/atcr/cmd/atcr@latest` (Go 1.25+), or build from source (`go build -o atcr ./cmd/atcr`), then move it onto `PATH`.
+  No global install? With Go 1.25+ the skill can run every command through `go run github.com/samestrin/atcr/cmd/atcr@latest` in place of the installed `atcr`, for example `go run github.com/samestrin/atcr/cmd/atcr@latest version` (put a release tag in place of `latest` to pin one version); `SKILL.md` shows both forms side by side.
 - A configured registry (`~/.config/atcr/registry.yaml`) and project config (`.atcr/config.yaml`) — run `atcr quickstart` to scaffold both (`atcr init` writes only `.atcr/`). Even with a single pool agent (or none), the host review provides a second source.
 - For PR-reference input only: the `gh` CLI, authenticated (`gh auth status`).
 
@@ -54,6 +55,10 @@ An unrecognized `--harness` exits non-zero and lists the values it knows rather 
 **Upgrading an existing install:** `--force` overwrites the files this export writes but never deletes anything — export does not prune. Anything already in the destination that the export did not write is left in place, and the command prints a stderr warning naming those leftover files. If you are upgrading an install that predates the flattened skill layout (which had a nested `debt-resolve/` subdirectory), delete that leftover subdirectory: a stale nested `SKILL.md` is loaded by the harness as a second, conflicting skill.
 
 Standard skill resolution applies: a project-local copy wins over a globally installed one. The copy in this repo (`skills/atcr/`) is the canonical source the binary embeds — exporting produces files byte-identical to the copy embedded in the binary you ran. That is the same thing as `skills/atcr/` only when the two were built from the same commit: an older installed `atcr` exports the tree it was compiled with. The export prints its own version alongside the destination, so check it against this repo before treating a difference as a bug.
+
+### Editing the skill
+
+`skills/atcr/SKILL.md` is generated: do not edit it by hand. `go run ./skills/gen` writes it from the template `skills/gen/SKILL.md.tmpl` plus what the binary already owns, taken from the root command the no-argument home view renders: the home view's description, the home row's TOON header, and the routing table (each top-level command's own help line, plus a routing note kept beside the generator). Edit the template or the notes, then regenerate. `go run ./skills/gen --check` exits 1 when the committed file differs from what would be generated, and the same check runs as a test, so CI fails on a hand edit or a command change that was not regenerated.
 
 ## Usage
 

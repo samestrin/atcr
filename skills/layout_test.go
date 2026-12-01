@@ -84,13 +84,31 @@ func TestLayout_EverySkillDirectoryShipsInTree(t *testing.T) {
 	var onDisk []string
 	for _, e := range entries {
 		if e.IsDir() {
+			if _, tool := toolDirs[e.Name()]; tool {
+				_, err := os.Stat(filepath.Join(root, e.Name(), "SKILL.md"))
+				require.True(t, errors.Is(err, fs.ErrNotExist),
+					"%s/%s is listed in toolDirs but holds a SKILL.md: a skill directory cannot be a tool directory", installRoot, e.Name())
+				continue
+			}
 			onDisk = append(onDisk, e.Name())
 		}
+	}
+	for name := range toolDirs {
+		info, err := os.Stat(filepath.Join(root, name))
+		assert.True(t, err == nil && info.IsDir(), "toolDirs names %s/%s, which is not a directory; delete the stale entry", installRoot, name)
 	}
 	require.NotEmpty(t, onDisk, "no skill directories under %s/", installRoot)
 
 	assert.Empty(t, dirsMissingFromFS(Tree, onDisk),
 		"skill directories on disk but absent from skills.Tree — export would silently drop them")
+}
+
+// toolDirs are the directories under the install root that hold Go tooling
+// rather than a skill, each with the reason it is not shipped. They are named
+// one by one, not inferred (say, from a missing SKILL.md), so a second skill
+// directory that forgot its SKILL.md still fails the guard above.
+var toolDirs = map[string]string{
+	"gen": "the SKILL.md generator and its drift check (go run ./skills/gen); a Go command, not a skill",
 }
 
 // dirsMissingFromFS returns the directory names not present at the top level
