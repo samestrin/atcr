@@ -54,7 +54,7 @@ func TestPersonasAXI_ListPopulated(t *testing.T) {
 	require.Equal(t, 0, code, "stderr: %s", stderr)
 	m := decodeAXI(t, stdout)
 	assert.Equal(t, true, m["ok"])
-	assert.EqualValues(t, 1, m["installed"], "one persona beyond the built-ins")
+	assert.EqualValues(t, 1, m["installed"], "one community persona installed")
 	rows := axiItems(t, m)
 	assert.EqualValues(t, len(rows), m["count"])
 	// The minimal default fields: name, role, version, source — no language.
@@ -73,18 +73,29 @@ func TestPersonasAXI_ListPopulated(t *testing.T) {
 	assert.Contains(t, help, "atcr personas test <name>")
 }
 
-// No persona installed beyond the built-ins is the definitive installed: 0,
-// and help[] leads with how to find one.
+// No community persona installed is the definitive installed: 0, and help[]
+// leads with how to find one. A project copy (what `atcr init` writes under
+// .atcr/personas) is listed but is not an install.
 func TestPersonasAXI_ListNoneInstalled(t *testing.T) {
 	isolate(t)
 	clearOutputModeEnv(t)
 	withPersonasEnv(t, personasTestServer(t, map[string]string{}))
+	require.NoError(t, os.MkdirAll(filepath.Join(".atcr", "personas"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(".atcr", "personas", "bruce.md"), []byte("# Bruce\n"), 0o644))
 
 	code, stdout, stderr := mainPiped(t, "personas", "list")
 	require.Equal(t, 0, code, "stderr: %s", stderr)
 	m := decodeAXI(t, stdout)
 	assert.EqualValues(t, 0, m["installed"])
-	assert.Greater(t, len(axiItems(t, m)), 0, "the built-ins are still listed")
+	rows := axiItems(t, m)
+	assert.Greater(t, len(rows), 0, "the built-ins are still listed")
+	var sawProject bool
+	for _, r := range rows {
+		if r["name"] == "bruce" {
+			sawProject = r["source"] == "project"
+		}
+	}
+	assert.True(t, sawProject, "the project copy is listed with its source")
 	help := helpLines(t, m)
 	require.NotEmpty(t, help)
 	assert.Equal(t, "atcr personas search <keyword>", help[0])
@@ -671,4 +682,48 @@ func TestPersonasAXI_UpgradeHumanUnchanged(t *testing.T) {
 // TestPersonasAXI_OffTheGapList: T1 deletes its own axiPending entry.
 func TestPersonasAXI_OffTheGapList(t *testing.T) {
 	assert.NotContains(t, axiPending, "personas")
+}
+
+// A bound persona's rows carry the resolved-lock slugs: a dry run reports
+// would_upgrade for the one whose lock would advance and unchanged for the one
+// already on the newest slug, and writes nothing.
+func TestPersonasAXI_UpgradeBoundSlugRows(t *testing.T) {
+	isolate(t)
+	clearOutputModeEnv(t)
+	cat := `{"data":[` +
+		`{"id":"deepseek/deepseek-v4.0","canonical_slug":"deepseek/deepseek-v4.0","created":1700000000,"expiration_date":null},` +
+		`{"id":"deepseek/deepseek-v4.1","canonical_slug":"deepseek/deepseek-v4.1","created":1780000000,"expiration_date":null}]}`
+	srv := personasTestServer(t, map[string]string{"/models": cat})
+	dir := withPersonasEnv(t, srv)
+	t.Setenv("ATCR_CATALOG_URL", srv.URL)
+	bound := func(model string) string {
+		return "provider: openrouter\nmodel: " + model + "\nrole: reviewer\nbinding: deepseek@stable\nversion: \"1.0.0\"\n"
+	}
+	pa := filepath.Join(dir, "vendor", "aa.yaml")
+	require.NoError(t, os.MkdirAll(filepath.Dir(pa), 0o755))
+	require.NoError(t, os.WriteFile(pa, []byte(bound("deepseek/deepseek-v4.0")), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "vendor", "bb.yaml"), []byte(bound("deepseek/deepseek-v4.1")), 0o644))
+
+	code, stdout, stderr := mainPiped(t, "personas", "upgrade", "--all", "--dry-run")
+	require.Equal(t, 0, code, "stderr: %s", stderr)
+	m := decodeAXI(t, stdout)
+	assert.Equal(t, true, m["dry_run"])
+	got := map[string]map[string]any{}
+	for _, r := range axiItems(t, m) {
+		got[r["name"].(string)] = r
+	}
+	require.Contains(t, got, "vendor/aa")
+	assert.Equal(t, "would_upgrade", got["vendor/aa"]["status"])
+	assert.Equal(t, "deepseek/deepseek-v4.0", got["vendor/aa"]["from"])
+	assert.Equal(t, "deepseek/deepseek-v4.1", got["vendor/aa"]["to"])
+	require.Contains(t, got, "vendor/bb")
+	assert.Equal(t, "unchanged", got["vendor/bb"]["status"])
+	b, _ := os.ReadFile(pa)
+	assert.Equal(t, bound("deepseek/deepseek-v4.0"), string(b), "a dry run writes nothing")
+
+	code, stdout, stderr = mainPiped(t, "personas", "upgrade", "vendor/aa")
+	require.Equal(t, 0, code, "stderr: %s", stderr)
+	row := axiItems(t, decodeAXI(t, stdout))[0]
+	assert.Equal(t, "upgraded", row["status"])
+	assert.Equal(t, "deepseek/deepseek-v4.1", row["to"])
 }

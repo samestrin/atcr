@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -17,6 +18,8 @@ import (
 	commpersonas "github.com/samestrin/atcr/internal/personas"
 	"github.com/samestrin/atcr/internal/scorecard"
 	"github.com/spf13/cobra"
+
+	toon "github.com/toon-format/toon-go"
 )
 
 // personasScoreData carries the per-reviewer corroboration rates (keyed by
@@ -190,12 +193,34 @@ var personasSubmitContinuation = func(cmd *cobra.Command, name string) error {
 	if err != nil {
 		return err
 	}
+	if axiFromContext(cmd.Context()) {
+		return writeAXIResult(cmd.OutOrStdout(), axiResult{
+			Summary: []toon.Field{{Key: "name", Value: name}, {Key: "pr_url", Value: url}},
+			Help:    renderSuggestions(suggestPersonasSubmit, personasAXIInvocation(cmd)),
+		})
+	}
 	_, _ = fmt.Fprintln(cmd.OutOrStdout(), url)
 	return nil
 }
 
+// personasAXIInvocation is what the personas help[] renderers know about the
+// run. No personas step carries a flag; the invocation keeps the call sites
+// uniform with the other AXI surfaces.
+func personasAXIInvocation(cmd *cobra.Command) invocation {
+	return invocation{Flags: invocationFlags(cmd)}
+}
+
+// writePersonaReceipt is a write command's agent-path receipt: the persona
+// acted on and what happened to it.
+func writePersonaReceipt(cmd *cobra.Command, key suggestionKey, name, status string) error {
+	return writeAXIResult(cmd.OutOrStdout(), axiResult{
+		Summary: []toon.Field{{Key: "name", Value: name}, {Key: "status", Value: status}},
+		Help:    renderSuggestions(key, personasAXIInvocation(cmd)),
+	})
+}
+
 func newPersonasInstallCmd() *cobra.Command {
-	return &cobra.Command{
+	return markAXIDefault(&cobra.Command{
 		Use:   "install <namespace/name>",
 		Short: "Install a community persona from the repository",
 		Args:  usageArgs(cobra.ExactArgs(1)),
@@ -218,10 +243,13 @@ func newPersonasInstallCmd() *cobra.Command {
 			if err := commpersonas.InstallUnit(personasClient, commpersonas.BaseURL(), name, dir); err != nil {
 				return err
 			}
+			if axiFromContext(cmd.Context()) {
+				return writePersonaReceipt(cmd, suggestPersonasInstall, name, "installed")
+			}
 			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Installed persona %q\n", name)
 			return nil
 		},
-	}
+	})
 }
 
 // installBundle expands a bundle into its member personas and installs each,
@@ -233,16 +261,43 @@ func installBundle(cmd *cobra.Command, dir, bundleName string) error {
 	if err != nil {
 		return err // includes ErrUnknownBundle ("unknown bundle: \"<name>\"")
 	}
+	axi := axiFromContext(cmd.Context())
 	var failed int
+	items := make([]toon.Object, 0, len(outcomes))
 	for _, o := range outcomes {
+		status := "installed"
 		switch {
 		case o.Err != nil:
 			_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "failed to install %s: %v\n", o.Name, o.Err)
 			failed++
+			status = "failed"
 		case o.AlreadyPresent:
-			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "%s already present\n", o.Name)
+			status = "already_present"
+			if !axi {
+				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "%s already present\n", o.Name)
+			}
 		default:
-			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Installed %s\n", o.Name)
+			if !axi {
+				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Installed %s\n", o.Name)
+			}
+		}
+		items = append(items, toon.NewObject(
+			toon.Field{Key: "name", Value: o.Name},
+			toon.Field{Key: "status", Value: status},
+		))
+	}
+	if axi {
+		// The rows are the result; a failed member is ok: false here and the
+		// summary error below reaches stderr, since stdout already has a payload.
+		if err := writeAXIResult(cmd.OutOrStdout(), axiResult{
+			Failed:    failed > 0,
+			Summary:   []toon.Field{{Key: "bundle", Value: bundleName}},
+			List:      true,
+			Items:     items,
+			EmptyHelp: personasSearchHelp,
+			Help:      renderSuggestions(suggestPersonasInstall, personasAXIInvocation(cmd)),
+		}); err != nil {
+			return err
 		}
 	}
 	if failed > 0 {
@@ -284,6 +339,9 @@ func newPersonasListCmd() *cobra.Command {
 			if boolFlag(cmd, "json") {
 				return renderPersonaListJSON(cmd.OutOrStdout(), metas)
 			}
+			if axiFromContext(cmd.Context()) {
+				return renderPersonaListAXI(cmd, metas)
+			}
 			return renderPersonaList(cmd.OutOrStdout(), metas)
 		},
 	}
@@ -293,7 +351,43 @@ func newPersonasListCmd() *cobra.Command {
 	// Each mode's --json is its own array; both on one stdout would not parse.
 	cmd.MarkFlagsMutuallyExclusive("scores", "pairs")
 	addJSONFlag(cmd)
-	return cmd
+	// Only the bare list renders TOON; --scores, --pairs and --detail keep
+	// their text and --json forms on the agent path.
+	return markAXIDefault(cmd)
+}
+
+// renderPersonaListAXI writes the bare list's agent-path result: one row per
+// persona with the minimal default fields (name, role, version, source), and
+// installed, the community personas (what `personas install` puts under the
+// personas dir; project copies from `atcr init` are not installs). installed: 0
+// is the definitive "none installed" state, and help[] then leads with how to
+// find one.
+func renderPersonaListAXI(cmd *cobra.Command, metas []commpersonas.PersonaMeta) error {
+	items := make([]toon.Object, 0, len(metas))
+	installed := 0
+	for _, m := range metas {
+		if m.Source == "community" {
+			installed++
+		}
+		items = append(items, toon.NewObject(
+			toon.Field{Key: "name", Value: m.Name},
+			toon.Field{Key: "role", Value: m.Role},
+			toon.Field{Key: "version", Value: m.Version},
+			toon.Field{Key: "source", Value: m.Source},
+		))
+	}
+	help := renderSuggestions(suggestPersonasList, personasAXIInvocation(cmd))
+	if installed == 0 && len(items) > 0 {
+		rest := slices.DeleteFunc(help, func(l string) bool { return l == personasSearchHelp })
+		help = append([]string{personasSearchHelp}, rest...)
+	}
+	return writeAXIResult(cmd.OutOrStdout(), axiResult{
+		Summary:   []toon.Field{{Key: "installed", Value: installed}},
+		List:      true,
+		Items:     items,
+		EmptyHelp: personasEmptyRosterHelpLine,
+		Help:      help,
+	})
 }
 
 // personasExcludedCases loads every lens's excluded cases (keyed by lowercase
@@ -586,6 +680,9 @@ func newPersonasSearchCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if axiFromContext(cmd.Context()) {
+				return renderPersonaSearchAXI(cmd, keyword, model, provider, entries)
+			}
 			if len(entries) == 0 {
 				// Preserve the exact "matching <keyword>" wording for the keyword path
 				// (AC 03-02 Edge Case 1); a flag-only search has no single keyword.
@@ -601,11 +698,40 @@ func newPersonasSearchCmd() *cobra.Command {
 	}
 	cmd.Flags().String("model", "", "filter by the persona's bound model (structured field; substring, case-insensitive)")
 	cmd.Flags().String("provider", "", "filter by the persona's routing-endpoint provider key (structured field)")
-	return cmd
+	return markAXIDefault(cmd)
+}
+
+// renderPersonaSearchAXI writes the search's agent-path result: the filters
+// that ran (an unset one is omitted), one row per index hit with the human
+// table's columns, and the definitive no-hits state.
+func renderPersonaSearchAXI(cmd *cobra.Command, keyword, model, provider string, entries []commpersonas.PersonaIndexEntry) error {
+	var summary []toon.Field
+	for _, f := range []toon.Field{{Key: "keyword", Value: keyword}, {Key: "model", Value: model}, {Key: "provider", Value: provider}} {
+		if f.Value != "" {
+			summary = append(summary, f)
+		}
+	}
+	items := make([]toon.Object, 0, len(entries))
+	for _, e := range entries {
+		items = append(items, toon.NewObject(
+			toon.Field{Key: "name", Value: e.Name},
+			toon.Field{Key: "version", Value: e.Version},
+			toon.Field{Key: "provider", Value: e.Provider},
+			toon.Field{Key: "model", Value: e.Model},
+			toon.Field{Key: "description", Value: e.Description},
+		))
+	}
+	return writeAXIResult(cmd.OutOrStdout(), axiResult{
+		Summary:   summary,
+		List:      true,
+		Items:     items,
+		EmptyHelp: personasSearchByModelHelp,
+		Help:      renderSuggestions(suggestPersonasSearch, personasAXIInvocation(cmd)),
+	})
 }
 
 func newPersonasRemoveCmd() *cobra.Command {
-	return &cobra.Command{
+	return markAXIDefault(&cobra.Command{
 		Use:   "remove <namespace/name>",
 		Short: "Remove an installed community persona",
 		Args:  usageArgs(cobra.ExactArgs(1)),
@@ -617,14 +743,17 @@ func newPersonasRemoveCmd() *cobra.Command {
 			if err := commpersonas.Remove(args[0], dir); err != nil {
 				return err
 			}
+			if axiFromContext(cmd.Context()) {
+				return writePersonaReceipt(cmd, suggestPersonasRemove, args[0], "removed")
+			}
 			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Removed persona %q\n", args[0])
 			return nil
 		},
-	}
+	})
 }
 
 func newPersonasTestCmd() *cobra.Command {
-	return &cobra.Command{
+	return markAXIDefault(&cobra.Command{
 		Use:   "test <name>",
 		Short: "Run a persona against its fixture and report pass/fail",
 		Args:  usageArgs(cobra.ExactArgs(1)),
@@ -636,6 +765,9 @@ func newPersonasTestCmd() *cobra.Command {
 			outcome, err := commpersonas.TestPersona(name, personasFixtureRunner)
 			if err != nil {
 				return err
+			}
+			if axiFromContext(cmd.Context()) {
+				return writePersonaTestAXI(cmd, name, outcome)
 			}
 			switch {
 			case !outcome.HasFixture:
@@ -649,10 +781,48 @@ func newPersonasTestCmd() *cobra.Command {
 				return nil
 			default:
 				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "FAIL: %s (%d/%d cases)\n", name, outcome.Passed, outcome.Total)
-				return fmt.Errorf("persona %q fixture failed: %d/%d cases passed", name, outcome.Passed, outcome.Total)
+				return personaFixtureFailed(name, outcome)
 			}
 		},
+	})
+}
+
+// personaFixtureFailed is the error a failing fixture exits 1 with, in both modes.
+func personaFixtureFailed(name string, o commpersonas.FixtureOutcome) error {
+	return fmt.Errorf("persona %q fixture failed: %d/%d cases passed", name, o.Passed, o.Total)
+}
+
+// writePersonaTestAXI writes the fixture run's agent-path result: the persona,
+// its pass/fail result with the case counts behind it, and the definitive
+// no_fixture and no_cases states. A failing fixture is ok: false and still
+// exits 1; its error reaches stderr, since stdout already has the result.
+func writePersonaTestAXI(cmd *cobra.Command, name string, o commpersonas.FixtureOutcome) error {
+	result := "pass"
+	switch {
+	case !o.HasFixture:
+		result = "no_fixture"
+	case o.Total == 0:
+		result = "no_cases"
+		_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "WARN: no test cases defined for persona %q\n", name)
+	case o.Passed != o.Total:
+		result = "fail"
 	}
+	if err := writeAXIResult(cmd.OutOrStdout(), axiResult{
+		Failed: result == "fail",
+		Summary: []toon.Field{
+			{Key: "name", Value: name},
+			{Key: "result", Value: result},
+			{Key: "passed", Value: o.Passed},
+			{Key: "total", Value: o.Total},
+		},
+		Help: renderSuggestions(suggestPersonasTest, personasAXIInvocation(cmd)),
+	}); err != nil {
+		return err
+	}
+	if result == "fail" {
+		return personaFixtureFailed(name, o)
+	}
+	return nil
 }
 
 // newPersonasSubmitCmd builds `atcr personas submit <name>`: the intake command
@@ -663,7 +833,7 @@ func newPersonasTestCmd() *cobra.Command {
 // flow. No `gh`/network code runs here: a failing gate returns before any
 // continuation, so an unvetted or invalid persona never reaches GitHub.
 func newPersonasSubmitCmd() *cobra.Command {
-	return &cobra.Command{
+	return markAXIDefault(&cobra.Command{
 		Use:   "submit <name>",
 		Short: "Submit a locally-tuned persona back to the community library via a fork+PR",
 		Long: "Contribute a locally-tuned reviewer persona back to the canonical library.\n" +
@@ -684,7 +854,7 @@ func newPersonasSubmitCmd() *cobra.Command {
 			// On a clean gate, hand off to the fork+PR continuation.
 			return personasSubmitContinuation(cmd, name)
 		},
-	}
+	})
 }
 
 func newPersonasUpgradeCmd() *cobra.Command {
@@ -712,7 +882,7 @@ func newPersonasUpgradeCmd() *cobra.Command {
 				if err != nil {
 					return err
 				}
-				if len(names) == 0 {
+				if len(names) == 0 && !axiFromContext(cmd.Context()) {
 					_, _ = fmt.Fprintln(cmd.OutOrStdout(), "No community personas installed")
 					return nil
 				}
@@ -722,7 +892,7 @@ func newPersonasUpgradeCmd() *cobra.Command {
 	}
 	cmd.Flags().Bool("all", false, "upgrade every installed community persona")
 	cmd.Flags().Bool("dry-run", false, "report what would change without writing")
-	return cmd
+	return markAXIDefault(cmd)
 }
 
 // isUpgradeInfraError reports whether err is a fetch or environment failure
@@ -743,7 +913,9 @@ func isUpgradeInfraError(err error) bool {
 // failures exit 2 (usage/command failure) so they are not mistaken for
 // substantive upgrade results.
 func runPersonaUpgrades(cmd *cobra.Command, dir string, names []string, dryRun bool) error {
+	axi := axiFromContext(cmd.Context())
 	var failed, infra bool
+	items := make([]toon.Object, 0, len(names))
 	for _, name := range names {
 		res, err := commpersonas.Upgrade(personasClient, commpersonas.BaseURL(), dir, name, dryRun)
 		if err != nil {
@@ -752,6 +924,11 @@ func runPersonaUpgrades(cmd *cobra.Command, dir string, names []string, dryRun b
 			if isUpgradeInfraError(err) {
 				infra = true
 			}
+			items = append(items, personaUpgradeRow(name, "failed", "", "", false))
+			continue
+		}
+		if axi {
+			items = append(items, personaUpgradeAXIRow(cmd, name, res, dryRun))
 			continue
 		}
 		switch {
@@ -781,6 +958,20 @@ func runPersonaUpgrades(cmd *cobra.Command, dir string, names []string, dryRun b
 			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "  ⚠ prompt tuned for the prior major — verify\n")
 		}
 	}
+	if axi {
+		// The rows are the result; a failed persona is ok: false here and the
+		// summary error below reaches stderr, since stdout already has a payload.
+		if err := writeAXIResult(cmd.OutOrStdout(), axiResult{
+			Failed:    failed,
+			Summary:   []toon.Field{{Key: "dry_run", Value: dryRun}},
+			List:      true,
+			Items:     items,
+			EmptyHelp: personasSearchHelp,
+			Help:      renderSuggestions(suggestPersonasUpgrade, personasAXIInvocation(cmd)),
+		}); err != nil {
+			return err
+		}
+	}
 	if infra {
 		return usageError(fmt.Errorf("one or more persona upgrades failed due to a fetch or environment error"))
 	}
@@ -788,6 +979,47 @@ func runPersonaUpgrades(cmd *cobra.Command, dir string, names []string, dryRun b
 		return fmt.Errorf("one or more personas failed to upgrade")
 	}
 	return nil
+}
+
+// personaUpgradeAXIRow maps one upgrade result to its agent-path row, with the
+// same cases the human lines distinguish. from/to are the resolved-lock slugs
+// for a bound persona and the versions otherwise. major_jump carries the human
+// "verify" flag. A fixture-blocked row's reason goes to stderr, as a note.
+func personaUpgradeAXIRow(cmd *cobra.Command, name string, res commpersonas.UpgradeResult, dryRun bool) toon.Object {
+	from, to := res.FromVersion, res.ToVersion
+	if res.Resolved {
+		from, to = res.FromSlug, res.ToSlug
+	}
+	var status string
+	switch {
+	case res.Resolved && res.FixtureBlocked:
+		status = "blocked"
+		_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "blocked %s: major version jump; %s (lock unchanged)\n", name, res.FixtureReason)
+	case res.Resolved && res.SlugChanged && dryRun:
+		status = "would_upgrade"
+	case res.Resolved && res.SlugChanged:
+		status = "upgraded"
+	case res.Resolved:
+		status = "unchanged"
+	case res.UpToDate:
+		status = "up_to_date"
+	case dryRun:
+		status = "would_upgrade"
+	default:
+		status = "upgraded"
+	}
+	return personaUpgradeRow(name, status, from, to, res.MajorJump)
+}
+
+// personaUpgradeRow is one upgrade row's minimal default fields.
+func personaUpgradeRow(name, status, from, to string, majorJump bool) toon.Object {
+	return toon.NewObject(
+		toon.Field{Key: "name", Value: name},
+		toon.Field{Key: "status", Value: status},
+		toon.Field{Key: "from", Value: from},
+		toon.Field{Key: "to", Value: to},
+		toon.Field{Key: "major_jump", Value: majorJump},
+	)
 }
 
 // installedCommunityNames lists the names of community personas under dir that
