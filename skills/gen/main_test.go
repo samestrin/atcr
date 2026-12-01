@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/samestrin/atcr/cli"
+	"github.com/samestrin/atcr/internal/report"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -132,6 +135,32 @@ func TestRender_HomeHeaderComesFromHomeView(t *testing.T) {
 		"the grep pattern must escape the brackets a basic regular expression would read as a class")
 }
 
+// TestHomeHeader_RefusesAnUnmatchableHeader — the skill's bare-call example
+// greps for `^home\[1\]{…}`. If the home renderer stops emitting a one-row
+// home table, or fails, the generator must stop rather than write a pattern
+// that can never match.
+func TestHomeHeader_RefusesAnUnmatchableHeader(t *testing.T) {
+	for name, header := range map[string]string{
+		"two rows":    "home[2]{exec_path,description}:",
+		"other table": "status[1]{review_id}:",
+	} {
+		_, err := homeHeaderFrom(func(w io.Writer, _ report.HomeViewAXI) error {
+			_, err := io.WriteString(w, header+"\n  row\n")
+			return err
+		}, "Mini review panel")
+		if assert.Error(t, err, "%s: an unmatchable header must be refused", name) {
+			assert.Contains(t, err.Error(), "is not a one-row home table", name)
+			assert.Contains(t, err.Error(), header, "%s: the error must name the header", name)
+		}
+	}
+
+	_, err := homeHeaderFrom(func(io.Writer, report.HomeViewAXI) error {
+		return errors.New("boom")
+	}, "Mini review panel")
+	require.Error(t, err)
+	assert.Equal(t, "render home view: boom", err.Error())
+}
+
 // frontmatterDescription returns the description: value of a SKILL.md.
 func frontmatterDescription(t *testing.T, md []byte) string {
 	t.Helper()
@@ -210,4 +239,45 @@ func TestRun_CheckFlag(t *testing.T) {
 	require.NoError(t, run([]string{"--check"}, &stderr))
 	assert.Equal(t, before, committedSkill(t), "--check must not write the file")
 	assert.Error(t, run([]string{"--bogus"}, &stderr))
+}
+
+// TestRun_WritesTheGeneratedSkill drives the command's main path, the write:
+// from a subdirectory of a scratch module whose SKILL.md is stale, `gen`
+// finds the module root, writes skills/atcr/SKILL.md there and nowhere else,
+// and a following `gen --check` passes on what it wrote.
+func TestRun_WritesTheGeneratedSkill(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.com/scratch\n"), 0o644))
+	skillDir := filepath.Join(root, "skills", "atcr")
+	require.NoError(t, os.MkdirAll(skillDir, 0o755))
+	path := filepath.Join(skillDir, "SKILL.md")
+	require.NoError(t, os.WriteFile(path, []byte("stale\n"), 0o644))
+	t.Chdir(skillDir)
+
+	var stderr bytes.Buffer
+	require.Error(t, run([]string{"--check"}, &stderr), "the stale file must fail --check before the write")
+	require.NoError(t, run(nil, &stderr))
+
+	want, err := render(skillTemplate, cli.NewRootCmd())
+	require.NoError(t, err)
+	got, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, string(want), string(got), "gen must write the rendered skill to skills/atcr/SKILL.md")
+	assert.NoError(t, run([]string{"--check"}, &stderr), "--check must pass on what gen wrote")
+
+	entries, err := os.ReadDir(skillDir)
+	require.NoError(t, err)
+	require.Len(t, entries, 1, "gen must write only SKILL.md")
+}
+
+// TestRun_OutsideAModuleIsAnError — with no go.mod above the working
+// directory there is no SKILL.md to write, and gen says where to run it.
+func TestRun_OutsideAModuleIsAnError(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if _, err := os.Stat("/go.mod"); err == nil {
+		t.Skip("a go.mod at / puts every directory inside a module")
+	}
+	err := run(nil, &bytes.Buffer{})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "go.mod not found")
 }
