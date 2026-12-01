@@ -7,6 +7,7 @@
 - **Source:** technical-debt rows (atcr debt store technical-debt/store): 446c452ee279f432 (cli/init.go:395), 9530cd0b80802757 (cli/init.go:429), 321902f8c333ab91 (cli/init.go:456), 5aec315905cd48c6 (cli/init.go:459)
 - **File scope:** cli/init.go, cli/init_test.go, cli/init_symlink_test.go
 - **Runs in parallel:** yes. On 2026-12-01, no file in the scope was in another open epic or open PR.
+- **Vision check**: not covered -- an internal rollback-safety fix in `atcr init` (content hash with file identity); neither the "aligns when" nor the "resisted when" line speaks to it (2026-12-01)
 
 ## Why
 
@@ -36,8 +37,8 @@ The files in the File scope line.
 
 ## Acceptance Criteria
 
-- [ ] AC1: T1's success criterion holds on `main`.
-- [ ] `go test ./cli/ -run 'Init'`, `gofmt -s -l .` and `go vet ./...` are clean (`TestAXICitations` too, if any `cli/init.go` line above a pinned citation moves).
+- [x] AC1: T1's success criterion holds on `main`. _(verified 2026-12-01: cli/init_test.go `TestInstallCommunityPersonas_RollbackSparesInPlaceRewriteWithSameMtime` (os.Chtimes rewrite not removed; untouched files still removed by the existing rollback tests), `TestInstallCommunityPersonas_WarnsWhenIdentityUnavailable` (warning names the path; binding-only persona's missing .md is no warning, one warning total), `TestLstatIdentity_LoadsIdentityBeforeReturn` (sameFile seam), the "Known window" comment at cli/init.go ends at identity load and hash; PR #1041, Go CI green on 9139ea58)_
+- [x] `go test ./cli/ -run 'Init'`, `gofmt -s -l .` and `go vet ./...` are clean (`TestAXICitations` too, if any `cli/init.go` line above a pinned citation moves). _(verified 2026-12-01: Go CI green on 9139ea58 (Go Test shard cli-1/cli-2, Go Lint, which runs gofmt and vet); the init.go:83 citation pin moved to :84 in `cli/docs_audit_test.go` and `docs/axi-audit.md` in the same PR)_
 
 ## Repo rules
 
