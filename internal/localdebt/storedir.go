@@ -224,9 +224,10 @@ var afterContainmentCheck = func() {}
 // ensureProjectStoreDir's identity check entirely. withLock calls it before it
 // creates anything in the store and again once the lock is held, before fn, so a
 // link swapped in after resolve, or while the lock was awaited, is refused
-// rather than written through. What remains is the window between the last check
-// and each open inside fn, which only an os.Root anchored at the repository root
-// would close.
+// rather than written through. The window between the last check and each
+// write inside fn is closed by rootedStore (paths.go): every store mutation goes
+// through the repository root opened and identity-checked once the lock is held
+// (row feaf4e3907c3c169).
 func checkStoreContainment(dir string) error {
 	ps, ok, err := projectStoreFor(dir)
 	if err != nil || !ok {

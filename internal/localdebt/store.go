@@ -129,15 +129,26 @@ func isTypedNil(w io.Writer) bool {
 // A store opted in to the event layout (EnableEventLayout) gets a new event file
 // per record instead of a shard line; see events.go.
 func Append(dir string, rec Record) error {
-	return withLock(dir, "append", func() error {
-		return appendLocked(dir, rec, &itemsPrep{})
+	return withRootedStore(dir, "append", func(s *rootedStore) error {
+		return appendIn(s, rec, &itemsPrep{})
 	})
 }
 
-// appendLocked is Append's body without the lock: the caller must already hold
-// the store lock (withLock) and passes one itemsPrep per hold, so the items/
-// sweep runs once per hold rather than once per record (events.go).
+// appendLocked is Append's body without the lock, for a caller that holds the
+// store lock (withLock) but no rootedStore: it opens one for this record.
 func appendLocked(dir string, rec Record, prep *itemsPrep) error {
+	s, err := openRootedStore(dir)
+	if err != nil {
+		return err
+	}
+	defer s.Close()
+	return appendIn(s, rec, prep)
+}
+
+// appendIn writes rec through s. The caller holds the store lock and passes one
+// itemsPrep per hold, so the items/ sweep runs once per hold rather than once
+// per record (events.go).
+func appendIn(s *rootedStore, rec Record, prep *itemsPrep) error {
 	month, err := monthFromRunID(rec.RunID)
 	if err != nil {
 		return err
@@ -163,7 +174,7 @@ func appendLocked(dir string, rec Record, prep *itemsPrep) error {
 	if rec.Attempts < 0 {
 		return fmt.Errorf("appending localdebt record %q: negative attempts %d", rec.ID, rec.Attempts)
 	}
-	if err := ensureStoreDir(dir); err != nil {
+	if err := s.ensureDir(); err != nil {
 		return fmt.Errorf("creating localdebt dir: %w", err)
 	}
 	line, err := json.Marshal(rec)
@@ -173,11 +184,10 @@ func appendLocked(dir string, rec Record, prep *itemsPrep) error {
 	line = append(line, '\n')
 
 	// An opted-in store writes the record as its own event file instead (events.go).
-	if UsesEventLayout(dir) {
-		return writeEventLocked(dir, rec, line, prep)
+	if info, err := s.Stat(itemsSubdir); err == nil && info.IsDir() {
+		return writeEventLocked(s, rec, line, prep)
 	}
-	path := filepath.Join(dir, month+".jsonl")
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	f, err := s.OpenFile(month+".jsonl", os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
 		return fmt.Errorf("opening localdebt file: %w", basePathErr(err))
 	}
@@ -203,10 +213,10 @@ func appendLocked(dir string, rec Record, prep *itemsPrep) error {
 func appendBatch(dir string, recs []Record) (int, error) {
 	var errs []error
 	written := 0
-	lockErr := withLock(dir, "append", func() error {
+	lockErr := withRootedStore(dir, "append", func(s *rootedStore) error {
 		prep := &itemsPrep{}
 		for _, rec := range recs {
-			if err := appendLocked(dir, rec, prep); err != nil {
+			if err := appendIn(s, rec, prep); err != nil {
 				errs = append(errs, err)
 				continue
 			}
@@ -1547,8 +1557,8 @@ func orderableTimestamps(a, b string) bool {
 // run instead of accumulating in the store dir. Removal is best-effort: a failed
 // remove is retried by the next Compact, and ReadAll ignores the temps regardless
 // (they lack the .jsonl suffix), so a sweep failure never blocks compaction.
-func sweepStaleTemps(dir string) {
-	entries, err := os.ReadDir(dir)
+func sweepStaleTemps(s *rootedStore) {
+	entries, err := s.ReadDir("")
 	if err != nil {
 		return
 	}
@@ -1557,7 +1567,7 @@ func sweepStaleTemps(dir string) {
 			continue
 		}
 		if name := e.Name(); strings.HasPrefix(name, ".") && strings.Contains(name, ".jsonl.tmp-") {
-			_ = os.Remove(filepath.Join(dir, name))
+			_ = s.Remove(name)
 		}
 	}
 }
@@ -1757,15 +1767,18 @@ func CompactPlan(dir string, opts ReadOpts) (CompactResult, error) {
 // empty-shard removal never running. Cross-shard atomicity is not reachable without
 // a journal, but the exposure shrinks from "the whole rewrite" to "the rename
 // sequence": any failure before the first publish leaves the store untouched.
+//
+// Both names are store-relative and resolve through s.
 type stagedShard struct {
+	s       *rootedStore
 	tmpName string
-	path    string
+	name    string
 }
 
 // publish swaps the staged content in. After it returns nil the temp no longer
 // exists and discard must not be called for this shard.
 func (s stagedShard) publish() error {
-	if err := os.Rename(s.tmpName, s.path); err != nil {
+	if err := s.s.Rename(s.tmpName, s.name); err != nil {
 		return fmt.Errorf("renaming compacted file: %w", basePathErr(err))
 	}
 	return nil
@@ -1776,7 +1789,7 @@ func (s stagedShard) publish() error {
 // sweepStaleTemps reaps it.
 func (s stagedShard) discard() {
 	if s.tmpName != "" {
-		_ = os.Remove(s.tmpName)
+		_ = s.s.Remove(s.tmpName)
 	}
 }
 
@@ -1794,12 +1807,12 @@ func (s stagedShard) discard() {
 // a bytes.Buffer pays getting there — on top of the records already materialized by
 // the read, inside `atcr reconcile` and inside a long-lived MCP server process. Peak
 // heap for the write is now one fixed buffer plus one marshaled record.
-func stageShard(dir, month string, recs []Record, preserved [][]byte) (stagedShard, error) {
-	tmp, err := os.CreateTemp(dir, "."+month+".jsonl.tmp-*")
+func stageShard(s *rootedStore, month string, recs []Record, preserved [][]byte) (stagedShard, error) {
+	tmp, tmpName, err := s.CreateTemp("", "."+month+".jsonl.tmp-*")
 	if err != nil {
 		return stagedShard{}, fmt.Errorf("creating temp file for compaction: %w", basePathErr(err))
 	}
-	staged := stagedShard{tmpName: tmp.Name(), path: filepath.Join(dir, month+".jsonl")}
+	staged := stagedShard{s: s, tmpName: tmpName, name: month + ".jsonl"}
 	fail := func(what string, err error) (stagedShard, error) {
 		_ = tmp.Close()
 		staged.discard()
@@ -1846,10 +1859,10 @@ func Compact(dir string, opts ReadOpts) (CompactResult, error) {
 	if storeAbsent(dir) {
 		return CompactResult{}, nil
 	}
-	err := withLock(dir, "compact", func() error {
+	err := withRootedStore(dir, "compact", func(s *rootedStore) error {
 		result.StoreFound = storeFound
-		sweepStaleTemps(dir)
-		if err := finishPendingConversionLocked(dir); err != nil {
+		sweepStaleTemps(s)
+		if err := finishPendingConversionIn(s); err != nil {
 			return err
 		}
 		read, err := readAllPreserving(dir, opts)
@@ -1893,7 +1906,7 @@ func Compact(dir string, opts ReadOpts) (CompactResult, error) {
 			}
 		}
 
-		entries, err := os.ReadDir(dir)
+		entries, err := s.ReadDir("")
 		if err != nil {
 			return fmt.Errorf("reading localdebt dir for compaction: %w", basePathErr(err))
 		}
@@ -1915,22 +1928,22 @@ func Compact(dir string, opts ReadOpts) (CompactResult, error) {
 		staged := make([]stagedShard, 0, len(byMonth))
 		months := make([]string, 0, len(byMonth))
 		for month, monthRecs := range byMonth {
-			s, err := stageShard(dir, month, monthRecs, preservedByShard[month])
+			shard, err := stageShard(s, month, monthRecs, preservedByShard[month])
 			if err != nil {
 				for _, done := range staged {
 					done.discard()
 				}
 				return err
 			}
-			staged = append(staged, s)
+			staged = append(staged, shard)
 			months = append(months, month)
 		}
 
 		// Phase 2: publish. A failure here can still leave a partial rewrite — that
 		// is irreducible without a journal — but every shard's content is already on
 		// disk, so the window is a sequence of renames rather than the whole rewrite.
-		for i, s := range staged {
-			if err := s.publish(); err != nil {
+		for i, shard := range staged {
+			if err := shard.publish(); err != nil {
 				for _, rest := range staged[i:] {
 					rest.discard()
 				}
@@ -1940,12 +1953,11 @@ func Compact(dir string, opts ReadOpts) (CompactResult, error) {
 		}
 
 		for month := range existingMonths {
-			path := filepath.Join(dir, month+".jsonl")
-			if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
-				// basePathErr only redacts the wrapped *os.PathError; the raw %s of path
-				// would still leak the absolute (username-bearing) shard path, so reduce
-				// it to the base name too (SECURITY contract, store.go:26-31).
-				return fmt.Errorf("removing empty shard file %s: %w", filepath.Base(path), basePathErr(err))
+			name := month + ".jsonl"
+			if err := s.Remove(name); err != nil && !os.IsNotExist(err) {
+				// basePathErr redacts the wrapped *os.PathError, and only the bare
+				// shard name is quoted (SECURITY contract, store.go:26-31).
+				return fmt.Errorf("removing empty shard file %s: %w", name, basePathErr(err))
 			}
 		}
 
@@ -2243,7 +2255,14 @@ func writeCompactWatermark(dir string, w compactWatermark, diag io.Writer) {
 	if err != nil {
 		return
 	}
-	if err := os.WriteFile(filepath.Join(dir, compactWatermarkFile), b, 0o600); err != nil {
+	// Written outside the lock (see Compact), so it opens its own rootedStore: a
+	// project-tier root re-pointed since cannot move the file.
+	s, err := openRootedStore(dir)
+	if err == nil {
+		defer s.Close()
+		err = s.WriteFile(compactWatermarkFile, b, 0o600)
+	}
+	if err != nil {
 		_, _ = fmt.Fprintf(diagWriter(diag), "localdebt: could not record compaction watermark: %v\n", basePathErr(err))
 	}
 }
