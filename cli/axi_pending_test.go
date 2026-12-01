@@ -6,16 +6,6 @@ package cli
 // that covers a group deletes its own entry and no two tasks edit one line.
 // 165.2.1 T5 leaves the map empty.
 var axiPending = map[string][]string{
-	// personas: epic 165.2.1 T1.
-	"personas": {
-		"atcr personas list",
-		"atcr personas search",
-		"atcr personas install",
-		"atcr personas remove",
-		"atcr personas test",
-		"atcr personas submit",
-		"atcr personas upgrade",
-	},
 	// benchmark: epic 165.2.1 T2 (benchmark export and leaderboard export are
 	// written exceptions).
 	"benchmark": {

@@ -255,6 +255,13 @@ Every other command with an AXI rendering takes it from the agent-path default a
 - `atcr models`
 - `atcr models check`
 - `atcr models refresh`
+- `atcr personas install`
+- `atcr personas list`
+- `atcr personas remove`
+- `atcr personas search`
+- `atcr personas submit`
+- `atcr personas test`
+- `atcr personas upgrade`
 - `atcr quality-report`
 - `atcr quickstart`
 - `atcr scorecard`
@@ -280,13 +287,6 @@ A command here has no TOON rendering and none is planned. Each exception has a r
 
 These commands still print their text output when piped, exactly as they did before epic 165.2, because part 2 (epic 165.2.1) covers them. They are not written exceptions — they are scheduled work, tracked by the gap list `axiPending` in `cli/axi_pending_test.go` — so an agent that needs structured output from one of them must parse the text until that part lands:
 
-- `atcr personas list`
-- `atcr personas search`
-- `atcr personas install`
-- `atcr personas remove`
-- `atcr personas test`
-- `atcr personas submit`
-- `atcr personas upgrade`
 - `atcr benchmark verify`
 - `atcr benchmark run`
 - `atcr benchmark fit`
