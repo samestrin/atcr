@@ -2944,7 +2944,7 @@ var axiCitationPins = map[string]string{
 	"cli/home.go:180-182":                     "if legacyPipeFromContext(ctx) {",
 	"cli/home.go:39-47":                       "// relHome renders path with the user's home-directory prefix replaced",
 	"cli/home.go:49-82":                       "// resolveHomeState resolves the current review's id/status via the sa",
-	"cli/init.go:83":                          "_, _ = fmt.Fprintln(out, \"Next: define providers and agents in ~/.conf",
+	"cli/init.go:84":                          "_, _ = fmt.Fprintln(out, \"Next: define providers and agents in ~/.conf",
 	"cli/main.go:158-173":                     "code := exitCode(err)",
 	"cli/main.go:248-275":                     "// Exit-code semantics, centralized: 0 success, 1 failure (including",
 	"cli/main.go:260-269":                     "// --axi (Agent eXperience Interface) mode reuses this exact 0/1/2/3 c",

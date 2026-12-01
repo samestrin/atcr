@@ -1891,10 +1891,37 @@ func TestLstatIdentity_LoadsIdentityBeforeReturn(t *testing.T) {
 	require.NoError(t, err)
 	sameFile = orig
 
-	assert.Contains(t, calls, call{id.info, id.info}, "the returned info is compared with itself before lstatIdentity returns")
+	// Compare by identity, not deeply: the hash step's f.Stat info is deeply
+	// equal to the Lstat info on Linux but is not the info returned.
+	selfCompared := false
+	for _, c := range calls {
+		if c.a == id.info && c.b == id.info {
+			selfCompared = true
+		}
+	}
+	assert.True(t, selfCompared, "the returned info is compared with itself before lstatIdentity returns")
 
 	// A failed load is an error, so the caller does not record the path.
 	sameFile = func(a, b fs.FileInfo) bool { return false }
 	_, err = lstatIdentity(path)
 	assert.ErrorIs(t, err, errIdentityUnavailable)
+}
+
+// TestHashSameFile_RefusesAnotherFile pins that the hash describes only the
+// file it was asked for: a path now holding a different file is refused rather
+// than hashed.
+func TestHashSameFile_RefusesAnotherFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "p.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("ours"), 0o644))
+	other := filepath.Join(dir, "q.yaml")
+	require.NoError(t, os.WriteFile(other, []byte("theirs"), 0o644))
+	otherInfo, err := os.Lstat(other)
+	require.NoError(t, err)
+
+	_, err = hashSameFile(path, otherInfo)
+	assert.ErrorContains(t, err, "file changed while hashing")
+
+	_, err = hashSameFile(filepath.Join(dir, "missing.yaml"), otherInfo)
+	assert.ErrorIs(t, err, fs.ErrNotExist)
 }
