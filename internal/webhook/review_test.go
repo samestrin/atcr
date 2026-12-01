@@ -377,6 +377,13 @@ func TestGitHubEscape_NeutralizesMentionsAndIssueRefs(t *testing.T) {
 		"@_octocat":         `@\_octocat`,
 		"trailing @ and #":  "trailing @ and #",
 		"Compare a & b < c": `Compare a \& b \< c`,
+		"GH-12":             "GH-" + zwsp + "12",
+		"see gh-12":         "see gh-" + zwsp + "12",
+		"owner/repo#7":      "owner/repo#" + zwsp + "7",
+		"https://evil.x/y":  "https:" + zwsp + "//evil.x/y",
+		"www.evil.example":  "www" + zwsp + ".evil.example",
+		"go WWW.evil.x":     "go WWW" + zwsp + ".evil.x",
+		"GH-x and www":      "GH-x and www",
 	}
 	for in, want := range cases {
 		assert.Equal(t, want, githubFormat.escapeTitle(in), "input %q", in)
@@ -388,6 +395,30 @@ func TestGitHubEscape_NeutralizesMentionsAndIssueRefs(t *testing.T) {
 func TestGitHubEscape_LabelKeepsCrossRepoRef(t *testing.T) {
 	assert.Equal(t, "acme/widget#7", githubFormat.escapeLabel("acme/widget#7"))
 	assert.Equal(t, "@\u200boctocat broke #\u200b12", githubFormat.escapeLabel("@octocat broke #12"))
+}
+
+// The trusted label keeps any owner/repo#N reference, decided by the
+// owner/repo shape rather than the byte before the #: a repo name may end in
+// - (acme/widget-#7), including after an underscore the markdown escaper
+// turned into \_ (acme/widget_-#7).
+func TestGitHubEscape_LabelKeepsOwnerRepoRef(t *testing.T) {
+	cases := map[string]string{
+		"acme/widget-#7":   "acme/widget-#7",
+		"acme/w-#7":        "acme/w-#7",
+		"acme/my_repo#7":   `acme/my\_repo#7`,
+		"acme/widget_-#7":  `acme/widget\_-#7`,
+		"my-org/re.po#12":  "my-org/re.po#12",
+		"review of a/b-#3": "review of a/b-#3",
+		"widget-#7":        "widget-#\u200b7",
+		"/widget-#7":       "/widget-#\u200b7",
+		"acme/#7":          "acme/#\u200b7",
+		"bug#12":           "bug#12",
+		"(acme/widget-#7)": "(acme/widget-#7)",
+	}
+	for in, want := range cases {
+		assert.Equal(t, want, githubFormat.escapeLabel(in), "input %q", in)
+	}
+	assert.True(t, strings.HasPrefix(summarize("acme/widget-#7", nil, nil, githubFormat), "**ATCR review of acme/widget-#7**"))
 }
 
 // A finding title that names a user or an issue reaches the PR comment with
@@ -405,6 +436,21 @@ func TestSummarize_GitHubNeutralizesMentionsInTitles(t *testing.T) {
 	assert.NotContains(t, text, "@octocat")
 	assert.NotContains(t, text, "#12")
 	assert.NotContains(t, text, "bug#12")
+}
+
+// A title's URL reaches the PR comment as [path] (plainTitle replaces every
+// word holding a slash before the escaper runs) and a scheme-less www. word
+// or GH-<digits> arrives broken, so the comment autolinks nothing.
+func TestSummarize_GitHubNeutralizesURLsAndGHRefsInTitles(t *testing.T) {
+	text := summarize("acme/widget#7", []reconcile.Finding{
+		{Severity: "HIGH", Problem: "see https://x/y and www.evil.example"},
+		{Severity: "LOW", Problem: "regression from GH-12"},
+	}, nil, githubFormat)
+	assert.Contains(t, text, "[HIGH] see \\[path\\] and www\u200b.evil.example")
+	assert.Contains(t, text, "[LOW] regression from GH-\u200b12")
+	assert.NotContains(t, text, "https://")
+	assert.NotContains(t, text, "www.evil")
+	assert.NotContains(t, text, "GH-12")
 }
 
 func TestFindingTitle(t *testing.T) {

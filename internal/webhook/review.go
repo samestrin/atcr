@@ -239,7 +239,8 @@ func githubEscape(s string) string { return neutralizeRefs(markdownEscaper.Repla
 
 // githubEscapeTitle escapes an untrusted finding title for GitHub markdown.
 // Unlike githubEscape it breaks every #<digits>, including the cross-repo
-// owner/repo#7 shape and a # after a word character, so a title links nobody.
+// owner/repo#7 shape and a # after a word character, and every GH-<digits>,
+// www. and scheme://, so a title links nobody.
 func githubEscapeTitle(s string) string { return neutralizeRefs(markdownEscaper.Replace(s), true) }
 
 // markdownEscaper backslash-escapes the characters GitHub markdown can read as
@@ -253,13 +254,16 @@ var markdownEscaper = strings.NewReplacer(
 // neutralizeRefs inserts a zero-width space after each @ that starts a
 // mention and each # that starts an issue reference. GitHub reads one only at
 // the start of the text or after a character that is not an ASCII word
-// character, so a@b.example is left alone. With breakAllIssueRefs (untrusted
-// titles) every #<digits> is broken, including a cross-repo owner/repo#7 or a
-// # after a word character; without it (the trusted label) the cross-repo
-// shape is left alone so the heading keeps its PR reference. It runs after
-// markdownEscaper, so an underscore arrives as \_ and @_x is never read as a
-// mention.
-func neutralizeRefs(s string, breakAllIssueRefs bool) string {
+// character, so a@b.example is left alone. With untrusted (finding titles)
+// every #<digits> is broken, including a cross-repo owner/repo#7 or a # after
+// a word character, and so is every GH-<digits> (after the -), www. (before
+// the .) and scheme:// (after the :), in any case, so no autolink survives.
+// Without it (the trusted label) a # that ends an owner/repo name is left
+// alone so the heading keeps its PR reference, even when the repo name ends
+// in a character that is not a word character (acme/widget-#7). It runs
+// after markdownEscaper, so an underscore arrives as \_ and @_x is never read
+// as a mention.
+func neutralizeRefs(s string, untrusted bool) string {
 	var b strings.Builder
 	for i := 0; i < len(s); i++ {
 		c := s[i]
@@ -269,14 +273,49 @@ func neutralizeRefs(s string, breakAllIssueRefs bool) string {
 		}
 		prevWord := i > 0 && isASCIIWord(s[i-1])
 		next := s[i+1]
+		nextDigit := next >= '0' && next <= '9'
 		if c == '@' && !prevWord && isASCIIWord(next) {
 			b.WriteString("\u200b")
 		}
-		if c == '#' && next >= '0' && next <= '9' && (breakAllIssueRefs || !prevWord) {
+		if c == '#' && nextDigit && (untrusted || !prevWord && !endsOwnerRepo(s[:i])) {
+			b.WriteString("\u200b")
+		}
+		if !untrusted {
+			continue
+		}
+		if c == '-' && nextDigit && i >= 2 && strings.EqualFold(s[i-2:i], "gh") ||
+			c == ':' && strings.HasPrefix(s[i+1:], "//") ||
+			next == '.' && i >= 2 && strings.EqualFold(s[i-2:i+1], "www") {
 			b.WriteString("\u200b")
 		}
 	}
 	return b.String()
+}
+
+// endsOwnerRepo reports whether s ends with a GitHub owner/repo name: an
+// owner of letters, digits and hyphens that starts the text or follows a
+// character that is not an ASCII word character, a /, then a repo of word
+// characters, dots and hyphens. An escaped underscore (\_) counts as one.
+func endsOwnerRepo(s string) bool {
+	i := len(s)
+	for i > 0 {
+		if c := s[i-1]; c == '_' && i >= 2 && s[i-2] == '\\' {
+			i -= 2
+		} else if c != '_' && isASCIIWord(c) || c == '.' || c == '-' {
+			i--
+		} else {
+			break
+		}
+	}
+	if i == len(s) || i == 0 || s[i-1] != '/' {
+		return false
+	}
+	end := i - 1
+	j := end
+	for j > 0 && (s[j-1] != '_' && isASCIIWord(s[j-1]) || s[j-1] == '-') {
+		j--
+	}
+	return j < end && (j == 0 || !isASCIIWord(s[j-1]))
 }
 
 func isASCIIWord(c byte) bool {
