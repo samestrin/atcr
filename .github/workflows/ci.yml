@@ -152,17 +152,21 @@ jobs:
         # seed-copy tests in internal/sandbox/docker_test.go run against it only
         # when a busybox with tar --exclude is on PATH. Ubuntu's apt busybox has
         # no --exclude, so this takes Alpine's static build (a dynamic one needs
-        # musl) from the default image's release, pinned by digest, and the Run
-        # Tests step sets ATCR_REQUIRE_BUSYBOX_TAR so the tests fail instead of
-        # skipping BusyBox if this ever stops working. apk verifies the package
-        # signature. Keep the image in step with DefaultDockerConfig().Image;
+        # musl) from the default image's release, and the Run Tests step sets
+        # ATCR_REQUIRE_BUSYBOX_TAR so the tests fail instead of skipping BusyBox
+        # if this ever stops working. The package is a fixed file checked
+        # against its sha256 before it is unpacked, not an apk add that resolves
+        # whatever the live repo serves. Keep the release in step with
+        # DefaultDockerConfig().Image;
         # TestSeedCopyTars_HeavyShardProvisionsAlpineBusyBox pins that.
         if: matrix.name == 'heavy'
         run: |
           dir="$RUNNER_TEMP/busybox"
           mkdir -p "$dir"
-          docker run --rm alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc \
-            sh -c 'apk add --no-cache -q busybox-static >&2 && cat /bin/busybox.static' > "$dir/busybox"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -O https://dl-cdn.alpinelinux.org/alpine/v3.20/main/x86_64/busybox-static-1.36.1-r31.apk
+          echo "1ca8a2894b073edea2a04231f335ad48795f92617c5eacae59458c51202068ed  busybox-static-1.36.1-r31.apk" | sha256sum -c -
+          tar -xzOf busybox-static-1.36.1-r31.apk bin/busybox.static > "$dir/busybox"
           chmod +x "$dir/busybox"
           "$dir/busybox" tar --help 2>&1 | grep -q -- --exclude || { echo "provisioned busybox tar has no --exclude"; exit 1; }
           echo "$dir" >> "$GITHUB_PATH"
