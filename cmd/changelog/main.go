@@ -71,7 +71,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	date := fs.String("date", "", "release date, YYYY-MM-DD (required)")
 	dryRun := fs.Bool("dry-run", false, "print the section; write nothing and delete nothing")
 	var allowConsumed pathList
-	fs.Var(&allowConsumed, "allow-consumed", "--allow-consumed=<fragment-path>, once per fragment: assemble that fragment even though a bullet in it is already in the changelog (a legitimate repeat of an earlier entry)")
+	fs.Var(&allowConsumed, "allow-consumed", "--allow-consumed=<fragment-path>, once per fragment: assemble that fragment even though a bullet in it is already in the changelog (a legitimate repeat of an earlier entry); the path must name a fragment in --dir, and any other path is refused")
 	dir := fs.String("dir", "changelog.d", "fragment directory")
 	changelog := fs.String("changelog", "CHANGELOG.md", "changelog file to update")
 	if err := fs.Parse(args[1:]); err != nil {
@@ -103,14 +103,18 @@ func run(args []string, stdout, stderr io.Writer) int {
 // Set accepts only the shape of a fragment path: a value whose base name is
 // not <category>-<slug>.md (categoryOf) is the same usage error, so every
 // boolean spelling (false, 1, True, t, yes, on, ...) and the empty value are
-// refused. A well-shaped path that names no fragment in this run is left to
-// releasedFragments, which refuses it as not a fragment.
+// refused. Set checks only the base name, so a well-shaped path outside --dir
+// (/etc/added-x.md) passes it: the value must name a fragment in --dir, and
+// releasedFragments enforces that containment, refusing any path that is not
+// one of this run's fragments before anything is written or deleted.
 type pathList []string
 
 func (p *pathList) String() string { return strings.Join(*p, ",") }
 
 func (p *pathList) IsBoolFlag() bool { return true }
 
+// Set checks the shape of v only; releasedFragments checks that it names a
+// fragment in --dir.
 func (p *pathList) Set(v string) error {
 	if _, ok := categoryOf(filepath.Base(v)); !ok {
 		return errors.New("needs a fragment path: --allow-consumed=<fragment-path>, once per fragment to release")
