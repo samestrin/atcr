@@ -4,9 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -112,6 +115,12 @@ func ensureProjectStoreDir(dir string, ps projectStore) error {
 		return fmt.Errorf("localdebt store %q cannot be created: %w", filepath.Base(dir), err)
 	}
 	afterStoreRootChecked()
+	return mkdirProjectStore(r, dir, ps)
+}
+
+// mkdirProjectStore creates ps.rel, and every missing directory above it, under
+// r, the identity-checked repository root of the store at dir.
+func mkdirProjectStore(r *os.Root, dir string, ps projectStore) error {
 	if err := r.MkdirAll(ps.rel, 0o700); err != nil {
 		if _, statErr := os.Stat(ps.root); statErr != nil {
 			return fmt.Errorf("localdebt store %q cannot be created: its repository root %q was removed while the store was being created; refusing to recreate it", filepath.Base(dir), filepath.Base(ps.root))
@@ -148,6 +157,212 @@ func checkRegisteredRoot(info os.FileInfo, ps projectStore) error {
 // root and creating the store under it. It is a var so a test can remove the root
 // inside that window; production leaves it empty.
 var afterStoreRootChecked = func() {}
+
+// rootedStore is what one locked store operation writes through. For a
+// project-tier store it holds an os.Root opened on the registered repository
+// root and checked against the identity recorded at registration, and every
+// name resolves under it through projectStore.rel. A root path re-pointed after
+// that check (a link swapped, the directory renamed and replaced) therefore
+// cannot move a write: the handle stays on the directory that was checked, and
+// os.Root refuses a link inside it that leads out (row feaf4e3907c3c169).
+//
+// Any other store (the default, the user tier, --store) has no registered root
+// and no containment rule, so root is nil and every name is a pathname under
+// dir, as before.
+//
+// Names are store-relative: "" is the store itself, "items/x.json" an event.
+// Reads that only plan a write (the fold, the conversion plan) still go by
+// pathname; what is moved here is every mutation.
+type rootedStore struct {
+	dir  string   // the store directory as resolved
+	root *os.Root // the repository root of a project-tier store; nil otherwise
+	rel  string   // the store's path under root
+	ps   projectStore
+}
+
+// afterStoreRootOpened runs once openRootedStore has opened and checked the
+// repository root, the last identity check of the operation. It is a var so a
+// test can re-point the root inside that window; production leaves it empty.
+var afterStoreRootOpened = func() {}
+
+// openRootedStore opens the rootedStore for the store at dir. The caller holds
+// the store lock and must Close it. A project-tier root that cannot be opened,
+// or is no longer the registered directory, is refused before anything is
+// written.
+func openRootedStore(dir string) (*rootedStore, error) {
+	ps, ok, err := projectStoreFor(dir)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return &rootedStore{dir: dir}, nil
+	}
+	r, err := os.OpenRoot(ps.root)
+	if err != nil {
+		return nil, fmt.Errorf("localdebt store %q: opening its repository root %q failed: %w", filepath.Base(dir), filepath.Base(ps.root), basePathErr(err))
+	}
+	if err := checkOpenedStoreRoot(r, ps); err != nil {
+		_ = r.Close()
+		return nil, fmt.Errorf("localdebt store %q: %w", filepath.Base(dir), err)
+	}
+	afterStoreRootOpened()
+	return &rootedStore{dir: dir, root: r, rel: ps.rel, ps: ps}, nil
+}
+
+// withRootedStore runs fn under the store lock with the store's rootedStore,
+// opened once the lock is held and closed when fn returns.
+func withRootedStore(dir, session string, fn func(s *rootedStore) error) error {
+	return withLock(dir, session, func() error {
+		s, err := openRootedStore(dir)
+		if err != nil {
+			return err
+		}
+		defer s.Close()
+		return fn(s)
+	})
+}
+
+// Close releases the repository root handle, if there is one.
+func (s *rootedStore) Close() {
+	if s.root != nil {
+		_ = s.root.Close()
+	}
+}
+
+// name maps the store-relative name to what an operation takes: a name under
+// the repository root, or a pathname.
+func (s *rootedStore) name(name string) string {
+	if s.root != nil {
+		return filepath.Join(s.rel, name)
+	}
+	return filepath.Join(s.dir, name)
+}
+
+// path is the pathname of a store-relative name, for test hooks and messages
+// that need one; nothing is opened through it.
+func (s *rootedStore) path(name string) string {
+	return filepath.Join(s.dir, name)
+}
+
+// ensureDir creates the store directory: under the root for a project-tier
+// store, by the grandparent rule (ensureStoreDir) otherwise.
+func (s *rootedStore) ensureDir() error {
+	if s.root == nil {
+		return ensureStoreDir(s.dir)
+	}
+	return mkdirProjectStore(s.root, s.dir, s.ps)
+}
+
+func (s *rootedStore) OpenFile(name string, flag int, perm fs.FileMode) (*os.File, error) {
+	if s.root != nil {
+		return s.root.OpenFile(s.name(name), flag, perm)
+	}
+	return os.OpenFile(s.name(name), flag, perm)
+}
+
+func (s *rootedStore) WriteFile(name string, data []byte, perm fs.FileMode) error {
+	if s.root != nil {
+		return s.root.WriteFile(s.name(name), data, perm)
+	}
+	return os.WriteFile(s.name(name), data, perm)
+}
+
+func (s *rootedStore) ReadFile(name string) ([]byte, error) {
+	if s.root != nil {
+		return s.root.ReadFile(s.name(name))
+	}
+	return os.ReadFile(s.name(name))
+}
+
+func (s *rootedStore) ReadDir(name string) ([]fs.DirEntry, error) {
+	if s.root == nil {
+		return os.ReadDir(s.name(name))
+	}
+	f, err := s.root.Open(s.name(name))
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	return f.ReadDir(-1)
+}
+
+func (s *rootedStore) Stat(name string) (fs.FileInfo, error) {
+	if s.root != nil {
+		return s.root.Stat(s.name(name))
+	}
+	return os.Stat(s.name(name))
+}
+
+func (s *rootedStore) Lstat(name string) (fs.FileInfo, error) {
+	if s.root != nil {
+		return s.root.Lstat(s.name(name))
+	}
+	return os.Lstat(s.name(name))
+}
+
+func (s *rootedStore) Mkdir(name string, perm fs.FileMode) error {
+	if s.root != nil {
+		return s.root.Mkdir(s.name(name), perm)
+	}
+	return os.Mkdir(s.name(name), perm)
+}
+
+func (s *rootedStore) MkdirAll(name string, perm fs.FileMode) error {
+	if s.root != nil {
+		return s.root.MkdirAll(s.name(name), perm)
+	}
+	return os.MkdirAll(s.name(name), perm)
+}
+
+func (s *rootedStore) Remove(name string) error {
+	if s.root != nil {
+		return s.root.Remove(s.name(name))
+	}
+	return os.Remove(s.name(name))
+}
+
+func (s *rootedStore) RemoveAll(name string) error {
+	if s.root != nil {
+		return s.root.RemoveAll(s.name(name))
+	}
+	return os.RemoveAll(s.name(name))
+}
+
+func (s *rootedStore) Rename(oldname, newname string) error {
+	if s.root != nil {
+		return s.root.Rename(s.name(oldname), s.name(newname))
+	}
+	return os.Rename(s.name(oldname), s.name(newname))
+}
+
+// CreateTemp is os.CreateTemp in the store-relative directory sub: a new 0600
+// file opened read-write, named pattern with its last "*" replaced by a random
+// number. It returns the file and its store-relative name.
+func (s *rootedStore) CreateTemp(sub, pattern string) (*os.File, string, error) {
+	if s.root == nil {
+		f, err := os.CreateTemp(s.name(sub), pattern)
+		if err != nil {
+			return nil, "", err
+		}
+		return f, filepath.Join(sub, filepath.Base(f.Name())), nil
+	}
+	prefix, suffix := pattern, ""
+	if i := strings.LastIndex(pattern, "*"); i >= 0 {
+		prefix, suffix = pattern[:i], pattern[i+1:]
+	}
+	for try := 0; try < 10000; try++ {
+		name := filepath.Join(sub, prefix+strconv.FormatUint(uint64(rand.Uint32()), 10)+suffix)
+		f, err := s.root.OpenFile(s.name(name), os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
+		if errors.Is(err, fs.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return nil, "", err
+		}
+		return f, name, nil
+	}
+	return nil, "", &os.PathError{Op: "createtemp", Path: s.name(filepath.Join(sub, pattern)), Err: fs.ErrExist}
+}
 
 // monthFromRunID derives the YYYY-MM month file stem from a run_id whose prefix is
 // an RFC3339 timestamp (e.g. "2026-06-14T10:00:00Z-abc123" -> "2026-06"). The month

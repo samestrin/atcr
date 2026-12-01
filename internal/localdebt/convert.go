@@ -123,7 +123,7 @@ func convert(dir string, opts ReadOpts, dryRun bool) (ConvertResult, error) {
 	// reports an opt-in only when it made one, decided under the lock: after it, a
 	// later writer may have opted the store in.
 	var mayOptIn bool
-	err := withLock(dir, "convert", func() (err error) {
+	err := withRootedStore(dir, "convert", func(s *rootedStore) (err error) {
 		res.StoreFound = true
 		res.OptedIn = !UsesEventLayout(dir)
 		defer func() {
@@ -139,7 +139,6 @@ func convert(dir string, opts ReadOpts, dryRun bool) (ConvertResult, error) {
 		} else if dryRun {
 			return fmt.Errorf("staging localdebt conversion: %w", stageErr)
 		}
-		staging := filepath.Join(dir, convertSubdir)
 		pending, err := conversionPending(dir)
 		if err != nil {
 			return err
@@ -149,12 +148,12 @@ func convert(dir string, opts ReadOpts, dryRun bool) (ConvertResult, error) {
 				return errConversionPending
 			}
 			mayOptIn = true
-			if err := finishConversion(dir); err != nil {
+			if err := finishConversion(s); err != nil {
 				return err
 			}
 			res.Resumed = true
 		} else if !dryRun {
-			if err := os.RemoveAll(staging); err != nil {
+			if err := s.RemoveAll(convertSubdir); err != nil {
 				return fmt.Errorf("removing unfinished localdebt conversion: %w", basePathErr(err))
 			}
 		}
@@ -174,10 +173,12 @@ func convert(dir string, opts ReadOpts, dryRun bool) (ConvertResult, error) {
 				return nil
 			}
 			mayOptIn = true
-			return enableEventLayoutLocked(dir)
+			return enableEventLayoutLocked(s)
 		}
 
-		stageDir := staging
+		// A real run stages in the store, through s; a dry run in the user cache
+		// dir, which is no store path and stays a pathname.
+		stageDir := s.path(convertSubdir)
 		if dryRun {
 			stageDir = dryStage
 			if err := os.MkdirAll(filepath.Dir(stageDir), 0o700); err != nil {
@@ -187,17 +188,23 @@ func convert(dir string, opts ReadOpts, dryRun bool) (ConvertResult, error) {
 				return fmt.Errorf("staging localdebt conversion: %w", basePathErr(err))
 			}
 			defer func() { _ = os.RemoveAll(stageDir) }()
-		} else if err := os.MkdirAll(staging, 0o700); err != nil {
+		} else if err := s.MkdirAll(convertSubdir, 0o700); err != nil {
 			return fmt.Errorf("staging localdebt conversion: %w", basePathErr(err))
 		}
 		discard := func(err error) error {
 			if !dryRun {
-				_ = os.RemoveAll(staging)
+				_ = s.RemoveAll(convertSubdir)
 			}
 			return err
 		}
 		for _, ev := range plan.events {
-			if err := os.WriteFile(filepath.Join(stageDir, ev.name), ev.line, 0o600); err != nil {
+			var err error
+			if dryRun {
+				err = os.WriteFile(filepath.Join(stageDir, ev.name), ev.line, 0o600)
+			} else {
+				err = s.WriteFile(filepath.Join(convertSubdir, ev.name), ev.line, 0o600)
+			}
+			if err != nil {
 				return discard(fmt.Errorf("staging localdebt event: %w", basePathErr(err)))
 			}
 		}
@@ -221,10 +228,10 @@ func convert(dir string, opts ReadOpts, dryRun bool) (ConvertResult, error) {
 		}
 
 		mayOptIn = true
-		if err := enableEventLayoutLocked(dir); err != nil {
+		if err := enableEventLayoutLocked(s); err != nil {
 			return discard(err)
 		}
-		if err := writeConvertJournal(staging, plan.shards); err != nil {
+		if err := writeConvertJournal(s, plan.shards); err != nil {
 			return discard(err)
 		}
 		if convertAfterCommit != nil {
@@ -232,7 +239,7 @@ func convert(dir string, opts ReadOpts, dryRun bool) (ConvertResult, error) {
 				return err
 			}
 		}
-		if err := finishConversion(dir); err != nil {
+		if err := finishConversion(s); err != nil {
 			return fmt.Errorf("%w; the conversion is verified and committed, run `atcr debt convert` again to finish it", err)
 		}
 		return nil
@@ -439,18 +446,19 @@ func foldChangedError(ids []string) error {
 }
 
 // writeConvertJournal commits a verified plan: the COMMIT file naming the shards to
-// remove, written to a temp name and renamed so it is whole or absent.
-func writeConvertJournal(staging string, shards []string) error {
+// remove, written to a temp name in the store's staging directory and renamed so
+// it is whole or absent.
+func writeConvertJournal(s *rootedStore, shards []string) error {
 	b, err := json.Marshal(shards)
 	if err != nil {
 		return fmt.Errorf("writing localdebt conversion journal: %w", err)
 	}
-	tmp := filepath.Join(staging, "."+convertJournal+".tmp")
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+	tmp := filepath.Join(convertSubdir, "."+convertJournal+".tmp")
+	if err := s.WriteFile(tmp, b, 0o600); err != nil {
 		return fmt.Errorf("writing localdebt conversion journal: %w", basePathErr(err))
 	}
-	if err := os.Rename(tmp, filepath.Join(staging, convertJournal)); err != nil {
-		return fmt.Errorf("writing localdebt conversion journal: %w", basePathErr(err))
+	if err := s.Rename(tmp, filepath.Join(convertSubdir, convertJournal)); err != nil {
+		return fmt.Errorf("writing localdebt conversion journal: %w", quotedPathErr(err))
 	}
 	return nil
 }
@@ -490,7 +498,7 @@ func finishPendingConversion(dir string, w io.Writer) (unfinished bool, err erro
 		return false, err
 	}
 	var checkErr error
-	err = withLock(dir, "convert-finish", func() error {
+	err = withRootedStore(dir, "convert-finish", func(s *rootedStore) error {
 		pending, err := conversionPending(dir)
 		if err != nil {
 			checkErr = err
@@ -499,7 +507,7 @@ func finishPendingConversion(dir string, w io.Writer) (unfinished bool, err erro
 		if !pending {
 			return nil
 		}
-		if err := finishConversion(dir); err != nil {
+		if err := finishConversion(s); err != nil {
 			return fmt.Errorf("finishing an interrupted localdebt conversion: %w", err)
 		}
 		return nil
@@ -516,13 +524,28 @@ func finishPendingConversion(dir string, w io.Writer) (unfinished bool, err erro
 }
 
 // finishPendingConversionLocked finishes a committed conversion under the store
-// lock the caller holds.
+// lock the caller holds, opening a rootedStore for it when one is pending.
 func finishPendingConversionLocked(dir string) error {
 	pending, err := conversionPending(dir)
 	if err != nil || !pending {
 		return err
 	}
-	if err := finishConversion(dir); err != nil {
+	s, err := openRootedStore(dir)
+	if err != nil {
+		return err
+	}
+	defer s.Close()
+	return finishPendingConversionIn(s)
+}
+
+// finishPendingConversionIn is finishPendingConversionLocked for a caller that
+// already holds the store's rootedStore.
+func finishPendingConversionIn(s *rootedStore) error {
+	pending, err := conversionPending(s.dir)
+	if err != nil || !pending {
+		return err
+	}
+	if err := finishConversion(s); err != nil {
 		return fmt.Errorf("finishing an interrupted localdebt conversion: %w", err)
 	}
 	return nil
@@ -532,10 +555,10 @@ func finishPendingConversionLocked(dir string) error {
 // run that dies here is finished by the next one: publish the staged events, then
 // remove the named shards, then the staging directory and its journal. It first
 // checks that every record of each named shard has its event staged or in items/
-// (checkConversionEvents), and changes nothing when one is missing.
-func finishConversion(dir string) error {
-	staging := filepath.Join(dir, convertSubdir)
-	b, err := os.ReadFile(filepath.Join(staging, convertJournal))
+// (checkConversionEvents), and changes nothing when one is missing. The journal
+// is read, and every change made, through s.
+func finishConversion(s *rootedStore) error {
+	b, err := s.ReadFile(filepath.Join(convertSubdir, convertJournal))
 	if err != nil {
 		return fmt.Errorf("reading localdebt conversion journal: %w", basePathErr(err))
 	}
@@ -550,13 +573,13 @@ func finishConversion(dir string) error {
 			return fmt.Errorf("localdebt conversion journal names %q, which is not a month shard", s)
 		}
 	}
-	if err := checkConversionEvents(dir, staging, shards); err != nil {
+	if err := checkConversionEvents(s, shards); err != nil {
 		return err
 	}
-	if err := enableEventLayoutLocked(dir); err != nil {
+	if err := enableEventLayoutLocked(s); err != nil {
 		return err
 	}
-	staged, err := os.ReadDir(staging)
+	staged, err := s.ReadDir(convertSubdir)
 	if err != nil {
 		return fmt.Errorf("reading localdebt conversion staging: %w", basePathErr(err))
 	}
@@ -564,16 +587,16 @@ func finishConversion(dir string) error {
 		if !IsEventEntry(e) {
 			continue
 		}
-		if err := os.Rename(filepath.Join(staging, e.Name()), filepath.Join(ItemsDir(dir), e.Name())); err != nil {
-			return fmt.Errorf("publishing localdebt event: %w", basePathErr(err))
+		if err := s.Rename(filepath.Join(convertSubdir, e.Name()), filepath.Join(itemsSubdir, e.Name())); err != nil {
+			return fmt.Errorf("publishing localdebt event: %w", quotedPathErr(err))
 		}
 	}
-	for _, s := range shards {
-		if err := os.Remove(filepath.Join(dir, s)); err != nil && !os.IsNotExist(err) {
+	for _, shard := range shards {
+		if err := s.Remove(shard); err != nil && !os.IsNotExist(err) {
 			return fmt.Errorf("removing converted localdebt shard: %w", basePathErr(err))
 		}
 	}
-	if err := os.RemoveAll(staging); err != nil {
+	if err := s.RemoveAll(convertSubdir); err != nil {
 		return fmt.Errorf("removing localdebt conversion staging: %w", basePathErr(err))
 	}
 	return nil
@@ -584,11 +607,12 @@ func finishConversion(dir string) error {
 // itself, and each must be staged or already in items/. A COMMIT can arrive without
 // its staged events (a partial `git add`, a merge that kept it, a synced shared
 // store), and a shard can change after its plan was committed. A shard already gone
-// has nothing left to lose.
-func checkConversionEvents(dir, staging string, shards []string) error {
+// has nothing left to lose. The staged and published events are looked up
+// through st, where finishConversion moves them.
+func checkConversionEvents(st *rootedStore, shards []string) error {
 	var problems []string
 	for _, s := range shards {
-		events, reason, err := shardEvents(filepath.Join(dir, s))
+		events, reason, err := shardEvents(st.path(s))
 		if err != nil {
 			if os.IsNotExist(err) {
 				continue
@@ -601,7 +625,7 @@ func checkConversionEvents(dir, staging string, shards []string) error {
 		}
 		var missing []string
 		for _, ev := range events {
-			if !isRegularFile(filepath.Join(staging, ev.name)) && !isRegularFile(filepath.Join(ItemsDir(dir), ev.name)) {
+			if !isRegularFile(st, filepath.Join(convertSubdir, ev.name)) && !isRegularFile(st, filepath.Join(itemsSubdir, ev.name)) {
 				missing = append(missing, ev.name)
 			}
 		}
@@ -618,10 +642,10 @@ func checkConversionEvents(dir, staging string, shards []string) error {
 		"then run `atcr debt convert` again", strings.Join(problems, "; "), convertSubdir)
 }
 
-// isRegularFile reports whether path is a regular file. A directory or symlink under
-// an event's name is not that event: the publish loop skips a directory, and a
-// symlink can point anywhere, or nowhere.
-func isRegularFile(path string) bool {
-	fi, err := os.Lstat(path)
+// isRegularFile reports whether the store-relative name is a regular file in s. A
+// directory or symlink under an event's name is not that event: the publish loop
+// skips a directory, and a symlink can point anywhere, or nowhere.
+func isRegularFile(s *rootedStore, name string) bool {
+	fi, err := s.Lstat(name)
 	return err == nil && fi.Mode().IsRegular()
 }

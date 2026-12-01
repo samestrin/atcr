@@ -1869,7 +1869,7 @@ func TestCompact_StagesEveryShardBeforePublishingAny(t *testing.T) {
 	writeShard(t, dir, "2026-06", original)
 
 	replacement := detection("the compacted content", "2026-06-02T00:00:00Z")
-	staged, err := stageShard(dir, "2026-06", []Record{replacement}, nil)
+	staged, err := stageShard(testStore(t, dir), "2026-06", []Record{replacement}, nil)
 	require.NoError(t, err)
 
 	onDisk, err := os.ReadFile(filepath.Join(dir, "2026-06.jsonl"))
@@ -2102,7 +2102,7 @@ func TestStageShard_StreamsInsteadOfBufferingTheWholeShard(t *testing.T) {
 	}
 
 	streamed := bytesAllocated(func() {
-		staged, err := stageShard(dir, "2026-06", recs, nil)
+		staged, err := stageShard(testStore(t, dir), "2026-06", recs, nil)
 		require.NoError(t, err)
 		require.NoError(t, staged.publish())
 	})
@@ -3548,4 +3548,48 @@ func TestReadAll_CountsAConversionItCannotFinish(t *testing.T) {
 		_, err := ReadAll(dir, ReadOpts{Writer: io.Discard})
 		require.NoError(t, err, "a caller that does not ask is not told")
 	})
+}
+
+// TestAppend_RepointedRootCannotMoveAShardAppend pins row feaf4e3907c3c169 for
+// the month shard: the O_APPEND open went by pathname after the last identity
+// check, so a root re-pointed in that window appended to the other tree.
+func TestAppend_RepointedRootCannotMoveAShardAppend(t *testing.T) {
+	f := newRepointFixture(t, func(dir string) {
+		require.NoError(t, Append(dir, sampleRecord("2026-06-14T10:00:00Z-abc")))
+	})
+	before := treeSnapshot(t, f.outside)
+	f.arm(t)
+
+	require.NoError(t, Append(f.dir, sampleRecord("2026-06-14T11:00:00Z-def")))
+	assertTreeUnchanged(t, f.outside, before)
+	b, err := os.ReadFile(filepath.Join(f.realStore(), "2026-06.jsonl"))
+	require.NoError(t, err)
+	assert.Equal(t, 2, strings.Count(string(b), "\n"), "the record is appended in the checked root")
+}
+
+// TestCompact_RepointedRootCannotMoveTheRewrite pins row feaf4e3907c3c169 for
+// compaction: the temp sweep, staging, publish, empty-shard removal and the
+// watermark all went by pathname, so a root re-pointed after the last identity
+// check had its shards rewritten and removed instead.
+func TestCompact_RepointedRootCannotMoveTheRewrite(t *testing.T) {
+	f := newRepointFixture(t, func(dir string) {
+		require.NoError(t, Append(dir, eventRec(idP, "2026-06-14T10:00:00Z", "")))
+		require.NoError(t, Append(dir, eventRec(idP, "2026-06-15T10:00:00Z", "")))
+		require.NoError(t, Append(dir, eventRec(idX, "2026-07-14T10:00:00Z", "")))
+		require.NoError(t, Append(dir, eventRec(idX, "2026-07-15T10:00:00Z", StatusResolved)))
+	})
+	for _, store := range []string{f.realStore(), f.outsideStore()} {
+		require.NoError(t, os.WriteFile(filepath.Join(store, ".2026-06.jsonl.tmp-1"), []byte("{partial"), 0o600))
+	}
+	before := treeSnapshot(t, f.outside)
+	f.arm(t)
+
+	res, err := Compact(f.dir, ReadOpts{Writer: io.Discard})
+	require.NoError(t, err)
+	require.Less(t, res.RecordsAfter, res.RecordsBefore, "fixture: the fold rewrites the store")
+	assertTreeUnchanged(t, f.outside, before)
+	b, err := os.ReadFile(filepath.Join(f.realStore(), "2026-06.jsonl"))
+	require.NoError(t, err)
+	assert.Equal(t, 1, strings.Count(string(b), "\n"), "the checked root's shard is compacted")
+	assert.NoFileExists(t, filepath.Join(f.realStore(), ".2026-06.jsonl.tmp-1"), "the checked root's leftover is swept")
 }

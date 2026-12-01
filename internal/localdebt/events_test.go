@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -247,13 +248,12 @@ func TestEnableEventLayout_ExistingGitignoreNotTruncated(t *testing.T) {
 func countItemsReads(t *testing.T, dir string) *int {
 	t.Helper()
 	n := new(int)
-	items := ItemsDir(dir)
 	orig := readItemsDir
-	readItemsDir = func(name string) ([]os.DirEntry, error) {
-		if name == items {
+	readItemsDir = func(s *rootedStore, items string) ([]os.DirEntry, error) {
+		if s.path(items) == ItemsDir(dir) {
 			*n++
 		}
-		return orig(name)
+		return orig(s, items)
 	}
 	t.Cleanup(func() { readItemsDir = orig })
 	return n
@@ -364,7 +364,7 @@ func TestWriteEventLocked_ItemsAsRegularFileIsError(t *testing.T) {
 	require.NoError(t, os.WriteFile(ItemsDir(dir), []byte("not a dir"), 0o600))
 
 	rec := eventRec(idP, "2026-06-14T10:00:00Z", "")
-	err := writeEventLocked(dir, rec, eventLine(t, rec), &itemsPrep{})
+	err := writeEventLocked(testStore(t, dir), rec, eventLine(t, rec), &itemsPrep{})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "creating localdebt event")
 	assert.NotContains(t, err.Error(), dir, "the absolute store path is redacted")
@@ -550,4 +550,41 @@ func TestMonthShards_GitMergeConflicts(t *testing.T) {
 	_, err := git(t, repoA, "merge", "--no-edit", "FETCH_HEAD")
 	assert.Error(t, err, "appending to one month shard on both sides must conflict")
 	assert.Contains(t, mustGit(t, repoA, "diff", "--name-only", "--diff-filter=U"), "2026-06.jsonl")
+}
+
+// TestEventLayout_RepointedRootCannotMoveTheWrite pins row feaf4e3907c3c169 for
+// the event layout: items/, its marker and .gitignore, the event temp and its
+// rename into place were all made by pathname after the last identity check,
+// so a repository root re-pointed in that window took the write with it. They
+// now go through the root that was checked.
+func TestEventLayout_RepointedRootCannotMoveTheWrite(t *testing.T) {
+	t.Run("enable", func(t *testing.T) {
+		f := newRepointFixture(t, func(dir string) {
+			require.NoError(t, Append(dir, eventRec(idP, "2026-06-14T10:00:00Z", "")))
+		})
+		before := treeSnapshot(t, f.outside)
+		f.arm(t)
+
+		require.NoError(t, EnableEventLayout(f.dir))
+		assertTreeUnchanged(t, f.outside, before)
+		assert.FileExists(t, filepath.Join(ItemsDir(f.realStore()), eventLayoutMarker))
+		assert.FileExists(t, filepath.Join(ItemsDir(f.realStore()), itemsGitignore))
+	})
+	t.Run("event", func(t *testing.T) {
+		f := newRepointFixture(t, func(dir string) {
+			require.NoError(t, EnableEventLayout(dir))
+			require.NoError(t, Append(dir, eventRec(idP, "2026-06-14T10:00:00Z", "")))
+			require.NoError(t, os.Remove(filepath.Join(ItemsDir(dir), itemsGitignore)))
+		})
+		plantEventTemp(t, ItemsDir(f.realStore()), ".a.json.tmp-1", time.Hour)
+		plantEventTemp(t, ItemsDir(f.outsideStore()), ".a.json.tmp-1", time.Hour)
+		before := treeSnapshot(t, f.outside)
+		f.arm(t)
+
+		require.NoError(t, Append(f.dir, eventRec(idX, "2026-06-14T10:00:01Z", "")))
+		assertTreeUnchanged(t, f.outside, before)
+		assert.Len(t, eventFiles(t, f.realStore()), 2, "the event lands in the checked root")
+		assert.FileExists(t, filepath.Join(ItemsDir(f.realStore()), itemsGitignore), "the ignore file ships in the checked root")
+		assert.NoFileExists(t, filepath.Join(ItemsDir(f.realStore()), ".a.json.tmp-1"), "the sweep reaps the checked root's leftover")
+	})
 }

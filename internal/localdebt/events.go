@@ -70,26 +70,24 @@ func UsesEventLayout(dir string) bool {
 // month shards are left as they are; moving them is `debt convert`'s job. It is
 // idempotent.
 func EnableEventLayout(dir string) error {
-	return withLock(dir, "enable-events", func() error {
-		return enableEventLayoutLocked(dir)
-	})
+	return withRootedStore(dir, "enable-events", enableEventLayoutLocked)
 }
 
 // enableEventLayoutLocked is EnableEventLayout's body without the lock: the caller
-// must already hold the store lock (withLock), as Convert does.
-func enableEventLayoutLocked(dir string) error {
-	items := ItemsDir(dir)
-	if err := os.MkdirAll(items, 0o700); err != nil {
+// must already hold the store lock (withRootedStore), as Convert does, and every
+// write goes through s.
+func enableEventLayoutLocked(s *rootedStore) error {
+	if err := s.MkdirAll(itemsSubdir, 0o700); err != nil {
 		return fmt.Errorf("creating localdebt items dir: %w", basePathErr(err))
 	}
-	f, err := os.OpenFile(filepath.Join(items, eventLayoutMarker), os.O_CREATE|os.O_WRONLY, 0o600)
+	f, err := s.OpenFile(filepath.Join(itemsSubdir, eventLayoutMarker), os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		return fmt.Errorf("writing localdebt event-layout marker: %w", basePathErr(err))
 	}
 	if err := f.Close(); err != nil {
 		return basePathErr(err)
 	}
-	if err := ensureItemsGitignore(items); err != nil {
+	if err := ensureItemsGitignore(s, itemsSubdir); err != nil {
 		return fmt.Errorf("writing localdebt items .gitignore: %w", err)
 	}
 	return nil
@@ -99,15 +97,16 @@ func enableEventLayoutLocked(dir string) error {
 // or other non-regular file.
 var errGitignoreNotRegular = errors.New("items .gitignore is not a regular file; refusing to write through it")
 
-// ensureItemsGitignore creates items/.gitignore if nothing is at that name. In a
+// ensureItemsGitignore creates items/.gitignore, in the store-relative items
+// directory of s, if nothing is at that name. In a
 // shared store the name can be repository-supplied, so it is never written
 // through: a symlink (even a dangling one) or other non-regular entry is refused
 // with errGitignoreNotRegular, and the create is O_EXCL|O_NOFOLLOW so a link
 // planted after the Lstat fails the open instead of redirecting it. An existing
 // regular file is kept as it is, never truncated. Errors are path-redacted.
-func ensureItemsGitignore(items string) error {
+func ensureItemsGitignore(s *rootedStore, items string) error {
 	gi := filepath.Join(items, itemsGitignore)
-	info, err := os.Lstat(gi)
+	info, err := s.Lstat(gi)
 	if err == nil {
 		if info.Mode().IsRegular() {
 			return nil
@@ -117,28 +116,29 @@ func ensureItemsGitignore(items string) error {
 	if !errors.Is(err, fs.ErrNotExist) {
 		return basePathErr(err)
 	}
-	return createItemsGitignore(gi)
+	return createItemsGitignore(s, gi)
 }
 
 // createItemsGitignore creates the ignore file at gi with O_EXCL|O_NOFOLLOW: any
 // entry already at the name, a symlink planted after ensureItemsGitignore's
 // Lstat included, fails the open instead of being truncated or followed.
-func createItemsGitignore(gi string) error {
-	f, err := os.OpenFile(gi, os.O_CREATE|os.O_EXCL|os.O_WRONLY|openNoFollow, 0o600)
+func createItemsGitignore(s *rootedStore, gi string) error {
+	f, err := s.OpenFile(gi, os.O_CREATE|os.O_EXCL|os.O_WRONLY|openNoFollow, 0o600)
 	if err != nil {
 		return basePathErr(err)
 	}
 	if _, err := f.WriteString(itemsGitignoreBody); err != nil {
 		_ = f.Close()
-		_ = os.Remove(gi)
+		_ = s.Remove(gi)
 		return basePathErr(err)
 	}
 	return basePathErr(f.Close())
 }
 
-// readItemsDir is the items/ read prepareItemsLocked sweeps with; a var so a test
-// can count the reads.
-var readItemsDir = os.ReadDir
+// readItemsDir is the items/ read prepareItemsLocked sweeps with, given the
+// store and the store-relative items directory; a var so a test can count the
+// reads.
+var readItemsDir = func(s *rootedStore, items string) ([]fs.DirEntry, error) { return s.ReadDir(items) }
 
 // isEventTempName reports whether a name in items/ is an in-flight or
 // crash-leftover event temp: dot-prefixed with the ".tmp-" infix CreateTemp
@@ -157,12 +157,12 @@ type itemsPrep struct{ done bool }
 // ensure runs prepareItemsLocked on the first call of the hold and does nothing
 // after. A failed prepare is not retried within the hold: it is best-effort, and
 // the next hold tries again.
-func (p *itemsPrep) ensure(items string) {
+func (p *itemsPrep) ensure(s *rootedStore) {
 	if p.done {
 		return
 	}
 	p.done = true
-	prepareItemsLocked(items)
+	prepareItemsLocked(s)
 }
 
 // prepareItemsLocked ships items/.gitignore if missing and sweeps crash
@@ -176,10 +176,10 @@ func (p *itemsPrep) ensure(items string) {
 // retried by the next hold. Failures are left to CreateTemp to report, so a
 // broken items directory surfaces its own canonical error instead of a sweep
 // error; a symlinked or otherwise non-regular .gitignore is left alone.
-func prepareItemsLocked(items string) {
-	_ = ensureItemsGitignore(items)
+func prepareItemsLocked(s *rootedStore) {
+	_ = ensureItemsGitignore(s, itemsSubdir)
 	if eventTempSweep {
-		sweepEventTemps(items)
+		sweepEventTemps(s, itemsSubdir)
 	}
 }
 
@@ -191,10 +191,11 @@ func prepareItemsLocked(items string) {
 // a stalled live writer's temp from a dead one's.
 var eventTempSweep = true
 
-// sweepEventTemps removes every event temp in items, whatever its modification
-// time. Removal is best-effort, as in prepareItemsLocked.
-func sweepEventTemps(items string) {
-	entries, err := readItemsDir(items)
+// sweepEventTemps removes every event temp in the store-relative directory
+// items, whatever its modification time. Removal is best-effort, as in
+// prepareItemsLocked.
+func sweepEventTemps(s *rootedStore, items string) {
+	entries, err := readItemsDir(s, items)
 	if err != nil {
 		return
 	}
@@ -202,7 +203,7 @@ func sweepEventTemps(items string) {
 		if e.IsDir() || !isEventTempName(e.Name()) {
 			continue
 		}
-		_ = os.Remove(filepath.Join(items, e.Name()))
+		_ = s.Remove(filepath.Join(items, e.Name()))
 	}
 }
 
@@ -231,7 +232,7 @@ func eventFileName(rec Record, line []byte) (string, error) {
 }
 
 // beforeEventRename runs between writeEventLocked's temp close and its rename,
-// with the temp's path. It is a var so a test can hold a writer mid-write;
+// with the temp's pathname. It is a var so a test can hold a writer mid-write;
 // production leaves it empty.
 var beforeEventRename = func(string) {}
 
@@ -241,20 +242,19 @@ var beforeEventRename = func(string) {}
 // rename onto an existing name replaces the same bytes: the name is a hash of them.
 // Before the hold's first temp it ships items/.gitignore and sweeps crash
 // leftovers (prep.ensure), so a SIGKILL'd write can neither be committed by
-// `git add -A` nor accumulate in items/.
-func writeEventLocked(dir string, rec Record, line []byte, prep *itemsPrep) error {
+// `git add -A` nor accumulate in items/. Every step goes through s, so a
+// project-tier root re-pointed meanwhile cannot move the event.
+func writeEventLocked(s *rootedStore, rec Record, line []byte, prep *itemsPrep) error {
 	name, err := eventFileName(rec, line)
 	if err != nil {
 		return err
 	}
-	items := ItemsDir(dir)
-	prep.ensure(items)
-	tmp, err := os.CreateTemp(items, "."+name+".tmp-*")
+	prep.ensure(s)
+	tmp, tmpName, err := s.CreateTemp(itemsSubdir, "."+name+".tmp-*")
 	if err != nil {
 		return fmt.Errorf("creating localdebt event: %w", basePathErr(err))
 	}
-	tmpPath := tmp.Name()
-	defer func() { _ = os.Remove(tmpPath) }()
+	defer func() { _ = s.Remove(tmpName) }()
 	if _, err := tmp.Write(line); err != nil {
 		_ = tmp.Close()
 		return fmt.Errorf("writing localdebt event: %w", basePathErr(err))
@@ -262,8 +262,8 @@ func writeEventLocked(dir string, rec Record, line []byte, prep *itemsPrep) erro
 	if err := tmp.Close(); err != nil {
 		return fmt.Errorf("writing localdebt event: %w", basePathErr(err))
 	}
-	beforeEventRename(tmpPath)
-	if err := os.Rename(tmpPath, filepath.Join(items, name)); err != nil {
+	beforeEventRename(s.path(tmpName))
+	if err := s.Rename(tmpName, filepath.Join(itemsSubdir, name)); err != nil {
 		// os.Rename raises an *os.LinkError, which basePathErr passes through
 		// untouched; quotedPathErr redacts both of its paths (backfill.go).
 		return fmt.Errorf("publishing localdebt event: %w", quotedPathErr(err))

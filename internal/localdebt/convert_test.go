@@ -629,7 +629,7 @@ func TestFinishConversion_KeepsAShardWhoseEventsAreAbsent(t *testing.T) {
 		plan, err := planConversion(dir)
 		require.NoError(t, err)
 
-		err = finishConversion(dir)
+		err = finishConversion(testStore(t, dir))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), plan.events[0].name, "the error names a missing event")
 		assert.Contains(t, err.Error(), shards[0], "and the shard it keeps")
@@ -676,7 +676,7 @@ func TestFinishConversion_KeepsAShardChangedSinceTheCommit(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, f.Close())
 
-	err = finishConversion(dir)
+	err = finishConversion(testStore(t, dir))
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), shards[len(shards)-1])
 	assert.Contains(t, shardNames(t, dir), shards[len(shards)-1], "the changed shard is kept")
@@ -705,7 +705,7 @@ func TestFinishConversion_EventsSplitBetweenStagingAndItems(t *testing.T) {
 	}
 	require.NotZero(t, moved, "fixture: some events were published")
 
-	require.NoError(t, finishConversion(dir))
+	require.NoError(t, finishConversion(testStore(t, dir)))
 	requireConversionFinished(t, dir)
 	assert.Equal(t, before, foldedAll(t, dir))
 }
@@ -718,7 +718,7 @@ func TestFinishConversion_AShardAlreadyRemoved(t *testing.T) {
 	require.Len(t, shards, 2, "fixture: two month shards")
 	require.NoError(t, os.Remove(filepath.Join(dir, shards[0])))
 
-	require.NoError(t, finishConversion(dir))
+	require.NoError(t, finishConversion(testStore(t, dir)))
 	requireConversionFinished(t, dir)
 	assert.Equal(t, before, foldedAll(t, dir))
 }
@@ -750,7 +750,7 @@ func TestFinishConversion_KeepsAShardThatCannotConvertAnyMore(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, f.Close())
 
-	err = finishConversion(dir)
+	err = finishConversion(testStore(t, dir))
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), shard+" changed after the conversion was committed")
 	assert.Equal(t, shards, shardNames(t, dir), "no shard is removed")
@@ -783,7 +783,7 @@ func TestFinishConversion_OnlyARegularFileIsAnEvent(t *testing.T) {
 			require.NoError(t, os.Remove(ev))
 			odd.make(t, ev)
 
-			err = finishConversion(dir)
+			err = finishConversion(testStore(t, dir))
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), plan.events[0].name)
 			assert.Equal(t, shards, shardNames(t, dir), "no shard is removed")
@@ -966,7 +966,7 @@ func TestConvert_ReportsOnlyAnOptInItMade(t *testing.T) {
 	require.False(t, UsesEventLayout(dir), "fixture: the store is on month shards")
 	convertAfterStage = func(string) {
 		// Another opt-in, not this run's: the run is refused before its own.
-		require.NoError(t, enableEventLayoutLocked(dir))
+		require.NoError(t, enableEventLayoutLocked(testStore(t, dir)))
 	}
 	t.Cleanup(func() { convertAfterStage = nil })
 	res, err := Convert(dir, quiet)
@@ -1051,4 +1051,67 @@ func TestFinishPendingConversion_AFinishedPlanIsNotAWarning(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, unfinished, "a plan finished meanwhile is not unfinished")
 	assert.Empty(t, w.String(), "a plan finished meanwhile is not reported")
+}
+
+// repointConversionSeed fills a month-shard store with two items in two months.
+func repointConversionSeed(t *testing.T) func(dir string) {
+	return func(dir string) {
+		require.NoError(t, Append(dir, eventRec(idP, "2026-06-14T10:00:00Z", "")))
+		require.NoError(t, Append(dir, eventRec(idX, "2026-07-14T10:00:00Z", StatusResolved)))
+	}
+}
+
+// storeFold folds the records the store at the pathname dir holds, read
+// without the lock or the project registry.
+func storeFold(t *testing.T, dir string) []Record {
+	t.Helper()
+	shards, err := readShardRecords(dir, quiet)
+	require.NoError(t, err)
+	events, err := ReadEventRecords(dir, quiet)
+	require.NoError(t, err)
+	return FoldRecords(append(shards, events...))
+}
+
+// TestConvert_RepointedRootCannotMoveTheConversion pins row feaf4e3907c3c169 for
+// conversion: staging, the journal, the publish into items/, the shard removal
+// and the staging removal all went by pathname after the last identity check,
+// so a root re-pointed in that window was converted instead.
+func TestConvert_RepointedRootCannotMoveTheConversion(t *testing.T) {
+	t.Run("convert", func(t *testing.T) {
+		f := newRepointFixture(t, repointConversionSeed(t))
+		before := storeFold(t, f.realStore())
+		outside := treeSnapshot(t, f.outside)
+		f.arm(t)
+
+		// The plan's reads follow the link, so they may no longer see what the run
+		// staged and the run may refuse; either way nothing is written outside, and
+		// the checked root holds every record exactly once.
+		_, _ = Convert(f.dir, quiet)
+		assertTreeUnchanged(t, f.outside, outside)
+		assert.Empty(t, foldDiff(before, storeFold(t, f.realStore())), "the checked root folds as before")
+		assert.NoDirExists(t, filepath.Join(f.realStore(), convertSubdir), "no staging is left behind")
+	})
+	t.Run("resume", func(t *testing.T) {
+		var before []Record
+		f := newRepointFixture(t, func(dir string) {
+			repointConversionSeed(t)(dir)
+			before = storeFold(t, dir)
+			crash := errors.New("simulated crash")
+			convertAfterCommit = func() error { return crash }
+			defer func() { convertAfterCommit = nil }()
+			_, err := Convert(dir, quiet)
+			require.ErrorIs(t, err, crash)
+		})
+		outside := treeSnapshot(t, f.outside)
+		f.arm(t)
+
+		unfinished, err := finishPendingConversion(f.dir, io.Discard)
+		require.NoError(t, err)
+		require.False(t, unfinished)
+		assertTreeUnchanged(t, f.outside, outside)
+		assert.Empty(t, shardNames(t, f.realStore()), "the checked root's shards are converted")
+		assert.Len(t, eventFiles(t, f.realStore()), 2, "and its events published")
+		assert.NoDirExists(t, filepath.Join(f.realStore(), convertSubdir), "and its staging removed")
+		assert.Empty(t, foldDiff(before, storeFold(t, f.realStore())))
+	})
 }

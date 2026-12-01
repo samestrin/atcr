@@ -114,7 +114,7 @@ func TestCreateItemsGitignore_RefusesSymlinkPlantedAfterLstat(t *testing.T) {
 			gi := filepath.Join(items, itemsGitignore)
 			require.NoError(t, os.Symlink(target, gi))
 
-			err := createItemsGitignore(gi)
+			err := createItemsGitignore(testStore(t, root), filepath.Join(itemsSubdir, itemsGitignore))
 			require.Error(t, err, "the create must fail on a symlink at the name")
 			assert.NotContains(t, err.Error(), root, "the absolute path is redacted")
 			if tc.plantTarget {
@@ -150,7 +150,7 @@ func TestSweepEventTemps_ReapsEveryTemp(t *testing.T) {
 	// A future mtime (clock stepped back, skewed network FS) is reaped too: no
 	// age is consulted.
 	future := plantEventTemp(t, items, ".c.json.tmp-3", -time.Hour)
-	sweepEventTemps(items)
+	sweepEventTemps(testStore(t, dir), itemsSubdir)
 	assert.NoFileExists(t, fresh, "a fresh temp is reaped")
 	assert.NoFileExists(t, dead, "an old temp is reaped")
 	assert.NoFileExists(t, future, "a temp with a future mtime is reaped")

@@ -498,3 +498,180 @@ func TestEnsureProjectStoreDir_EntryWithoutIdentityIsRefused(t *testing.T) {
 	_, statErr := os.Stat(dir)
 	assert.True(t, os.IsNotExist(statErr), "nothing is created: %v", statErr)
 }
+
+// testStore opens the rootedStore for dir, as a locked operation would, and
+// closes it at cleanup.
+func testStore(t *testing.T, dir string) *rootedStore {
+	t.Helper()
+	s, err := openRootedStore(dir)
+	require.NoError(t, err)
+	t.Cleanup(s.Close)
+	return s
+}
+
+// repointFixture is a project-tier store "debt" under a repository root reached
+// through a link, plus an outside tree holding a copy of that store. arm makes
+// the next openRootedStore re-point the link at the outside tree right after
+// its identity check, the last one an operation makes (row feaf4e3907c3c169).
+// Every write after that must still land in real, never in outside.
+type repointFixture struct {
+	dir     string // the store as resolved: <link>/debt
+	link    string // the repository root as registered
+	real    string // where link pointed at registration
+	outside string // where arm re-points link
+}
+
+// newRepointFixture registers the store, lets seed populate it through dir, and
+// copies the seeded store into the outside tree, so every path an operation
+// takes still exists after the re-point.
+func newRepointFixture(t *testing.T, seed func(dir string)) repointFixture {
+	t.Helper()
+	base := t.TempDir()
+	f := repointFixture{
+		link:    filepath.Join(base, "repo"),
+		real:    filepath.Join(base, "real"),
+		outside: filepath.Join(base, "outside"),
+	}
+	require.NoError(t, os.Mkdir(f.real, 0o700))
+	require.NoError(t, os.Mkdir(f.outside, 0o700))
+	if err := os.Symlink(f.real, f.link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	dir, err := projectStoreDir(f.link, "debt")
+	require.NoError(t, err)
+	t.Cleanup(func() { forgetProjectStore(dir) })
+	f.dir = dir
+	if seed != nil {
+		seed(dir)
+	}
+	if _, err := os.Stat(f.realStore()); err == nil {
+		require.NoError(t, os.CopyFS(f.outsideStore(), os.DirFS(f.realStore())))
+	}
+	return f
+}
+
+// realStore and outsideStore are the store's two possible homes, by pathnames
+// that do not go through the link.
+func (f repointFixture) realStore() string    { return filepath.Join(f.real, "debt") }
+func (f repointFixture) outsideStore() string { return filepath.Join(f.outside, "debt") }
+
+// arm re-points the link at the outside tree once, inside the next
+// operation's window after its final identity check.
+func (f repointFixture) arm(t *testing.T) {
+	t.Helper()
+	fired := false
+	afterStoreRootOpened = func() {
+		if fired {
+			return
+		}
+		fired = true
+		require.NoError(t, os.Remove(f.link))
+		require.NoError(t, os.Symlink(f.outside, f.link))
+	}
+	t.Cleanup(func() { afterStoreRootOpened = func() {} })
+}
+
+// treeFile is one entry of a treeSnapshot: its content and identity.
+type treeFile struct {
+	content string
+	info    os.FileInfo
+}
+
+// treeSnapshot records every entry under root, so a write through the link
+// shows up as a changed, added, removed or replaced (renamed over) entry.
+func treeSnapshot(t *testing.T, root string) map[string]treeFile {
+	t.Helper()
+	snap := map[string]treeFile{}
+	require.NoError(t, filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		info, err := os.Lstat(p)
+		if err != nil {
+			return err
+		}
+		tf := treeFile{info: info}
+		if d.Type().IsRegular() {
+			b, err := os.ReadFile(p)
+			if err != nil {
+				return err
+			}
+			tf.content = string(b)
+		}
+		rel, _ := filepath.Rel(root, p)
+		snap[rel] = tf
+		return nil
+	}))
+	return snap
+}
+
+// assertTreeUnchanged fails when root differs from before in any entry's name,
+// content or identity.
+func assertTreeUnchanged(t *testing.T, root string, before map[string]treeFile) {
+	t.Helper()
+	after := treeSnapshot(t, root)
+	for name, b := range before {
+		a, ok := after[name]
+		if !assert.True(t, ok, "%s was removed from the outside tree", name) {
+			continue
+		}
+		assert.Equal(t, b.content, a.content, "%s was rewritten in the outside tree", name)
+		assert.True(t, os.SameFile(b.info, a.info), "%s was replaced in the outside tree", name)
+	}
+	for name := range after {
+		_, ok := before[name]
+		assert.True(t, ok, "%s was created in the outside tree", name)
+	}
+}
+
+// TestRootedStore_RepointedRootStaysOnCheckedRoot pins the context itself: a
+// rootedStore opened before the re-point keeps writing into the root it
+// checked, while a new one is refused by the identity check.
+func TestRootedStore_RepointedRootStaysOnCheckedRoot(t *testing.T) {
+	f := newRepointFixture(t, func(dir string) { require.NoError(t, ensureStoreDir(dir)) })
+	before := treeSnapshot(t, f.outside)
+	f.arm(t)
+	s, err := openRootedStore(f.dir)
+	require.NoError(t, err)
+	defer s.Close()
+
+	require.NoError(t, s.WriteFile("probe", []byte("x"), 0o600))
+	assert.FileExists(t, filepath.Join(f.realStore(), "probe"))
+	assertTreeUnchanged(t, f.outside, before)
+
+	_, err = openRootedStore(f.dir)
+	require.Error(t, err, "a store opened after the re-point is refused")
+	assert.Contains(t, err.Error(), "is no longer the directory")
+	assert.NotContains(t, err.Error(), f.outside, "no absolute path reaches the error string")
+}
+
+// TestRootedStore_NonProjectStoreIsAPathname: off the project tier there is
+// no registered root, so the store is written by pathname as before.
+func TestRootedStore_NonProjectStoreIsAPathname(t *testing.T) {
+	dir := DefaultDir(t.TempDir())
+	s := testStore(t, dir)
+	assert.Nil(t, s.root)
+	require.NoError(t, s.ensureDir())
+	f, name, err := s.CreateTemp("", ".x.tmp-*")
+	require.NoError(t, err)
+	require.NoError(t, f.Close())
+	assert.Equal(t, filepath.Dir(f.Name()), dir, "the temp is created in the store by pathname")
+	assert.Equal(t, filepath.Base(f.Name()), name)
+}
+
+// TestRootedStore_CreateTempUnderRoot: a project-tier temp follows the
+// os.CreateTemp naming, is exclusive and 0600, and names itself store-relative.
+func TestRootedStore_CreateTempUnderRoot(t *testing.T) {
+	f := newRepointFixture(t, func(dir string) { require.NoError(t, ensureStoreDir(dir)) })
+	s := testStore(t, f.dir)
+	require.NotNil(t, s.root)
+	tmp, name, err := s.CreateTemp("", ".2026-06.jsonl.tmp-*")
+	require.NoError(t, err)
+	require.NoError(t, tmp.Close())
+	assert.Regexp(t, `^\.2026-06\.jsonl\.tmp-\d+$`, name)
+	info, err := os.Stat(filepath.Join(f.realStore(), name))
+	require.NoError(t, err)
+	if runtime.GOOS != "windows" {
+		assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	}
+}
