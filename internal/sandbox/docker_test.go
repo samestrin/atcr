@@ -665,9 +665,10 @@ func TestSeedCopyTars_RequiredBusyBoxFailsWhenNotCovered(t *testing.T) {
 
 // TestSeedCopyTars_HeavyShardProvisionsAlpineBusyBox pins the CI side of epic
 // 130 T5: the heavy Go Test shard, which runs this package, installs an
-// Alpine-built busybox from the default sandbox image's release, pinned by
-// digest, and sets ATCR_REQUIRE_BUSYBOX_TAR so the BusyBox seed-copy case
-// cannot drop out of CI. Ubuntu's apt busybox has no tar --exclude.
+// Alpine-built busybox from the default sandbox image's release and sets
+// ATCR_REQUIRE_BUSYBOX_TAR so the BusyBox seed-copy case cannot drop out of CI.
+// Ubuntu's apt busybox has no tar --exclude. Epic 174 T3: the busybox-static
+// package is a sha256-pinned artifact, not an apk add from the live repo.
 func TestSeedCopyTars_HeavyShardProvisionsAlpineBusyBox(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", ".github", "workflows", "ci.yml"))
 	require.NoError(t, err)
@@ -698,6 +699,10 @@ func TestSeedCopyTars_HeavyShardProvisionsAlpineBusyBox(t *testing.T) {
 	}
 	require.True(t, heavy, "the heavy shard must run ./internal/sandbox/...")
 
+	tag := strings.TrimPrefix(DefaultDockerConfig().Image, "alpine:")
+	require.NotEqual(t, DefaultDockerConfig().Image, tag, "the default sandbox image must stay Alpine")
+	release := "https://dl-cdn.alpinelinux.org/alpine/v" + tag + "/main/x86_64/"
+
 	var provisioned, required bool
 	for i, s := range job.Steps {
 		if s.Name == "Run Tests" {
@@ -712,8 +717,11 @@ func TestSeedCopyTars_HeavyShardProvisionsAlpineBusyBox(t *testing.T) {
 		provisioned = true
 		assert.False(t, required, "busybox must be on PATH before the tests run (step %d)", i)
 		assert.Equal(t, "matrix.name == 'heavy'", s.If)
-		assert.Contains(t, s.Run, DefaultDockerConfig().Image+"@sha256:", "busybox must come from the default sandbox image's Alpine release, pinned by digest")
+		assert.Contains(t, s.Run, release+"busybox-static-", "busybox must come from the default sandbox image's Alpine release")
 		assert.Contains(t, s.Run, "busybox-static", "a dynamically linked Alpine busybox needs musl and does not run on the Ubuntu runner")
+		assert.Regexp(t, `[0-9a-f]{64}  \S*busybox-static`, s.Run, "the artifact must be pinned by its sha256")
+		assert.Contains(t, s.Run, "sha256sum -c", "the step must verify the artifact's checksum")
+		assert.NotRegexp(t, `\bapk\s+add\b`, s.Run, "apk add resolves from the live Alpine repo, so the binary is not pinned")
 		assert.Contains(t, s.Run, "--exclude", "the step must check the provisioned tar has --exclude")
 		assert.NotContains(t, s.Run, "apt", "Ubuntu's busybox has no tar --exclude")
 	}
