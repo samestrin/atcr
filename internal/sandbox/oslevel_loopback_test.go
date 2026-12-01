@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -320,7 +321,7 @@ func TestCheckLoopbackPortsFree_InterfaceAddressTimeoutIsNotLocal(t *testing.T) 
 			timedOut = append(timedOut, addr)
 			return nil, &net.OpError{Op: "dial", Net: network, Err: os.ErrDeadlineExceeded}
 		}
-		return nil, &net.OpError{Op: "dial", Net: network, Err: errors.New("connect: connection refused")}
+		return nil, refusedDial(network)
 	}
 
 	require.NoError(t, checkLoopbackPortsFree(context.Background(), []int{49178}))
@@ -354,7 +355,7 @@ func TestCheckLoopbackPortsFree_TunnelInterfaceTimeoutIsNotLocal(t *testing.T) {
 			mu.Unlock()
 			return nil, &net.OpError{Op: "dial", Net: network, Err: os.ErrDeadlineExceeded}
 		}
-		return nil, &net.OpError{Op: "dial", Net: network, Err: errors.New("connect: connection refused")}
+		return nil, refusedDial(network)
 	}
 
 	require.NoError(t, checkLoopbackPortsFree(context.Background(), []int{3000, 3001}))
@@ -371,7 +372,7 @@ func timeoutOnlyAt(want string) func(ctx context.Context, network, addr string) 
 		if host, _, err := net.SplitHostPort(addr); err == nil && host == want {
 			return nil, &net.OpError{Op: "dial", Net: network, Err: os.ErrDeadlineExceeded}
 		}
-		return nil, &net.OpError{Op: "dial", Net: network, Err: errors.New("connect: connection refused")}
+		return nil, refusedDial(network)
 	}
 }
 
@@ -508,7 +509,7 @@ func TestCheckLoopbackPortsFree_DeadInterfaceAddressesCostOneTimeout(t *testing.
 		if host, _, _ := net.SplitHostPort(addr); dead[host] {
 			return wave.dial(ctx, network)
 		}
-		return nil, &net.OpError{Op: "dial", Net: network, Err: errors.New("connect: connection refused")}
+		return nil, refusedDial(network)
 	}
 
 	// Real time only bounds a failure: serial probing blocks here.
@@ -562,7 +563,7 @@ func TestCheckLoopbackPortsFree_InterfaceProbesAreBounded(t *testing.T) {
 			inFlight--
 			mu.Unlock()
 		}
-		return nil, &net.OpError{Op: "dial", Net: network, Err: errors.New("connect: connection refused")}
+		return nil, refusedDial(network)
 	}
 
 	done := make(chan error, 1)
@@ -608,7 +609,7 @@ func TestCheckLoopbackPortsFree_ConcurrentResultsAreJudgedInAddressOrder(t *test
 		case "192.168.1.21:3000":
 			return nil, &net.OpError{Op: "dial", Net: network, Err: os.ErrDeadlineExceeded}
 		}
-		return nil, &net.OpError{Op: "dial", Net: network, Err: errors.New("connect: connection refused")}
+		return nil, refusedDial(network)
 	}
 
 	for range 20 {
@@ -664,7 +665,7 @@ func TestCheckLoopbackPortsFree_RoutableInterfaceAddressTimeoutFailsClosed(t *te
 				if strings.Contains(addr, ip) {
 					return nil, &net.OpError{Op: "dial", Net: network, Err: os.ErrDeadlineExceeded}
 				}
-				return nil, &net.OpError{Op: "dial", Net: network, Err: errors.New("connect: connection refused")}
+				return nil, refusedDial(network)
 			}
 
 			err := checkLoopbackPortsFree(context.Background(), []int{3000})
@@ -696,7 +697,7 @@ func TestCheckLoopbackPortsFree_LinkLocalTimeoutIsProbedOncePerCall(t *testing.T
 			return nil, &net.OpError{Op: "dial", Net: network, Err: os.ErrDeadlineExceeded}
 		}
 		refused = append(refused, addr)
-		return nil, &net.OpError{Op: "dial", Net: network, Err: errors.New("connect: connection refused")}
+		return nil, refusedDial(network)
 	}
 
 	require.NoError(t, checkLoopbackPortsFree(context.Background(), []int{3000, 5173, 8080}))
@@ -720,7 +721,7 @@ func TestCheckLoopbackPortsFree_DeadLinkLocalSkipIsLoggedOncePerCall(t *testing.
 		if strings.Contains(addr, "%utun0") {
 			return nil, &net.OpError{Op: "dial", Net: network, Err: os.ErrDeadlineExceeded}
 		}
-		return nil, &net.OpError{Op: "dial", Net: network, Err: errors.New("connect: connection refused")}
+		return nil, refusedDial(network)
 	}
 	var buf bytes.Buffer
 	ctx := log.NewContext(context.Background(), slog.New(slog.NewTextHandler(&buf, nil)))
@@ -757,7 +758,7 @@ func TestCheckLoopbackPortsFree_LinkLocalThatAnswersIsProbedOnEveryPort(t *testi
 				return c1, nil
 			}
 		}
-		return nil, &net.OpError{Op: "dial", Net: network, Err: errors.New("connect: connection refused")}
+		return nil, refusedDial(network)
 	}
 
 	err := checkLoopbackPortsFree(context.Background(), []int{3000, 5173})
@@ -776,7 +777,7 @@ func TestCheckLoopbackPortsFree_IPv6LoopbackTimeoutFailsClosed(t *testing.T) {
 		if addr == "[::1]:3000" {
 			return nil, &net.OpError{Op: "dial", Net: network, Err: os.ErrDeadlineExceeded}
 		}
-		return nil, &net.OpError{Op: "dial", Net: network, Err: errors.New("connect: connection refused")}
+		return nil, refusedDial(network)
 	}
 
 	err := checkLoopbackPortsFree(context.Background(), []int{3000})
@@ -794,7 +795,7 @@ func TestCheckLoopbackPortsFree_RefusedDialMeansFree(t *testing.T) {
 	var dials int
 	loopbackDial = func(ctx context.Context, network, addr string) (net.Conn, error) {
 		dials++
-		return nil, &net.OpError{Op: "dial", Net: network, Err: errors.New("connect: connection refused")}
+		return nil, refusedDial(network)
 	}
 
 	require.NoError(t, checkLoopbackPortsFree(context.Background(), []int{3000, 5173}))
@@ -869,4 +870,153 @@ func TestCheckLoopbackPortsFree_DocumentsTheCheckThenBindRace(t *testing.T) {
 	for _, want := range []string{"not a reservation", "after the check"} {
 		assert.Contains(t, doc, want)
 	}
+}
+
+func TestCheckLoopbackPortsFree_NonRefusedDialErrorAtReachableHostFailsClosed(t *testing.T) {
+	// Only a refused connect says nothing listens. Any other dial error at an
+	// address the grant reaches (127.0.0.1, ::1, a LAN address routed over
+	// lo0) leaves the port's state unknown: out of descriptors, a sandbox or
+	// firewall denying the connect, a route gone mid-check. Read as "free",
+	// the run would start with a grant on a port a host service may hold.
+	for _, errno := range []syscall.Errno{syscall.EMFILE, syscall.EACCES, syscall.ENETUNREACH} {
+		for _, host := range []struct{ addr, class string }{
+			{"127.0.0.1", "loopback"},
+			{"192.168.1.20", "address of en0"},
+		} {
+			t.Run(errno.Error()+"/"+host.addr, func(t *testing.T) {
+				origIfaces, origAddrs, origDial := netInterfaces, interfaceAddrs, loopbackDial
+				t.Cleanup(func() { netInterfaces, interfaceAddrs, loopbackDial = origIfaces, origAddrs, origDial })
+				netInterfaces = func() ([]net.Interface, error) { return []net.Interface{{Name: "en0", Flags: net.FlagUp}}, nil }
+				interfaceAddrs = func(net.Interface) ([]net.Addr, error) {
+					return []net.Addr{&net.IPNet{IP: net.ParseIP("192.168.1.20"), Mask: net.CIDRMask(24, 32)}}, nil
+				}
+				loopbackDial = func(ctx context.Context, network, addr string) (net.Conn, error) {
+					if h, _, err := net.SplitHostPort(addr); err == nil && h == host.addr {
+						return nil, &net.OpError{Op: "dial", Net: network, Err: os.NewSyscallError("connect", errno)}
+					}
+					return nil, refusedDial(network)
+				}
+
+				err := checkLoopbackPortsFree(context.Background(), []int{3000})
+				require.Error(t, err, "a dial error other than refused must not report the port free")
+				assert.True(t, errors.Is(err, ErrOSLevelLoopbackCheckUnavailable), "got %v", err)
+				assert.False(t, errors.Is(err, ErrOSLevelLoopbackPortHeld), "no port was found held: %v", err)
+				assert.ErrorIs(t, err, errno, "the refusal wraps the cause")
+				assert.Contains(t, err.Error(), "port 3000 on "+host.addr+" ("+host.class+")", "the refusal names port, address and class")
+			})
+		}
+	}
+}
+
+func TestCheckLoopbackPortsFree_NonRefusedDialErrorAtOffLoHostIsDead(t *testing.T) {
+	// A zone-suffixed link-local or Tailscale tunnel address is dialed through
+	// its interface, not lo0, and the grant does not reach it. Any dial failure
+	// there but a refused connect learns nothing, the same as a timeout: the
+	// address is skipped for later ports and the skip is logged.
+	for _, errno := range []syscall.Errno{syscall.ENETUNREACH, syscall.EHOSTUNREACH, syscall.EMFILE, syscall.EACCES} {
+		t.Run(errno.Error(), func(t *testing.T) {
+			origIfaces, origAddrs, origDial := netInterfaces, interfaceAddrs, loopbackDial
+			t.Cleanup(func() { netInterfaces, interfaceAddrs, loopbackDial = origIfaces, origAddrs, origDial })
+			netInterfaces = func() ([]net.Interface, error) {
+				return []net.Interface{
+					{Name: "utun0", Flags: net.FlagUp | net.FlagPointToPoint},
+					{Name: "utun4", Flags: net.FlagUp | net.FlagPointToPoint},
+				}, nil
+			}
+			interfaceAddrs = func(ifc net.Interface) ([]net.Addr, error) {
+				if ifc.Name == "utun0" {
+					return []net.Addr{&net.IPNet{IP: net.ParseIP("fe80::e493:3041:b67b:a5b2"), Mask: net.CIDRMask(64, 128)}}, nil
+				}
+				return []net.Addr{&net.IPNet{IP: net.ParseIP("fd7a:115c:a1e0::1234"), Mask: net.CIDRMask(128, 128)}}, nil
+			}
+			var mu sync.Mutex
+			var failed []string
+			loopbackDial = func(ctx context.Context, network, addr string) (net.Conn, error) {
+				if strings.Contains(addr, "%utun0") || strings.Contains(addr, "fd7a:115c") {
+					mu.Lock()
+					failed = append(failed, addr)
+					mu.Unlock()
+					return nil, &net.OpError{Op: "dial", Net: network, Err: os.NewSyscallError("connect", errno)}
+				}
+				return nil, refusedDial(network)
+			}
+			var buf bytes.Buffer
+			ctx := log.NewContext(context.Background(), slog.New(slog.NewTextHandler(&buf, nil)))
+
+			require.NoError(t, checkLoopbackPortsFree(ctx, []int{3000, 3001}))
+			assert.ElementsMatch(t, []string{"[fe80::e493:3041:b67b:a5b2%utun0]:3000", "[fd7a:115c:a1e0::1234]:3000"}, failed,
+				"each address is probed, and once it has failed not again")
+			out := buf.String()
+			for _, addr := range []string{"fe80::e493:3041:b67b:a5b2%utun0", "fd7a:115c:a1e0::1234"} {
+				assert.Equal(t, 1, strings.Count(out, "address="+addr), "one line per dead address: %s", out)
+			}
+			assert.Contains(t, out, errno.Error(), "the line names the cause: %s", out)
+			assert.Contains(t, out, "unchecked_ports=[3001]", "the line names the ports left unchecked: %s", out)
+		})
+	}
+}
+
+func TestCheckLoopbackPortsFree_RefusedAtOffLoHostIsNotDead(t *testing.T) {
+	// A refused connect is a real answer at a link-local or tunnel address
+	// too: the port is free there and later ports are still probed.
+	origIfaces, origAddrs, origDial := netInterfaces, interfaceAddrs, loopbackDial
+	t.Cleanup(func() { netInterfaces, interfaceAddrs, loopbackDial = origIfaces, origAddrs, origDial })
+	netInterfaces = func() ([]net.Interface, error) {
+		return []net.Interface{
+			{Name: "utun0", Flags: net.FlagUp | net.FlagPointToPoint},
+			{Name: "utun4", Flags: net.FlagUp | net.FlagPointToPoint},
+		}, nil
+	}
+	interfaceAddrs = func(ifc net.Interface) ([]net.Addr, error) {
+		if ifc.Name == "utun0" {
+			return []net.Addr{&net.IPNet{IP: net.ParseIP("fe80::e493:3041:b67b:a5b2"), Mask: net.CIDRMask(64, 128)}}, nil
+		}
+		return []net.Addr{&net.IPNet{IP: net.ParseIP("100.101.102.103"), Mask: net.CIDRMask(32, 32)}}, nil
+	}
+	var mu sync.Mutex
+	var offLo []string
+	loopbackDial = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if strings.Contains(addr, "%utun0") || strings.Contains(addr, "100.101.102.103") {
+			mu.Lock()
+			offLo = append(offLo, addr)
+			mu.Unlock()
+		}
+		return nil, refusedDial(network)
+	}
+
+	require.NoError(t, checkLoopbackPortsFree(context.Background(), []int{3000, 3001}))
+	assert.ElementsMatch(t, []string{
+		"[fe80::e493:3041:b67b:a5b2%utun0]:3000", "100.101.102.103:3000",
+		"[fe80::e493:3041:b67b:a5b2%utun0]:3001", "100.101.102.103:3001",
+	}, offLo, "a refused address is probed on every port")
+}
+
+func TestCheckLoopbackPortsFree_CancelledContextBeatsADialError(t *testing.T) {
+	// A ctx that ends during the check fails closed whatever the dial
+	// returned, at an off-lo0 address too, rather than being read as dead.
+	origIfaces, origAddrs, origDial := netInterfaces, interfaceAddrs, loopbackDial
+	t.Cleanup(func() { netInterfaces, interfaceAddrs, loopbackDial = origIfaces, origAddrs, origDial })
+	netInterfaces = func() ([]net.Interface, error) { return []net.Interface{{Name: "utun0"}}, nil }
+	interfaceAddrs = func(net.Interface) ([]net.Addr, error) {
+		return []net.Addr{&net.IPNet{IP: net.ParseIP("fe80::1"), Mask: net.CIDRMask(64, 128)}}, nil
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	loopbackDial = func(_ context.Context, network, addr string) (net.Conn, error) {
+		if strings.Contains(addr, "%utun0") {
+			cancel()
+			return nil, &net.OpError{Op: "dial", Net: network, Err: os.NewSyscallError("connect", syscall.EHOSTUNREACH)}
+		}
+		return nil, refusedDial(network)
+	}
+
+	err := checkLoopbackPortsFree(ctx, []int{3000})
+	require.Error(t, err)
+	assert.True(t, errors.Is(err, ErrOSLevelLoopbackCheckUnavailable), "got %v", err)
+	assert.ErrorIs(t, err, context.Canceled)
+}
+
+// refusedDial is the error net.Dialer returns for a refused connect.
+func refusedDial(network string) error {
+	return &net.OpError{Op: "dial", Net: network, Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}
 }
