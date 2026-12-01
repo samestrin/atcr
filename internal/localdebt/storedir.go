@@ -77,11 +77,18 @@ func projectStoreDir(root, v string) (string, error) {
 	if slashed == "." {
 		return reject("must name a directory inside the repository, not the repository itself")
 	}
-	dir := filepath.Join(root, filepath.FromSlash(slashed))
-	if err := containedIn(root, dir); err != nil {
+	// Canonicalize root first, so the dir handed back, checked and registered is
+	// absolute: a relative one would key a different path after a chdir and
+	// miss its entry (rows ca3cea79d3aa40a2, 61e6a7a4d3395f06).
+	absRoot, err := filepath.Abs(root)
+	if err != nil {
+		return "", fmt.Errorf(".atcr/config.yaml debt.store %q: cannot make the repository root absolute: %v", v, basePathErr(err))
+	}
+	dir := filepath.Join(absRoot, filepath.FromSlash(slashed))
+	if err := containedIn(absRoot, dir); err != nil {
 		return reject(err.Error())
 	}
-	if err := registerProjectStore(dir, root, filepath.FromSlash(slashed)); err != nil {
+	if err := registerProjectStore(dir, absRoot, filepath.FromSlash(slashed)); err != nil {
 		return "", fmt.Errorf(".atcr/config.yaml debt.store %q: %w", v, err)
 	}
 	return dir, nil
@@ -100,14 +107,12 @@ func projectStoreDir(root, v string) (string, error) {
 var projectStores sync.Map
 
 // projectStore is a projectStores value: the repository root a project-tier
-// store was resolved against (absolute, so a later chdir cannot move it), that
-// root with its symlinks followed and its file identity at registration (so
-// ensureProjectStoreDir can tell a root link re-pointed since from the root it
-// resolved), the store's path relative to that root, and the symlink-resolved
+// store was resolved against (absolute, so a later chdir cannot move it), its
+// file identity at registration (so ensureProjectStoreDir can tell a root link
+// re-pointed since from the root it resolved), the store's path relative to that root, and the symlink-resolved
 // key it was also recorded under (see projectStoreRealKey).
 type projectStore struct {
 	root     string
-	realRoot string
 	rootInfo os.FileInfo
 	rel      string
 	realKey  string
@@ -152,8 +157,9 @@ func projectStoreRealKey(dir string) string {
 }
 
 // registerProjectStore records dir under both keys, with root canonicalized:
-// filepath.Abs of root (row afeffed0bde65303), its EvalSymlinks path and its
-// file identity (row 817955b54794fa39). A root that cannot be made absolute,
+// filepath.Abs of root (row afeffed0bde65303) and its file identity (row
+// 817955b54794fa39). The root must also resolve through EvalSymlinks; the
+// resolved path itself is not kept (row f75ec9bc1918d895). A root that cannot be made absolute,
 // resolved or stat'ed is an error rather than an entry ensureProjectStoreDir
 // could not check.
 func registerProjectStore(dir, root, rel string) error {
@@ -161,15 +167,14 @@ func registerProjectStore(dir, root, rel string) error {
 	if err != nil {
 		return fmt.Errorf("cannot make the repository root absolute: %v", basePathErr(err))
 	}
-	realRoot, err := filepath.EvalSymlinks(absRoot)
-	if err != nil {
+	if _, err := filepath.EvalSymlinks(absRoot); err != nil {
 		return fmt.Errorf("cannot resolve the repository root: %v", basePathErr(err))
 	}
 	info, err := os.Stat(absRoot)
 	if err != nil {
 		return fmt.Errorf("cannot inspect the repository root: %v", basePathErr(err))
 	}
-	ps := projectStore{root: absRoot, realRoot: realRoot, rootInfo: info, rel: rel, realKey: projectStoreRealKey(dir)}
+	ps := projectStore{root: absRoot, rootInfo: info, rel: rel, realKey: projectStoreRealKey(dir)}
 	projectStores.Store(projectStoreKey(dir), ps)
 	projectStores.Store(ps.realKey, ps)
 	return nil

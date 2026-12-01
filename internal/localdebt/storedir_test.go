@@ -331,7 +331,7 @@ func TestStoreDir_UserStoreBehindLinkStillWritable(t *testing.T) {
 // resolved against a relative root and created after a chdir opened that
 // relative root against the NEW working directory, creating the store in a
 // different repository. The root is now recorded as filepath.Abs, with its
-// symlink-resolved path and file identity.
+// file identity.
 func TestRegisterProjectStore_RootIsCanonicalAndSurvivesChdir(t *testing.T) {
 	first, second := t.TempDir(), t.TempDir()
 	for _, p := range []string{first, second} {
@@ -350,9 +350,6 @@ func TestRegisterProjectStore_RootIsCanonicalAndSurvivesChdir(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, ok, "the store must be registered")
 	assert.Equal(t, wantRoot, ps.root, "the registered root is absolute")
-	wantReal, err := filepath.EvalSymlinks(wantRoot)
-	require.NoError(t, err)
-	assert.Equal(t, wantReal, ps.realRoot, "the registered root's symlink-resolved path is recorded")
 	info, err := os.Stat(wantRoot)
 	require.NoError(t, err)
 	require.NotNil(t, ps.rootInfo, "the registered root's file identity is recorded")
@@ -364,6 +361,50 @@ func TestRegisterProjectStore_RootIsCanonicalAndSurvivesChdir(t *testing.T) {
 	require.NoError(t, err, "the store is created under the root it was resolved against")
 	_, err = os.Stat(filepath.Join(second, "rel-repo", "debt"))
 	assert.True(t, os.IsNotExist(err), "a later chdir must not move the store to another repository: %v", err)
+}
+
+// TestProjectStoreDir_ReturnedDirSurvivesChdir pins rows ca3cea79d3aa40a2 and
+// 61e6a7a4d3395f06: projectStoreDir returned a relative dir for a relative
+// root, so after a chdir the very dir it handed out keyed a different path and
+// projectStoreFor missed the entry, dropping the containment re-check. The dir
+// is now absolute, so the caller's own value still finds its entry.
+func TestProjectStoreDir_ReturnedDirSurvivesChdir(t *testing.T) {
+	first, second := t.TempDir(), t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(first, "rel-repo"), 0o755))
+	t.Chdir(first)
+	dir, err := projectStoreDir("rel-repo", "debt")
+	require.NoError(t, err)
+	t.Cleanup(func() { forgetProjectStore(dir) })
+
+	t.Chdir(second)
+	ps, ok, err := projectStoreFor(dir)
+	require.NoError(t, err)
+	require.True(t, ok, "the dir projectStoreDir returned must still find its entry after a chdir")
+	wantRoot, err := filepath.Abs(filepath.Join(first, "rel-repo"))
+	require.NoError(t, err)
+	assert.Equal(t, wantRoot, ps.root)
+}
+
+// TestProjectStoreDir_UnreadableWorkingDirIsAnError: a relative root that
+// cannot be made absolute (the working directory was removed) is refused, and
+// nothing is registered for it.
+func TestProjectStoreDir_UnreadableWorkingDirIsAnError(t *testing.T) {
+	gone := filepath.Join(t.TempDir(), "gone")
+	require.NoError(t, os.Mkdir(gone, 0o755))
+	t.Chdir(gone)
+	require.NoError(t, os.Remove(gone))
+	if _, err := os.Getwd(); err == nil {
+		t.Skip("this platform still reports a removed working directory")
+	}
+
+	dir, err := projectStoreDir("rel-repo", "debt")
+	require.Error(t, err)
+	assert.Empty(t, dir)
+	assert.Contains(t, err.Error(), "cannot make the repository root absolute")
+	assert.Contains(t, err.Error(), `debt.store "debt"`)
+	_, ok, lerr := projectStoreFor(filepath.Join("rel-repo", "debt"))
+	require.NoError(t, lerr)
+	assert.False(t, ok, "nothing is registered for a root that cannot be made absolute")
 }
 
 // TestRegisterProjectStore_UnresolvableRootIsAnError: a root that cannot be

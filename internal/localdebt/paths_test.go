@@ -248,19 +248,22 @@ func TestEnsureProjectStoreDir_MkdirAllFailureUnderLiveRootIsRedacted(t *testing
 // was keyed by filepath.Clean(dir), so a store resolved against a relative root
 // and later looked up by its absolute spelling (or the reverse) missed the entry
 // and fell back to the grandparent rule, which resurrected a vanished depth-1
-// root. Both spellings of one store now hit one entry.
+// root. Both spellings of one store now hit one entry. projectStoreDir itself
+// now returns the absolute dir (rows ca3cea79d3aa40a2, 61e6a7a4d3395f06,
+// EST-9943 Q4), so the relative spellings are built by hand.
 func TestProjectStores_KeyedByAbsolutePath(t *testing.T) {
 	parent := t.TempDir()
 	t.Chdir(parent)
 	require.NoError(t, os.Mkdir("rel-repo", 0o755))
 	dir, err := projectStoreDir("rel-repo", "debt")
 	require.NoError(t, err)
-	require.False(t, filepath.IsAbs(dir), "precondition: the store was resolved against a relative root")
+	require.True(t, filepath.IsAbs(dir), "a store resolved against a relative root is returned absolute")
 	t.Cleanup(func() { forgetProjectStore(dir) })
 
 	absDir, err := filepath.Abs(dir)
 	require.NoError(t, err)
-	for _, spelling := range []string{dir, absDir, "./" + dir} {
+	relDir := filepath.Join("rel-repo", "debt")
+	for _, spelling := range []string{dir, absDir, relDir, "./" + relDir} {
 		_, ok := projectStores.Load(projectStoreKey(spelling))
 		assert.True(t, ok, "%q must find the project-store entry", spelling)
 	}
@@ -489,7 +492,7 @@ func TestEnsureProjectStoreDir_EntryWithoutIdentityIsRefused(t *testing.T) {
 	root := t.TempDir()
 	dir := filepath.Join(root, "debt")
 
-	err := ensureProjectStoreDir(dir, projectStore{root: root, realRoot: root, rel: "debt"})
+	err := ensureProjectStoreDir(dir, projectStore{root: root, rel: "debt"})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "is no longer the directory")
 	_, statErr := os.Stat(dir)
