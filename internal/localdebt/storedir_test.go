@@ -366,6 +366,28 @@ func TestRegisterProjectStore_RootIsCanonicalAndSurvivesChdir(t *testing.T) {
 	assert.True(t, os.IsNotExist(err), "a later chdir must not move the store to another repository: %v", err)
 }
 
+// TestProjectStoreDir_ReturnedDirSurvivesChdir pins rows ca3cea79d3aa40a2 and
+// 61e6a7a4d3395f06: projectStoreDir returned a relative dir for a relative
+// root, so after a chdir the very dir it handed out keyed a different path and
+// projectStoreFor missed the entry, dropping the containment re-check. The dir
+// is now absolute, so the caller's own value still finds its entry.
+func TestProjectStoreDir_ReturnedDirSurvivesChdir(t *testing.T) {
+	first, second := t.TempDir(), t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(first, "rel-repo"), 0o755))
+	t.Chdir(first)
+	dir, err := projectStoreDir("rel-repo", "debt")
+	require.NoError(t, err)
+	t.Cleanup(func() { forgetProjectStore(dir) })
+
+	t.Chdir(second)
+	ps, ok, err := projectStoreFor(dir)
+	require.NoError(t, err)
+	require.True(t, ok, "the dir projectStoreDir returned must still find its entry after a chdir")
+	wantRoot, err := filepath.Abs(filepath.Join(first, "rel-repo"))
+	require.NoError(t, err)
+	assert.Equal(t, wantRoot, ps.root)
+}
+
 // TestRegisterProjectStore_UnresolvableRootIsAnError: a root that cannot be
 // resolved is refused rather than recorded without the identity
 // ensureProjectStoreDir checks, and the error carries no absolute path.
