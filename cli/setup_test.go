@@ -281,6 +281,56 @@ func TestSetup_MergesIntoExistingSettings(t *testing.T) {
 	assert.Equal(t, fs.FileMode(0o600), info.Mode().Perm(), "the file's mode is kept")
 }
 
+// A user-formatted settings file that already holds the hook is left
+// byte-for-byte alone; re-indenting setup's own output would hide this.
+func TestSetup_LeavesHandFormattedSettingsWithHookAlone(t *testing.T) {
+	home := setupHome(t)
+	settings := filepath.Join(home, ".claude", "settings.json")
+	require.NoError(t, os.MkdirAll(filepath.Dir(settings), 0o755))
+	orig := "{\n\t\"hooks\": {\"SessionStart\": [\n\t\t{\"hooks\": [{\"type\":\"command\",\"command\":\"atcr --axi\"}]}\n\t]}\n}\n"
+	require.NoError(t, os.WriteFile(settings, []byte(orig), 0o644))
+
+	rep := runSetupT(t, setupOptions{})
+	assert.Equal(t, "unchanged", actionFor(t, rep, ".claude/settings.json"))
+	raw, err := os.ReadFile(settings)
+	require.NoError(t, err)
+	assert.Equal(t, orig, string(raw))
+}
+
+func TestSetup_RefusesNonDirectoryAndNonFileInTheWay(t *testing.T) {
+	cases := map[string]struct {
+		arrange func(t *testing.T, claude string)
+		want    string
+	}{
+		"file where a dir goes": {
+			arrange: func(t *testing.T, claude string) {
+				require.NoError(t, os.WriteFile(filepath.Join(claude, "skills"), []byte("x"), 0o644))
+			},
+			want: "skills is not a directory; refusing to write beneath it",
+		},
+		"dir where a file goes": {
+			arrange: func(t *testing.T, claude string) {
+				require.NoError(t, os.MkdirAll(filepath.Join(claude, "skills", "atcr", "SKILL.md"), 0o755))
+			},
+			want: "SKILL.md exists and is not a regular file; refusing to replace it",
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			home := setupHome(t)
+			claude := filepath.Join(home, ".claude")
+			require.NoError(t, os.MkdirAll(claude, 0o755))
+			tc.arrange(t, claude)
+			before := snapshotTree(t, home)
+
+			_, err := runSetup(setupOptions{})
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tc.want)
+			assert.Equal(t, before, snapshotTree(t, home))
+		})
+	}
+}
+
 func TestSetup_RepairsDuplicateHookEntries(t *testing.T) {
 	home := setupHome(t)
 	settings := filepath.Join(home, ".claude", "settings.json")
