@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -468,23 +469,28 @@ func installCommunityPersonasReport(client commpersonas.HTTPClient, baseURL, des
 
 	// Track every unit file this run wrote so a failure rolls back exactly those
 	// files (all-or-nothing). A persona's paths are recorded only AFTER InstallUnit
-	// succeeds, each with the os.Lstat identity it had then; rollback removes a
-	// path only while its identity still matches. Another process may create or
-	// replace a file at one of these paths before the rollback runs, and that file
-	// is left alone. The failing persona's paths are never recorded: nothing proves
-	// this run wrote them, and writePersonaUnit already removes its own partial
-	// .yaml on failure. The identity is captured by lstatIdentity, so it names the
-	// file at record time on every platform (see there for Windows).
+	// succeeds, each with the identity (os.Lstat info) and content hash it had
+	// then; rollback removes a path only while both still match. Another process
+	// may create, replace or rewrite a file at one of these paths before the
+	// rollback runs, and that file is left alone: a reused inode, or a file
+	// rewritten in place with its mtime restored, still differs in content. The
+	// failing persona's paths are never recorded: nothing proves this run wrote
+	// them, and writePersonaUnit already removes its own partial .yaml on failure.
+	// The identity is captured by lstatIdentity, so it names the file at record
+	// time on every platform (see there for Windows).
 	type writtenFile struct {
 		path string
-		info fs.FileInfo
+		id   fileIdentity
 	}
 	var written []writtenFile
 	var report []setupFile
 	rollback := func() {
 		for _, w := range written {
 			cur, err := os.Lstat(w.path)
-			if err == nil && os.SameFile(cur, w.info) && cur.ModTime().Equal(w.info.ModTime()) {
+			if err != nil || !sameFile(cur, w.id.info) || !cur.ModTime().Equal(w.id.info.ModTime()) {
+				continue
+			}
+			if sum, err := hashSameFile(w.path, w.id.info); err == nil && sum == w.id.sum {
 				_ = os.Remove(w.path)
 			}
 		}
@@ -525,15 +531,23 @@ func installCommunityPersonasReport(client commpersonas.HTTPClient, baseURL, des
 			return nil, fmt.Errorf("failed to install community persona %q: %w%s", name, err, offlineHint)
 		}
 		// A binding-only persona has no .md, so a missing path is not recorded.
+		// A path whose identity cannot be loaded is not recorded either, so a later
+		// rollback would leave it behind: say so rather than degrade silently.
 		// Known window: InstallUnit does not return the identity of what it wrote,
-		// so a file another process swaps in between InstallUnit returning and this
-		// Lstat is recorded as this run's own and a later rollback removes it.
-		// Closing it needs InstallUnit to report what it wrote (internal/personas).
+		// so a file another process puts at the path after InstallUnit writes it
+		// and before lstatIdentity has loaded its identity and hashed it is
+		// recorded as this run's own, and a later rollback removes it. Closing it
+		// needs InstallUnit to report what it wrote (internal/personas).
 		for _, path := range []string{yamlPath, mdPath} {
-			if info, err := lstatIdentity(path); err == nil {
-				written = append(written, writtenFile{path: path, info: info})
-				report = append(report, setupFile{path: path, action: "created"})
+			id, err := lstatIdentity(path)
+			if err != nil {
+				if !errors.Is(err, fs.ErrNotExist) {
+					_, _ = fmt.Fprintf(errOut, "warning: cannot record %s for rollback (%v); a later failure in this install will leave it in place\n", path, err)
+				}
+				continue
 			}
+			written = append(written, writtenFile{path: path, id: id})
+			report = append(report, setupFile{path: path, action: "created"})
 		}
 		_, _ = fmt.Fprintf(out, "Installed %s (community)\n", name)
 	}
@@ -541,25 +555,71 @@ func installCommunityPersonasReport(client commpersonas.HTTPClient, baseURL, des
 }
 
 // errIdentityUnavailable reports that lstatIdentity could not load a file's
-// identity, so nothing proves which file the info describes.
+// identity or hash its content, so nothing proves which file the info describes.
 var errIdentityUnavailable = errors.New("file identity unavailable")
 
-// lstatIdentity returns path's os.Lstat info with its file identity loaded now.
-// On Windows os.Lstat leaves the volume serial and file index unloaded, and
-// os.SameFile loads them from the path on first use: an info compared later would
-// read whatever file holds the path then, so a swapped-in file would match
-// itself. Comparing the info with itself forces the load here; on other platforms
-// the identity is already in the info and the comparison is always true. An
-// identity that cannot be loaded is an error, so the caller does not record it.
-func lstatIdentity(path string) (fs.FileInfo, error) {
+// sameFile is os.SameFile, replaceable in tests: on platforms other than
+// Windows the identity load in lstatIdentity is otherwise unobservable.
+var sameFile = os.SameFile
+
+// fileIdentity is a regular file's os.Lstat info, with its identity loaded, and
+// the sha256 of its content, both taken when it was recorded.
+type fileIdentity struct {
+	info fs.FileInfo
+	sum  [sha256.Size]byte
+}
+
+// lstatIdentity returns path's os.Lstat info with its file identity loaded now,
+// and the hash of its content. On Windows os.Lstat leaves the volume serial and
+// file index unloaded, and os.SameFile loads them from the path on first use: an
+// info compared later would read whatever file holds the path then, so a
+// swapped-in file would match itself. Comparing the info with itself forces the
+// load here; on other platforms the identity is already in the info and the
+// comparison is always true. Only a regular file is hashed (a symlink would be
+// hashed through its target). An identity that cannot be loaded or hashed is an
+// errIdentityUnavailable error, so the caller does not record it; a missing path
+// is the plain os.Lstat not-exist error.
+func lstatIdentity(path string) (fileIdentity, error) {
 	info, err := os.Lstat(path)
 	if err != nil {
-		return nil, err
+		return fileIdentity{}, err
 	}
-	if !os.SameFile(info, info) {
-		return nil, fmt.Errorf("%s: %w", path, errIdentityUnavailable)
+	if !sameFile(info, info) {
+		return fileIdentity{}, fmt.Errorf("%s: %w", path, errIdentityUnavailable)
 	}
-	return info, nil
+	if !info.Mode().IsRegular() {
+		return fileIdentity{}, fmt.Errorf("%s: %w: not a regular file", path, errIdentityUnavailable)
+	}
+	sum, err := hashSameFile(path, info)
+	if err != nil {
+		return fileIdentity{}, fmt.Errorf("%s: %w: %v", path, errIdentityUnavailable, err)
+	}
+	return fileIdentity{info: info, sum: sum}, nil
+}
+
+// hashSameFile returns the sha256 of the content of the file at path, refusing
+// it unless the opened file is want, so the hash never describes a file swapped
+// in after want was taken.
+func hashSameFile(path string, want fs.FileInfo) ([sha256.Size]byte, error) {
+	var sum [sha256.Size]byte
+	f, err := os.Open(path)
+	if err != nil {
+		return sum, err
+	}
+	defer func() { _ = f.Close() }()
+	got, err := f.Stat()
+	if err != nil {
+		return sum, err
+	}
+	if !sameFile(got, want) {
+		return sum, errors.New("file changed while hashing")
+	}
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return sum, err
+	}
+	copy(sum[:], h.Sum(nil))
+	return sum, nil
 }
 
 // fileExists reports whether path is present. A non-ENOENT stat error is treated
