@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -10,6 +11,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/samestrin/atcr/internal/verify"
 )
 
 // Epic 165.2.1 T3: the CI-facing commands on the agent path. github prints a
@@ -163,6 +166,7 @@ func TestDiffSmellAXI_Clean(t *testing.T) {
 	assert.EqualValues(t, 0, m["hard"])
 	assert.EqualValues(t, 0, m["soft"])
 	assert.EqualValues(t, 0, m["count"], "a clean scan is the definitive empty state")
+	assert.NotContains(t, m, "dropped", "an uncapped scan carries no dropped field")
 	assert.Equal(t, []string{"atcr review"}, helpLines(t, m))
 }
 
@@ -202,6 +206,26 @@ func TestDiffSmellAXI_Hard(t *testing.T) {
 		types[it.(map[string]any)["type"].(string)] = true
 	}
 	assert.True(t, types["test_deleted"], "items: %v", m["items"])
+	assert.NotContains(t, m, "dropped", "an uncapped scan carries no dropped field")
+}
+
+// A scan capped at maxSmells reports how many rows it dropped, so an agent
+// does not read the list as complete; the counts stay uncapped.
+func TestDiffSmellAXI_CappedScanReportsDropped(t *testing.T) {
+	cmd := newDiffSmellCmdNamed("diff-smell")
+	var out bytes.Buffer
+	cmd.SetOut(&out)
+	res := &verify.SmellResult{
+		Smells:  []verify.Smell{{Type: "suppression", Severity: "soft", File: "foo.go", Line: 2, Evidence: "//nolint"}},
+		Summary: verify.SmellSummary{Soft: 1001, Verdict: "soft_only", Dropped: 1000},
+	}
+
+	require.NoError(t, renderSmellAXI(cmd, res, false))
+	m := decodeAXI(t, out.String())
+	assert.Equal(t, true, m["ok"])
+	assert.EqualValues(t, 1000, m["dropped"])
+	assert.EqualValues(t, 1001, m["soft"], "the counts are not capped")
+	assert.EqualValues(t, 1, m["count"])
 }
 
 // The exit codes are the same in both modes, with and without --fail-on; a
