@@ -127,7 +127,7 @@ func TestBenchmarkDoc_RepoStateSectionMatchesTheCode(t *testing.T) {
 	// and does not get it must find that documented rather than read it as a bug.
 	assert.Contains(t, doc, "prints no reproducibility hash for it",
 		"the doc must record that verify emits no repro hash on the repo-state arm")
-	assert.Contains(t, cmd, "not defined for %s (standard-v1 only)",
+	assert.Contains(t, cmd, `"not defined for " + benchmark.FormatRepoStateV1 + " (standard-v1 only)"`,
 		"verifyRepoStateSuite must still name the omission instead of printing nothing")
 }
 
