@@ -251,7 +251,9 @@ Every other command with an AXI rendering takes it from the agent-path default a
 - `atcr debt locks`
 - `atcr debt resolve`
 - `atcr debt unlock`
+- `atcr diff-smell`
 - `atcr doctor`
+- `atcr github`
 - `atcr history`
 - `atcr ignore`
 - `atcr init`
@@ -273,6 +275,7 @@ Every other command with an AXI rendering takes it from the agent-path default a
 - `atcr skill`
 - `atcr skill export`
 - `atcr trust`
+- `atcr verify diff` (the hidden, deprecated alias of `atcr diff-smell`)
 
 Three of these print a JSON document rather than a result: `atcr benchmark run` (the run-result), `atcr benchmark export` and `atcr leaderboard export` (the public submission). On the agent path their stdout is that document, byte-identical to the human output, because `benchmark fit`, `benchmark export` and the leaderboard read it. With `--output` the document goes to the file and stdout gets a TOON receipt (the file, the suite or envelope it holds, and `help[]`) instead of nothing.
 
@@ -287,6 +290,7 @@ A command here has no TOON rendering and none is planned. Each exception has a r
 - `atcr webhook` — a long-running daemon; its stdout is log lines, not a result.
 - `atcr range` — always prints the resolution JSON that the `skills/atcr` pre-flight reads; it has no human form to migrate.
 - `atcr version` — prints the bare version string in both modes.
+- `atcr dedupe` — its `{merged, summary}` JSON is the protocol (`--json` defaults to true), so it gets no TOON mode.
 - Document-producing output — `atcr report --format md|sarif|checklist`, `atcr debt report` and `atcr debt dashboard`: the document is the product and has its own schema (SARIF, Markdown); a TOON wrapper would break its consumers.
 - Group commands with no output of their own — `atcr benchmark`, `atcr config`, `atcr debt` and `atcr personas` print cobra help when run bare.
 
@@ -294,9 +298,6 @@ A command here has no TOON rendering and none is planned. Each exception has a r
 
 These commands still print their text output when piped, exactly as they did before epic 165.2, because part 2 (epic 165.2.1) covers them. They are not written exceptions — they are scheduled work, tracked by the gap list `axiPending` in `cli/axi_pending_test.go` — so an agent that needs structured output from one of them must parse the text until that part lands:
 
-- `atcr github`
-- `atcr diff-smell`
-- `atcr dedupe`
 - `atcr debt import`
 - `atcr debt sync-outcomes`
 - `atcr debt compact`

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"time"
@@ -11,6 +12,8 @@ import (
 	"github.com/samestrin/atcr/internal/ghaction"
 	"github.com/samestrin/atcr/internal/reconcile"
 	"github.com/spf13/cobra"
+
+	toon "github.com/toon-format/toon-go"
 )
 
 // maxFallbackComments bounds how many individual posts the per-comment fallback
@@ -60,7 +63,18 @@ func newGithubCmd() *cobra.Command {
 	cmd.Flags().String("check-name", "atcr", "name of the GitHub check run")
 	cmd.Flags().Bool("inline-comments", false, "also post inline PR review comments (default: check + artifacts only)")
 	cmd.Flags().Int("pr", 0, "pull request number (required with --inline-comments)")
-	return cmd
+	// AXI-capable (epic 165.2.1 T3): the agent path prints a TOON receipt of the
+	// posted check run; the human line is unchanged.
+	return markAXIDefault(cmd)
+}
+
+// githubNotes is where the inline-comment progress lines go: stdout for a
+// human, stderr on the agent path, where stdout is the one receipt document.
+func githubNotes(cmd *cobra.Command) io.Writer {
+	if axiFromContext(cmd.Context()) {
+		return cmd.ErrOrStderr()
+	}
+	return cmd.OutOrStdout()
 }
 
 // envOr returns flag when non-empty, else the named environment variable.
@@ -170,19 +184,40 @@ func runGithub(cmd *cobra.Command, args []string) error {
 		}
 	}
 
-	if err := client.CreateCheckRun(cmd.Context(), owner, repo, ghaction.CheckRunRequest{
+	checkRunID, err := client.CreateCheckRunWithID(cmd.Context(), owner, repo, ghaction.CheckRunRequest{
 		Name:       checkName,
 		HeadSHA:    sha,
 		Conclusion: conclusion,
 		Output:     output,
-	}); err != nil {
+	})
+	if err != nil {
 		// A failure to reach GitHub is an operational error, not a gate verdict:
 		// exit 1 so CI surfaces it, distinct from a clean gate pass.
 		return &codedError{code: exitFailure, err: err}
 	}
 
-	_, _ = fmt.Fprintf(cmd.OutOrStdout(), "posted check %q to %s/%s @ %s: %s (%d finding(s))\n",
-		checkName, owner, repo, sha, conclusion, len(findings))
+	if axiFromContext(cmd.Context()) {
+		// The receipt names the check run by its id and carries no URL, token or
+		// --api-url: GitHub returns no stable link here, and the API base may
+		// embed credentials.
+		if err := writeAXIResult(cmd.OutOrStdout(), axiResult{
+			Failed: conclusion == ghaction.ConclusionFailure,
+			Summary: []toon.Field{
+				{Key: "conclusion", Value: conclusion},
+				{Key: "findings", Value: len(findings)},
+				{Key: "repo", Value: owner + "/" + repo},
+				{Key: "sha", Value: sha},
+				{Key: "check_name", Value: checkName},
+				{Key: "check_run_id", Value: checkRunID},
+			},
+			Help: renderSuggestions(suggestGithub, invocation{Flags: invocationFlags(cmd)}),
+		}); err != nil {
+			return err
+		}
+	} else {
+		_, _ = fmt.Fprintf(cmd.OutOrStdout(), "posted check %q to %s/%s @ %s: %s (%d finding(s))\n",
+			checkName, owner, repo, sha, conclusion, len(findings))
+	}
 
 	// When running inside a GitHub Actions workflow, expose the machine-readable
 	// result so downstream steps can branch on the gate verdict.
@@ -226,7 +261,7 @@ func postInlineComments(cmd *cobra.Command, client *ghaction.Client, owner, repo
 	comments, deduped := deduplicateComments(comments, existing)
 
 	if len(comments) == 0 {
-		_, _ = fmt.Fprintf(cmd.OutOrStdout(), "posted 0 inline comment(s) to %s/%s#%d (%d already present)\n", owner, repo, pr, deduped)
+		_, _ = fmt.Fprintf(githubNotes(cmd), "posted 0 inline comment(s) to %s/%s#%d (%d already present)\n", owner, repo, pr, deduped)
 		return 0, deduped, nil
 	}
 
@@ -257,7 +292,7 @@ func postInlineComments(cmd *cobra.Command, client *ghaction.Client, owner, repo
 		return 0, deduped, &codedError{code: exitFailure, err: fmt.Errorf("%d inline comment(s) failed to post: %w", len(comments), err)}
 	}
 
-	_, _ = fmt.Fprintf(cmd.OutOrStdout(), "posted %d inline comment(s) to %s/%s#%d (%d already present)\n", len(comments), owner, repo, pr, deduped)
+	_, _ = fmt.Fprintf(githubNotes(cmd), "posted %d inline comment(s) to %s/%s#%d (%d already present)\n", len(comments), owner, repo, pr, deduped)
 	return len(comments), deduped, nil
 }
 
@@ -303,7 +338,7 @@ func postCommentsIndividually(cmd *cobra.Command, client *ghaction.Client, owner
 		_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "warning: %d inline comment(s) skipped (HTTP 422 — off-diff)\n", skipped)
 	}
 	if posted > 0 || skipped < len(comments) {
-		_, _ = fmt.Fprintf(cmd.OutOrStdout(), "posted %d inline comment(s) to %s/%s#%d via per-comment fallback (%d already present)\n", posted, owner, repo, pr, deduped)
+		_, _ = fmt.Fprintf(githubNotes(cmd), "posted %d inline comment(s) to %s/%s#%d via per-comment fallback (%d already present)\n", posted, owner, repo, pr, deduped)
 	}
 	return posted, deduped, nil
 }

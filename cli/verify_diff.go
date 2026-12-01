@@ -13,6 +13,8 @@ import (
 	"github.com/samestrin/atcr/internal/gitexec"
 	"github.com/samestrin/atcr/internal/verify"
 	"github.com/spf13/cobra"
+
+	toon "github.com/toon-format/toon-go"
 )
 
 // newDiffSmellCmd builds `atcr diff-smell`: the top-level surface over the
@@ -79,7 +81,10 @@ func newDiffSmellCmdNamed(use string) *cobra.Command {
 	_ = cmd.Flags().MarkDeprecated("repo", "use --repo-root instead")
 	cmd.Flags().Bool("json", false, "emit the scan as JSON on stdout instead of the text summary")
 	cmd.Flags().String("fail-on", "", "exit 1 when the verdict reaches this level: hard, soft, or none (default: never fail)")
-	return cmd
+	// AXI-capable (epic 165.2.1 T3), for the hidden verify diff alias too: the
+	// agent path prints the verdict and smells as TOON. An explicit --json wins
+	// (resolveAXIMode), so the documented `--json` agent form is unchanged.
+	return markAXIDefault(cmd)
 }
 
 func runVerifyDiff(cmd *cobra.Command, _ []string) error {
@@ -134,15 +139,59 @@ func runVerifyDiff(cmd *cobra.Command, _ []string) error {
 
 	// Render BEFORE the gate so a tripped gate still tells the caller WHY in the
 	// same invocation, instead of forcing a second ungated run.
-	if asJSON, _ := cmd.Flags().GetBool("json"); asJSON {
+	gateErr := smellGateError(res, gate)
+	switch asJSON, _ := cmd.Flags().GetBool("json"); {
+	case asJSON:
 		if err := renderSmellJSON(cmd.OutOrStdout(), res); err != nil {
 			return err
 		}
-	} else {
+	case axiFromContext(cmd.Context()):
+		if err := renderSmellAXI(cmd, res, gateErr != nil); err != nil {
+			return err
+		}
+	default:
 		renderSmellText(cmd.OutOrStdout(), res)
 	}
 
-	return smellGateError(res, gate)
+	return gateErr
+}
+
+// renderSmellAXI is the agent-path result: the verdict and its hard/soft
+// counts, then one row per smell. Without --fail-on the scan is advisory, so a
+// hard verdict is still ok: true (exit 0); a tripped gate is ok: false, and its
+// reason reaches stderr as the error line. A clean scan is the definitive empty
+// state.
+func renderSmellAXI(cmd *cobra.Command, res *verify.SmellResult, tripped bool) error {
+	s := res.Summary
+	summary := []toon.Field{
+		{Key: "verdict", Value: s.Verdict},
+		{Key: "hard", Value: s.Hard},
+		{Key: "soft", Value: s.Soft},
+	}
+	if s.Dropped > 0 {
+		// The rows were capped; the counts above were not.
+		summary = append(summary, toon.Field{Key: "dropped", Value: s.Dropped})
+	}
+	items := make([]toon.Object, 0, len(res.Smells))
+	for _, sm := range res.Smells {
+		items = append(items, toon.NewObject(
+			toon.Field{Key: "severity", Value: sm.Severity},
+			toon.Field{Key: "type", Value: sm.Type},
+			toon.Field{Key: "file", Value: sm.File},
+			toon.Field{Key: "line", Value: sm.Line},
+			toon.Field{Key: "evidence", Value: sm.Evidence},
+		))
+	}
+	inv := invocation{Flags: invocationFlags(cmd)}
+	r := axiResult{Failed: tripped, Summary: summary, List: true, Items: items}
+	if len(items) == 0 {
+		// The clean scan's next step is the empty-state line.
+		clean := renderSuggestions(suggestDiffSmell, inv)
+		r.EmptyHelp, r.Help = clean[0], clean[1:]
+	} else {
+		r.Help = renderSuggestions(suggestDiffSmellFound, inv)
+	}
+	return writeAXIResult(cmd.OutOrStdout(), r)
 }
 
 // smellGate reads and validates --fail-on, returning the canonical level or ""
