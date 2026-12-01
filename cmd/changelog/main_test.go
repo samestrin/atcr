@@ -608,6 +608,22 @@ func TestAssemble_AllowConsumedFragmentShapedValuePassesTheGate(t *testing.T) {
 	assertUntouched(t, dir, before, a1, a2, fresh)
 }
 
+// TestAssemble_AllowConsumedRefusesAPathOutsideDir: Set checks only the base
+// name, so a fragment-shaped path outside --dir passes it; releasedFragments
+// refuses it (exit 1, not a fragment) before anything is written or deleted.
+func TestAssemble_AllowConsumedRefusesAPathOutsideDir(t *testing.T) {
+	dir, a1, a2, fresh := consumedSetup(t)
+	before := readFile(t, filepath.Join(dir, "CHANGELOG.md"))
+	code, stdout, stderr := runIn(dir, "--version", "1.0.0", "--date", "2026-11-01", "--allow-consumed=/etc/added-x.md")
+	if code != 1 || !strings.Contains(stderr, "--allow-consumed=/etc/added-x.md: not a fragment in this run") {
+		t.Fatalf("code %d, want 1 naming no fragment:\n%s", code, stderr)
+	}
+	if stdout != "" {
+		t.Errorf("stdout not empty: %q", stdout)
+	}
+	assertUntouched(t, dir, before, a1, a2, fresh)
+}
+
 // TestAssemble_AllowConsumedRefusesAnUnnamedFragment: naming one consumed
 // fragment does not release another.
 func TestAssemble_AllowConsumedRefusesAnUnnamedFragment(t *testing.T) {
