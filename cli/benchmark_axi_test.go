@@ -214,7 +214,7 @@ func TestBenchmarkAXI_RunOutputPrintsAReceipt(t *testing.T) {
 			require.Equal(t, 0, code, "stderr: %s", stderr)
 			data, err := os.ReadFile(dest)
 			require.NoError(t, err)
-			assert.Equal(t, want, string(data), "the file is the run-result stdout would have carried")
+			assert.Equal(t, strings.TrimSuffix(want, "\n"), string(data), "the file is the run-result stdout carries, without its newline, as today")
 
 			m := decodeAXI(t, stdout)
 			assert.Equal(t, true, m["ok"])
@@ -237,7 +237,7 @@ func TestBenchmarkAXI_RunOutputPrintsAReceipt(t *testing.T) {
 		assert.Empty(t, stdout)
 		data, err := os.ReadFile(dest)
 		require.NoError(t, err)
-		assert.Equal(t, want, string(data))
+		assert.Equal(t, strings.TrimSuffix(want, "\n"), string(data))
 	})
 }
 

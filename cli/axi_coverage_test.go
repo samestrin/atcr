@@ -28,12 +28,10 @@ var axiExceptions = map[string]string{
 	"atcr personas":  "4: a group that prints cobra help",
 	// 5 (quickstart's interactive prompts) is a path, not a command: quickstart
 	// itself is on the gap list.
-	"atcr debt report":        "6: a Markdown document; the document is the product",
-	"atcr debt dashboard":     "6: an HTML/Markdown document; the document is the product",
-	"atcr leaderboard export": "6: the public submission JSON; its consumers read that schema",
-	"atcr benchmark export":   "6: the suite-tagged submission JSON; its consumers read that schema",
-	"atcr range":              "7: always prints the resolution JSON the skill pre-flight reads",
-	"atcr version":            "prints the bare version string, the same in both modes (epic 165 T3)",
+	"atcr debt report":    "6: a Markdown document; the document is the product",
+	"atcr debt dashboard": "6: an HTML/Markdown document; the document is the product",
+	"atcr range":          "7: always prints the resolution JSON the skill pre-flight reads",
+	"atcr version":        "prints the bare version string, the same in both modes (epic 165 T3)",
 }
 
 // axiCoverageViolations returns one message per command in root's tree that

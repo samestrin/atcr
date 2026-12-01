@@ -114,6 +114,12 @@ suite "standard-v1" version "1.0.0": 2 cases, valid
 reproducibility hash: 3f9a…<64 hex>
 ```
 
+On the agent path (piped, an agent marker or `ATCR_FORMAT=axi`) it prints one
+TOON document instead: `suite`, `suite_version`, `cases`, `valid` and
+`reproducibility_hash` (for a `repo-state-v1` suite the explicit
+`not defined for repo-state-v1 (standard-v1 only)`), then `help[]`. `--human`
+keeps the two lines above.
+
 The reproducibility hash is a deterministic SHA-256 over the suite's *content*:
 the suite identity, each case's id + expected categories, and the **bytes** of
 each diff file. It is **independent of case order** in the manifest (content, not
@@ -238,7 +244,11 @@ Behavior:
   not scored as zero). Partial failures score the failed reviewers as recall 0 for
   that case.
 - `--suite-path` is required. `--output` writes the JSON to a file (atomic, parents
-  created) instead of stdout.
+  created) instead of stdout. Without `--output` stdout is the run-result JSON in
+  every mode, piped or not; on the agent path (piped, an agent marker or
+  `ATCR_FORMAT=axi`) `--output` prints a TOON receipt (`output`, `suite`,
+  `suite_version`, `cases`, `reviewers`, `case_failures`, `help[]`) instead of
+  nothing, with `ok: false` when a strict case-failure gate tripped.
 
 ### Resumability (`--checkpoint`)
 
@@ -334,6 +344,12 @@ replicate (summed over the suite's cases), a verdict and the reason for it.
 atcr benchmark run --suite-path ./my-suite --replicates 3 --output run-result.json
 atcr benchmark fit --in run-result.json
 ```
+
+On the agent path it prints TOON: one item per pair with `persona`, `model`,
+`verdict`, `calls`, `truncated`, `unparseable`, `failed`, `timed_out`,
+`silent_chunks`, `chunks`, `findings_per_replicate`, `tokens_out_per_replicate`
+and `reasons` (the table's values; `reasons` is empty where the table prints `-`), then
+`help[]`. `--human` keeps the table.
 
 The verdict is **health-only**: findings are reported, never gated.
 
@@ -975,7 +991,10 @@ Behavior:
   `proxy@lan/openai/gpt-4o` and `sk-abc/claude` do not. Also hand-assembly only:
   `atcr benchmark run` scrubs at the fold, and re-scrubbing is a no-op.
 - `--in` is required. `--output` writes the JSON to a file (`0600`, parents
-  created) instead of stdout.
+  created) instead of stdout. Without `--output` stdout is the submission JSON in
+  every mode; on the agent path `--output` prints a TOON receipt (`output`,
+  `suite`, `suite_version`, `submission_schema`, `reviewers`, `help[]`) instead
+  of nothing.
 
 ---
 

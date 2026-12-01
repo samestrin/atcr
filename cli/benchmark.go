@@ -20,6 +20,8 @@ import (
 	"github.com/samestrin/atcr/internal/registry"
 	"github.com/samestrin/atcr/internal/scorecard"
 	"github.com/spf13/cobra"
+
+	toon "github.com/toon-format/toon-go"
 )
 
 // newBenchmarkCmd builds `atcr benchmark`: the standard-suite tooling for the
@@ -59,7 +61,23 @@ func newBenchmarkVerifyCmd() *cobra.Command {
 	}
 	cmd.Flags().String("suite-path", "", "path to the suite directory (containing suite.json)")
 	_ = cmd.MarkFlagRequired("suite-path")
-	return cmd
+	return markAXIDefault(cmd)
+}
+
+// writeBenchmarkVerifyAXI is verify's agent-path result: the suite identity,
+// its case count, valid, and the reproducibility hash. A failing suite never
+// gets here; it is the error document.
+func writeBenchmarkVerifyAXI(cmd *cobra.Command, suite, version string, cases int, hash string) error {
+	return writeAXIResult(cmd.OutOrStdout(), axiResult{
+		Summary: []toon.Field{
+			{Key: "suite", Value: suite},
+			{Key: "suite_version", Value: version},
+			{Key: "cases", Value: cases},
+			{Key: "valid", Value: true},
+			{Key: "reproducibility_hash", Value: hash},
+		},
+		Help: renderSuggestions(suggestBenchmarkVerify, invocation{Flags: invocationFlags(cmd)}),
+	})
 }
 
 func runBenchmarkVerify(cmd *cobra.Command, _ []string) error {
@@ -99,6 +117,9 @@ func runBenchmarkVerify(cmd *cobra.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
+	if axiFromContext(cmd.Context()) {
+		return writeBenchmarkVerifyAXI(cmd, m.Suite, m.SuiteVersion, len(m.Cases), hash)
+	}
 	noun := "cases"
 	if len(m.Cases) == 1 {
 		noun = "case"
@@ -131,6 +152,11 @@ func verifyRepoStateSuite(cmd *cobra.Command, suitePath string) error {
 	if err := validateRepoStatePublishableCaseIDs(m, suitePath); err != nil {
 		return err
 	}
+	// The agent path names the omission the same way: an explicit value, never an
+	// absent key an agent would read as a dropped field.
+	if axiFromContext(cmd.Context()) {
+		return writeBenchmarkVerifyAXI(cmd, m.Suite, m.SuiteVersion, len(m.Cases), repoStateNoReproHash)
+	}
 	noun := "cases"
 	if len(m.Cases) == 1 {
 		noun = "case"
@@ -139,10 +165,14 @@ func verifyRepoStateSuite(cmd *cobra.Command, suitePath string) error {
 	// they come from a third-party suite.json and an escape sequence would otherwise
 	// survive to the terminal.
 	_, werr := fmt.Fprintf(cmd.OutOrStdout(),
-		"suite %q version %q: %d %s, valid\nreproducibility hash: not defined for %s (standard-v1 only)\n",
-		m.Suite, m.SuiteVersion, len(m.Cases), noun, benchmark.FormatRepoStateV1)
+		"suite %q version %q: %d %s, valid\nreproducibility hash: %s\n",
+		m.Suite, m.SuiteVersion, len(m.Cases), noun, repoStateNoReproHash)
 	return werr
 }
+
+// repoStateNoReproHash is the named not-defined state verify reports in place of
+// a repo-state suite's reproducibility hash, in both modes.
+const repoStateNoReproHash = "not defined for " + benchmark.FormatRepoStateV1 + " (standard-v1 only)"
 
 // newBenchmarkRunCmd builds `atcr benchmark run --suite-path <dir> [--out <file>]`:
 // load + validate the suite, execute each case's diff through the review pipeline
@@ -169,7 +199,10 @@ func newBenchmarkRunCmd() *cobra.Command {
 	cmd.Flags().Int("max-consecutive-case-failures", 0, "opt-in (repo-state-v1 only): ABORT the run once this many cases have failed back to back, instead of paying for the rest of the suite. 0 (default) disables it. A scored case resets the count, so this stops a systemically broken provider — one bad key, a payload-size rejection — rather than the occasional flaky case. The brake counts whole-case failures only: a reviewer slot lost to a provider outage is recorded in slot_failures and does not advance it, so a run that lost one of N reviewers to a dead provider is stopped by --max-case-failures, not by this flag. Unlike --fail-on-case-failure and --max-case-failures, which judge a run that has already been paid for in full, this one stops the bill mid-run.")
 	cmd.Flags().Int("replicates", 1, "review every case this many times (standard-v1 only; at least 1). Replicate 1 is scored exactly as a run without the flag, so `benchmark export` output is unchanged; replicates 2..N make fresh calls (diff-cache reads bypassed) and are recorded only in the run-result's reviewer_fit rows, which judge whether a persona + model pair produces a healthy call. Each replicate costs a full extra pass over the suite; above "+strconv.Itoa(maxAdvisedReplicates)+" the run warns and continues.")
 	_ = cmd.MarkFlagRequired("suite-path")
-	return cmd
+	// AXI-capable, but the run-result JSON stays stdout's payload without
+	// --output: `benchmark fit` and `export` read that document. Only a run that
+	// writes a file prints a TOON receipt.
+	return markAXIDefault(cmd)
 }
 
 // Injection seams for runBenchmarkRun's two process-level dependencies: config
@@ -185,6 +218,9 @@ var (
 		return fanout.LoadReviewConfig(root, registry.CLIOverrides{})
 	}
 	benchmarkNewCompleter = newCompleter
+	// benchmarkRunClock stamps the run-result's GeneratedAt, so a test can pin it
+	// and compare two runs byte for byte.
+	benchmarkRunClock = func() time.Time { return time.Now().UTC() }
 )
 
 // maxAdvisedReplicates is the --replicates value above which `benchmark run` warns.
@@ -276,9 +312,9 @@ func runBenchmarkRun(cmd *cobra.Command, _ []string) error {
 	// ran, without opening the run-result to check which metrics it carries.
 	log.FromContext(benchCtx).Info("benchmark run: executing suite", "suite_format", suiteFormat, "runner", runner)
 	if isRepoState {
-		rr, retainedWorkDir, err = executeRepoStateBenchmarkRun(benchCtx, cfg, benchmarkNewCompleter(benchCtx), suitePath, time.Now().UTC(), maxConsecutiveCaseFailures)
+		rr, retainedWorkDir, err = executeRepoStateBenchmarkRun(benchCtx, cfg, benchmarkNewCompleter(benchCtx), suitePath, benchmarkRunClock(), maxConsecutiveCaseFailures)
 	} else {
-		rr, err = executeBenchmarkRunReplicates(benchCtx, cfg, benchmarkNewCompleter(benchCtx), suitePath, time.Now().UTC(), checkpoint, replicates)
+		rr, err = executeBenchmarkRunReplicates(benchCtx, cfg, benchmarkNewCompleter(benchCtx), suitePath, benchmarkRunClock(), checkpoint, replicates)
 	}
 	if err != nil {
 		return err
@@ -307,7 +343,34 @@ func runBenchmarkRun(cmd *cobra.Command, _ []string) error {
 	// CODE, not the artifact: a partial run is a real measurement of the cases that
 	// did run, and destroying it would make the opt-in cost the operator the paid work
 	// as well as the exit status.
-	return caseFailureExitGate(rr, failOnCaseFailure, maxCaseFailures)
+	gateErr := caseFailureExitGate(rr, failOnCaseFailure, maxCaseFailures)
+	if out != "" && axiFromContext(cmd.Context()) {
+		// The receipt is stdout's payload, so a tripped gate reaches stderr as
+		// the error line rather than as a second document.
+		if werr := writeAXIResult(cmd.OutOrStdout(), benchmarkRunReceipt(invocation{Flags: invocationFlags(cmd)}, out, rr, gateErr)); werr != nil {
+			return werr
+		}
+	}
+	return gateErr
+}
+
+// benchmarkRunReceipt is `benchmark run --output`'s agent-path receipt: where the
+// run-result went, the suite it measured, and how much of it was lost to
+// infrastructure failures. A tripped strict exit gate is ok: false; the file is
+// still written.
+func benchmarkRunReceipt(inv invocation, out string, rr *benchmark.RunResult, gateErr error) axiResult {
+	return axiResult{
+		Failed: gateErr != nil,
+		Summary: []toon.Field{
+			{Key: "output", Value: out},
+			{Key: "suite", Value: rr.Suite},
+			{Key: "suite_version", Value: rr.SuiteVersion},
+			{Key: "cases", Value: len(rr.SuiteCaseIDs)},
+			{Key: "reviewers", Value: len(rr.Reviewers)},
+			{Key: "case_failures", Value: len(rr.CaseFailures)},
+		},
+		Help: renderSuggestions(suggestBenchmarkRun, inv),
+	}
 }
 
 // caseFailureExitGate implements the two opt-in strict exit contracts.
@@ -392,7 +455,9 @@ func newBenchmarkExportCmd() *cobra.Command {
 	cmd.Flags().String("suite-path", "", "path to the suite directory (containing suite.json) the run-result was produced from. Optional: when given, the run-result's suite_case_ids must equal the manifest's case list, which anchors the coverage gate's denominator to the suite instead of to the file being checked. Without it the gate can only prove the file is internally consistent — a run-result that truncated its own case list passes.")
 	cmd.Flags().Bool("allow-partial-coverage", false, "publish even when a reviewer row was scored over less than the full suite. Off by default: rows measured over different subsets of the suite are not comparable, and a mid-run model failover makes partial coverage a normal outcome rather than an exotic one. When set, "+partialCoverageVisibilityAdvisory+" — but a short row still is not comparable to a full one, which is why the gate stays closed by default.")
 	_ = cmd.MarkFlagRequired("in")
-	return cmd
+	// AXI-capable: the submission JSON stays stdout's payload in every mode (its
+	// consumers read that schema); --output prints a TOON receipt instead.
+	return markAXIDefault(cmd)
 }
 
 // maxRunResultBytes caps the run-result read at export. The file is
@@ -593,7 +658,37 @@ func runBenchmarkExport(cmd *cobra.Command, _ []string) error {
 		return werr
 	}
 	// writeExportFile (leaderboard.go) atomically writes to path, creating parents.
-	return writeExportFile(output, out)
+	if err := writeExportFile(output, out); err != nil {
+		return err
+	}
+	return writeExportReceipt(cmd, suggestBenchmarkExport, output, out,
+		toon.Field{Key: "suite", Value: sub.Suite},
+		toon.Field{Key: "suite_version", Value: sub.SuiteVersion})
+}
+
+// writeExportReceipt is the agent-path receipt of a public export written with
+// --output (benchmark export, leaderboard export): the file, any identity fields
+// the caller adds, and the envelope's schema version and reviewer-row count, read
+// back from the bytes that were written. Human mode prints nothing, as before.
+func writeExportReceipt(cmd *cobra.Command, key suggestionKey, output string, doc []byte, identity ...toon.Field) error {
+	if !axiFromContext(cmd.Context()) {
+		return nil
+	}
+	var env struct {
+		SubmissionSchema int               `json:"submission_schema"`
+		Reviewers        []json.RawMessage `json:"reviewers"`
+	}
+	if err := json.Unmarshal(doc, &env); err != nil {
+		return fmt.Errorf("reading back the written submission: %w", err)
+	}
+	summary := append([]toon.Field{{Key: "output", Value: output}}, identity...)
+	summary = append(summary,
+		toon.Field{Key: "submission_schema", Value: env.SubmissionSchema},
+		toon.Field{Key: "reviewers", Value: len(env.Reviewers)})
+	return writeAXIResult(cmd.OutOrStdout(), axiResult{
+		Summary: summary,
+		Help:    renderSuggestions(key, invocation{Flags: invocationFlags(cmd)}),
+	})
 }
 
 // warnVocabularyDiagnostics emits every vocabulary signal a finished run owes its
