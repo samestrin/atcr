@@ -626,7 +626,7 @@ func TestFinishConversion_KeepsAShardWhoseEventsAreAbsent(t *testing.T) {
 	t.Run("finishConversion", func(t *testing.T) {
 		dir, before := committedConversionWithoutStaging(t)
 		shards := shardNames(t, dir)
-		plan, err := planConversion(dir)
+		plan, err := planConversion(testStore(t, dir))
 		require.NoError(t, err)
 
 		err = finishConversion(testStore(t, dir))
@@ -777,7 +777,7 @@ func TestFinishConversion_OnlyARegularFileIsAnEvent(t *testing.T) {
 			dir, before := committedConversion(t)
 			shards := shardNames(t, dir)
 			staging := filepath.Join(dir, convertSubdir)
-			plan, err := planConversion(dir)
+			plan, err := planConversion(testStore(t, dir))
 			require.NoError(t, err)
 			ev := filepath.Join(staging, plan.events[0].name)
 			require.NoError(t, os.Remove(ev))
@@ -1113,5 +1113,76 @@ func TestConvert_RepointedRootCannotMoveTheConversion(t *testing.T) {
 		assert.Len(t, eventFiles(t, f.realStore()), 2, "and its events published")
 		assert.NoDirExists(t, filepath.Join(f.realStore(), convertSubdir), "and its staging removed")
 		assert.Empty(t, foldDiff(before, storeFold(t, f.realStore())))
+	})
+}
+
+// TestConvert_RepointedRootReadsTheCheckedTree pins epic 168 review F1 for
+// conversion: the fold before, the plan and the commit-time event check read by
+// pathname, so with the root re-pointed at a tree whose store differs the run
+// planned the replacement tree's shards, and the resume check skipped a shard
+// missing "there" and then removed the checked tree's copy of it.
+func TestConvert_RepointedRootReadsTheCheckedTree(t *testing.T) {
+	t.Run("convert", func(t *testing.T) {
+		f := newRepointFixture(t, repointConversionSeed(t))
+		// The July shard exists only in the checked tree.
+		require.NoError(t, os.Remove(filepath.Join(f.outsideStore(), "2026-07.jsonl")))
+		before := storeFold(t, f.realStore())
+		outside := treeSnapshot(t, f.outside)
+		f.arm(t)
+
+		res, err := Convert(f.dir, quiet)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"2026-06.jsonl", "2026-07.jsonl"}, res.Shards, "the checked tree's shards are planned")
+		assertTreeUnchanged(t, f.outside, outside)
+		assert.Empty(t, shardNames(t, f.realStore()), "every checked-tree shard is converted")
+		assert.Len(t, eventFiles(t, f.realStore()), 2)
+		assert.Empty(t, foldDiff(before, storeFold(t, f.realStore())))
+	})
+	t.Run("dry run", func(t *testing.T) {
+		f := newRepointFixture(t, repointConversionSeed(t))
+		require.NoError(t, os.Remove(filepath.Join(f.outsideStore(), "2026-07.jsonl")))
+		f.arm(t)
+
+		res, err := ConvertPlan(f.dir, quiet)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"2026-06.jsonl", "2026-07.jsonl"}, res.Shards, "the checked tree's shards are planned")
+		assert.Equal(t, 2, res.Records)
+	})
+	t.Run("resume", func(t *testing.T) {
+		var before []Record
+		f := newRepointFixture(t, func(dir string) {
+			repointConversionSeed(t)(dir)
+			before = storeFold(t, dir)
+			crash := errors.New("simulated crash")
+			convertAfterCommit = func() error { return crash }
+			defer func() { convertAfterCommit = nil }()
+			_, err := Convert(dir, quiet)
+			require.ErrorIs(t, err, crash)
+		})
+		// The checked tree's staging lost July's event (a partial copy, say), and
+		// the replacement tree has no July shard, so a check made there finds
+		// nothing to lose.
+		staged, err := os.ReadDir(filepath.Join(f.realStore(), convertSubdir))
+		require.NoError(t, err)
+		dropped := 0
+		for _, e := range staged {
+			if strings.HasPrefix(e.Name(), idX+".") {
+				require.NoError(t, os.Remove(filepath.Join(f.realStore(), convertSubdir, e.Name())))
+				dropped++
+			}
+		}
+		require.Equal(t, 1, dropped, "fixture: July's staged event is dropped")
+		require.NoError(t, os.Remove(filepath.Join(f.outsideStore(), "2026-07.jsonl")))
+		outside := treeSnapshot(t, f.outside)
+		f.arm(t)
+
+		var w strings.Builder
+		unfinished, err := finishPendingConversion(f.dir, &w)
+		require.NoError(t, err)
+		assert.True(t, unfinished, "a plan that would lose a record is not finished")
+		assert.Contains(t, w.String(), "2026-07.jsonl", "the refusal names the checked tree's shard")
+		assertTreeUnchanged(t, f.outside, outside)
+		assert.Equal(t, []string{"2026-06.jsonl", "2026-07.jsonl"}, shardNames(t, f.realStore()), "no checked-tree shard is removed")
+		assert.Empty(t, foldDiff(before, storeFold(t, f.realStore())), "the checked tree folds as before")
 	})
 }

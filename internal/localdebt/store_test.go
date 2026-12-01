@@ -3593,3 +3593,48 @@ func TestCompact_RepointedRootCannotMoveTheRewrite(t *testing.T) {
 	assert.Equal(t, 1, strings.Count(string(b), "\n"), "the checked root's shard is compacted")
 	assert.NoFileExists(t, filepath.Join(f.realStore(), ".2026-06.jsonl.tmp-1"), "the checked root's leftover is swept")
 }
+
+// TestCompact_RepointedRootReadsTheCheckedTree pins epic 168 review F1 for
+// compaction: the fold Compact publishes was read by pathname, so with the root
+// re-pointed after the last identity check at a tree whose store differs, the
+// replacement tree's records were published over the checked tree's shards and a
+// checked-tree shard absent from the replacement was removed as empty.
+func TestCompact_RepointedRootReadsTheCheckedTree(t *testing.T) {
+	f := newRepointFixture(t, func(dir string) {
+		require.NoError(t, Append(dir, eventRec(idP, "2026-06-14T10:00:00Z", "")))
+		require.NoError(t, Append(dir, eventRec(idP, "2026-06-15T10:00:00Z", "")))
+		require.NoError(t, Append(dir, eventRec(idX, "2026-07-14T10:00:00Z", "")))
+		require.NoError(t, Append(dir, eventRec(idX, "2026-07-15T10:00:00Z", StatusResolved)))
+	})
+	// The replacement tree holds another item in June and no July shard.
+	require.NoError(t, os.Remove(filepath.Join(f.outsideStore(), "2026-07.jsonl")))
+	line, err := json.Marshal(eventRec(idY, "2026-06-20T10:00:00Z", ""))
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(f.outsideStore(), "2026-06.jsonl"), append(line, '\n'), 0o600))
+	before := storeFold(t, f.realStore())
+	outside := treeSnapshot(t, f.outside)
+	f.arm(t)
+
+	res, err := Compact(f.dir, quiet)
+	require.NoError(t, err)
+	assert.Equal(t, 4, res.RecordsBefore, "the checked tree's records are the ones folded")
+	assertTreeUnchanged(t, f.outside, outside)
+	assert.Equal(t, []string{"2026-06.jsonl", "2026-07.jsonl"}, shardNames(t, f.realStore()), "no checked-tree shard is removed")
+	assert.Empty(t, foldDiff(before, storeFold(t, f.realStore())), "the checked tree folds as before")
+}
+
+// TestCompactPlan_RepointedRootReadsTheCheckedTree: the preview counts the
+// store the run would compact, the checked tree, not the replacement.
+func TestCompactPlan_RepointedRootReadsTheCheckedTree(t *testing.T) {
+	f := newRepointFixture(t, func(dir string) {
+		require.NoError(t, Append(dir, eventRec(idP, "2026-06-14T10:00:00Z", "")))
+		require.NoError(t, Append(dir, eventRec(idP, "2026-06-15T10:00:00Z", "")))
+		require.NoError(t, Append(dir, eventRec(idX, "2026-07-14T10:00:00Z", "")))
+	})
+	require.NoError(t, os.Remove(filepath.Join(f.outsideStore(), "2026-07.jsonl")))
+	f.arm(t)
+
+	res, err := CompactPlan(f.dir, quiet)
+	require.NoError(t, err)
+	assert.Equal(t, 3, res.RecordsBefore, "the checked tree's records are the ones counted")
+}

@@ -125,10 +125,10 @@ func convert(dir string, opts ReadOpts, dryRun bool) (ConvertResult, error) {
 	var mayOptIn bool
 	err := withRootedStore(dir, "convert", func(s *rootedStore) (err error) {
 		res.StoreFound = true
-		res.OptedIn = !UsesEventLayout(dir)
+		res.OptedIn = !usesEventLayoutIn(s)
 		defer func() {
 			if err != nil {
-				res.OptedIn = res.OptedIn && mayOptIn && UsesEventLayout(dir)
+				res.OptedIn = res.OptedIn && mayOptIn && usesEventLayoutIn(s)
 			}
 		}()
 		// The copy a crashed dry run left behind. A real run needs no cache dir, so
@@ -139,7 +139,7 @@ func convert(dir string, opts ReadOpts, dryRun bool) (ConvertResult, error) {
 		} else if dryRun {
 			return fmt.Errorf("staging localdebt conversion: %w", stageErr)
 		}
-		pending, err := conversionPending(dir)
+		pending, err := conversionPendingIn(s)
 		if err != nil {
 			return err
 		}
@@ -158,12 +158,14 @@ func convert(dir string, opts ReadOpts, dryRun bool) (ConvertResult, error) {
 			}
 		}
 
-		before, err := readAllLocked(dir, opts)
+		// Every read that decides what is staged, published or removed goes through
+		// s, the tree those changes land in (epic 168 F1).
+		before, err := readAllIn(s, opts)
 		if err != nil {
 			return err
 		}
 		res.Items = len(FoldRecords(before))
-		plan, err := planConversion(dir)
+		plan, err := planConversion(s)
 		if err != nil {
 			return err
 		}
@@ -179,8 +181,10 @@ func convert(dir string, opts ReadOpts, dryRun bool) (ConvertResult, error) {
 		// A real run stages in the store, through s; a dry run in the user cache
 		// dir, which is no store path and stays a pathname.
 		stageDir := s.path(convertSubdir)
+		stage := storeFile{s: s, name: convertSubdir}
 		if dryRun {
 			stageDir = dryStage
+			stage = storeFile{s: &rootedStore{dir: dryStage}}
 			if err := os.MkdirAll(filepath.Dir(stageDir), 0o700); err != nil {
 				return fmt.Errorf("staging localdebt conversion: %w", basePathErr(err))
 			}
@@ -212,11 +216,11 @@ func convert(dir string, opts ReadOpts, dryRun bool) (ConvertResult, error) {
 			convertAfterStage(stageDir)
 		}
 
-		files, err := convertedFiles(dir, plan.shards, stageDir)
+		files, err := convertedFiles(s, plan.shards, stage)
 		if err != nil {
 			return discard(err)
 		}
-		after, err := readRecordFiles(files, ReadOpts{Writer: io.Discard})
+		after, err := readStoreFiles(files, ReadOpts{Writer: io.Discard})
 		if err != nil {
 			return discard(err)
 		}
@@ -275,29 +279,23 @@ type stagedEvent struct {
 	line []byte
 }
 
-// planConversion classifies every .jsonl file in the store. A month shard converts
-// only when every line in it decodes and names an event file; anything less and the
-// whole shard is kept, so a conversion never removes a line it did not carry.
-func planConversion(dir string) (conversionPlan, error) {
+// planConversion classifies every .jsonl file in the store, read through s. A
+// month shard converts only when every line in it decodes and names an event
+// file; anything less and the whole shard is kept, so a conversion never removes
+// a line it did not carry.
+func planConversion(s *rootedStore) (conversionPlan, error) {
 	var plan conversionPlan
-	entries, err := os.ReadDir(dir)
+	shards, err := s.shardFiles()
 	if err != nil {
-		if os.IsNotExist(err) {
-			return plan, nil
-		}
-		return plan, fmt.Errorf("reading localdebt dir: %w", basePathErr(err))
+		return plan, err
 	}
-	for _, e := range entries {
-		if !IsShardEntry(e) {
-			continue
-		}
-		name := e.Name()
+	for _, name := range shards {
 		keep := func(reason string) { plan.kept = append(plan.kept, KeptShard{Name: name, Reason: reason}) }
 		if !monthRe.MatchString(strings.TrimSuffix(name, shardExt)) {
 			keep("not a month shard")
 			continue
 		}
-		events, reason, err := shardEvents(filepath.Join(dir, name))
+		events, reason, err := shardEvents(s, name)
 		if err != nil {
 			if os.IsNotExist(err) {
 				continue
@@ -314,12 +312,12 @@ func planConversion(dir string) (conversionPlan, error) {
 	return plan, nil
 }
 
-// shardEvents returns the event file each record of the month shard at path becomes,
-// in line order, or the reason the shard cannot convert.
-func shardEvents(path string) (events []stagedEvent, reason string, err error) {
+// shardEvents returns the event file each record of the month shard name in s
+// becomes, in line order, or the reason the shard cannot convert.
+func shardEvents(s *rootedStore, name string) (events []stagedEvent, reason string, err error) {
 	var newer int
 	var lines [][]byte
-	recs, health, err := scanShard(path, ReadOpts{Writer: io.Discard},
+	recs, health, err := scanShardIn(s, name, ReadOpts{Writer: io.Discard},
 		func([]byte) { newer++ },
 		func(line []byte) { lines = append(lines, line) })
 	if err != nil {
@@ -345,40 +343,41 @@ func shardEvents(path string) (events []stagedEvent, reason string, err error) {
 	return events, "", nil
 }
 
-// convertedFiles lists the record files the store would hold after the conversion,
-// in RecordFiles order: the month shards it keeps, then every event file, existing
-// and staged, by name. A staged event whose name already exists in items/ is the
-// same bytes (the name hashes them), so it is listed once.
-func convertedFiles(dir string, converted []string, stageDir string) ([]string, error) {
+// convertedFiles lists the record files the store s would hold after the
+// conversion, in RecordFiles order: the month shards it keeps, then every event
+// file, existing and staged in the directory stage names, by name. A staged event
+// whose name already exists in items/ is the same bytes (the name hashes them), so
+// it is listed once.
+func convertedFiles(s *rootedStore, converted []string, stage storeFile) ([]storeFile, error) {
 	gone := map[string]bool{}
-	for _, s := range converted {
-		gone[s] = true
+	for _, name := range converted {
+		gone[name] = true
 	}
-	shards, err := shardFilePaths(dir)
+	shards, err := s.shardFiles()
 	if err != nil {
 		return nil, err
 	}
-	var files []string
-	for _, p := range shards {
-		if !gone[filepath.Base(p)] {
-			files = append(files, p)
+	var files []storeFile
+	for _, name := range shards {
+		if !gone[name] {
+			files = append(files, storeFile{s: s, name: name})
 		}
 	}
-	events, err := eventFilePaths(dir)
+	events, err := s.eventFiles()
 	if err != nil {
 		return nil, err
 	}
-	byName := map[string]string{}
-	for _, p := range events {
-		byName[filepath.Base(p)] = p
+	byName := map[string]storeFile{}
+	for _, name := range events {
+		byName[filepath.Base(name)] = storeFile{s: s, name: name}
 	}
-	staged, err := os.ReadDir(stageDir)
+	staged, err := stage.s.ReadDir(stage.name)
 	if err != nil {
 		return nil, fmt.Errorf("reading localdebt conversion staging: %w", basePathErr(err))
 	}
 	for _, e := range staged {
 		if _, ok := byName[e.Name()]; !ok && IsEventEntry(e) {
-			byName[e.Name()] = filepath.Join(stageDir, e.Name())
+			byName[e.Name()] = storeFile{s: stage.s, name: filepath.Join(stage.name, e.Name())}
 		}
 	}
 	names := make([]string, 0, len(byName))
@@ -467,21 +466,26 @@ func writeConvertJournal(s *rootedStore, shards []string) error {
 // finish: its counts would include every record of the plan twice.
 var errConversionPending = errors.New("an interrupted conversion is pending; run `atcr debt convert` without --dry-run to finish it")
 
-// conversionPending reports whether the store at dir holds a committed conversion
-// that is not finished. Only a journal that does not exist means none is pending: a
+// conversionPending reports, by pathname, whether the store at dir holds a
+// committed conversion that is not finished; conversionPendingIn asks s. Only a journal that does not exist means none is pending: a
 // journal that cannot be checked (EACCES, say) may name a committed plan whose
 // records every read would count twice, so it is an error, and it names the
 // .convert directory a user can remove to read the store again. A .convert that is
 // not a directory (ENOTDIR) holds no journal.
 func conversionPending(dir string) (bool, error) {
-	_, err := os.Lstat(filepath.Join(dir, convertSubdir, convertJournal))
+	return conversionPendingIn(&rootedStore{dir: dir})
+}
+
+// conversionPendingIn is conversionPending for the journal in s.
+func conversionPendingIn(s *rootedStore) (bool, error) {
+	_, err := s.Lstat(filepath.Join(convertSubdir, convertJournal))
 	switch {
 	case err == nil:
 		return true, nil
 	case os.IsNotExist(err), errors.Is(err, syscall.ENOTDIR):
 		return false, nil
 	}
-	staging := filepath.Join(filepath.Base(dir), convertSubdir)
+	staging := filepath.Join(filepath.Base(s.dir), convertSubdir)
 	return false, fmt.Errorf("checking for an interrupted localdebt conversion: %w; until %s can be read, "+
 		"its records may be counted twice, so the store is not read. Removing %s abandons the interrupted "+
 		"conversion", basePathErr(err), staging, staging)
@@ -499,7 +503,7 @@ func finishPendingConversion(dir string, w io.Writer) (unfinished bool, err erro
 	}
 	var checkErr error
 	err = withRootedStore(dir, "convert-finish", func(s *rootedStore) error {
-		pending, err := conversionPending(dir)
+		pending, err := conversionPendingIn(s)
 		if err != nil {
 			checkErr = err
 			return nil
@@ -541,7 +545,7 @@ func finishPendingConversionLocked(dir string) error {
 // finishPendingConversionIn is finishPendingConversionLocked for a caller that
 // already holds the store's rootedStore.
 func finishPendingConversionIn(s *rootedStore) error {
-	pending, err := conversionPending(s.dir)
+	pending, err := conversionPendingIn(s)
 	if err != nil || !pending {
 		return err
 	}
@@ -607,12 +611,13 @@ func finishConversion(s *rootedStore) error {
 // itself, and each must be staged or already in items/. A COMMIT can arrive without
 // its staged events (a partial `git add`, a merge that kept it, a synced shared
 // store), and a shard can change after its plan was committed. A shard already gone
-// has nothing left to lose. The staged and published events are looked up
-// through st, where finishConversion moves them.
+// has nothing left to lose. The shards are read, and the staged and published
+// events looked up, through st, where finishConversion moves and removes them: a
+// shard missing from a re-pointed path is not missing from st (epic 168 F1).
 func checkConversionEvents(st *rootedStore, shards []string) error {
 	var problems []string
 	for _, s := range shards {
-		events, reason, err := shardEvents(st.path(s))
+		events, reason, err := shardEvents(st, s)
 		if err != nil {
 			if os.IsNotExist(err) {
 				continue

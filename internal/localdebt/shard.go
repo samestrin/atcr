@@ -86,6 +86,62 @@ func shardFilePaths(dir string) ([]string, error) {
 	return files, nil
 }
 
+// recordFiles is RecordFiles through s: every record file of the store, in the
+// same order, as store-relative names.
+func (s *rootedStore) recordFiles() ([]storeFile, error) {
+	shards, err := s.shardFiles()
+	if err != nil {
+		return nil, err
+	}
+	events, err := s.eventFiles()
+	if err != nil {
+		return nil, err
+	}
+	files := make([]storeFile, 0, len(shards)+len(events))
+	for _, name := range append(shards, events...) {
+		files = append(files, storeFile{s: s, name: name})
+	}
+	return files, nil
+}
+
+// shardFiles is shardFilePaths through s: the month shards as store-relative
+// names, in lexical order.
+func (s *rootedStore) shardFiles() ([]string, error) {
+	entries, err := s.ReadDir("")
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("reading localdebt dir: %w", basePathErr(err))
+	}
+	var names []string
+	for _, e := range entries {
+		if IsShardEntry(e) {
+			names = append(names, e.Name())
+		}
+	}
+	return names, nil
+}
+
+// eventFiles is eventFilePaths through s: the event files as store-relative
+// names (items/<name>), in name order.
+func (s *rootedStore) eventFiles() ([]string, error) {
+	entries, err := s.ReadDir(itemsSubdir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("reading localdebt items dir: %w", basePathErr(err))
+	}
+	var names []string
+	for _, e := range entries {
+		if IsEventEntry(e) {
+			names = append(names, filepath.Join(itemsSubdir, e.Name()))
+		}
+	}
+	return names, nil
+}
+
 // eventFilePaths lists the store's event files in name order. A missing items
 // directory is empty, not an error.
 func eventFilePaths(dir string) ([]string, error) {
