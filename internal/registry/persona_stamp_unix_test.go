@@ -158,17 +158,11 @@ func swapToFIFOAfterLstat(t *testing.T, mkfifo func(string, uint32) error, viaSy
 		t.Skipf("mkfifo unsupported: %v", err)
 	}
 
-	lstated := make(chan struct{})
 	release := make(chan struct{})
 	// A require failing during the swap must not leave the hook waiting.
 	releaseHook := sync.OnceFunc(func() { close(release) })
 	defer releaseHook()
-	hook := func(name string) (os.FileInfo, error) {
-		info, err := os.Lstat(name)
-		close(lstated)
-		<-release
-		return info, err
-	}
+	hook, lstated := lstatThenWait(release)
 
 	// The hook goes straight to the read, so no package-level seam is swapped
 	// and a parallel test cannot see it. A swapped stamp is present with err
@@ -210,5 +204,45 @@ func swapToFIFOAfterLstat(t *testing.T, mkfifo func(string, uint32) error, viaSy
 		}
 		<-done
 		t.Fatal("a stamp read blocked on a FIFO swapped in after the Lstat")
+	}
+}
+
+// lstatThenWait returns the swap test's Lstat hook and the channel it closes
+// after its first Lstat; every call then waits for release. The close runs
+// once, so a reader that Lstats twice fails its test instead of panicking the
+// whole test binary on a second close.
+func lstatThenWait(release <-chan struct{}) (func(string) (os.FileInfo, error), <-chan struct{}) {
+	lstated := make(chan struct{})
+	signal := sync.OnceFunc(func() { close(lstated) })
+	return func(name string) (os.FileInfo, error) {
+		info, err := os.Lstat(name)
+		signal()
+		<-release
+		return info, err
+	}, lstated
+}
+
+// TD persona_stamp_unix_test.go:168 (row 8b7070b23095d7e2) — the swap hook
+// closed lstated on every call, so a second Lstat panicked with "close of
+// closed channel" and took down every test in the binary. A second call now
+// returns, and lstated stays closed.
+func TestPersonaStamp_SwapHookSurvivesASecondLstat(t *testing.T) {
+	path := filepath.Join(t.TempDir(), PersonaStampFile)
+	require.NoError(t, os.WriteFile(path, []byte(`{"files":{}}`), 0o600))
+	release := make(chan struct{})
+	close(release)
+	hook, lstated := lstatThenWait(release)
+
+	for i := range 2 {
+		require.NotPanics(t, func() {
+			info, err := hook(path)
+			require.NoError(t, err)
+			require.True(t, info.Mode().IsRegular())
+		}, "Lstat call %d", i+1)
+	}
+	select {
+	case <-lstated:
+	default:
+		t.Fatal("the hook did not signal its Lstat")
 	}
 }
