@@ -53,3 +53,21 @@ func TestRefreshPersonas_RefusesSymlinkedAtcrDir(t *testing.T) {
 	require.NoError(t, rerr)
 	assert.Empty(t, entries)
 }
+
+// TestLstatIdentity_RefusesSymlink pins that only a regular file is hashed: a
+// symlink at a recorded path would be hashed through its target, so it is an
+// unavailable identity (warned about, not recorded) rather than a plain
+// not-exist.
+func TestLstatIdentity_RefusesSymlink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlinks")
+	}
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "target.yaml"), []byte("theirs"), 0o644))
+	link := filepath.Join(dir, "p.yaml")
+	require.NoError(t, os.Symlink("target.yaml", link))
+
+	_, err := lstatIdentity(link)
+	require.ErrorIs(t, err, errIdentityUnavailable)
+	assert.Contains(t, err.Error(), link)
+}

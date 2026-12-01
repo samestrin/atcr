@@ -530,8 +530,8 @@ func installCommunityPersonasReport(client commpersonas.HTTPClient, baseURL, des
 		// Lstat is recorded as this run's own and a later rollback removes it.
 		// Closing it needs InstallUnit to report what it wrote (internal/personas).
 		for _, path := range []string{yamlPath, mdPath} {
-			if info, err := lstatIdentity(path); err == nil {
-				written = append(written, writtenFile{path: path, info: info})
+			if id, err := lstatIdentity(path); err == nil {
+				written = append(written, writtenFile{path: path, info: id.info})
 				report = append(report, setupFile{path: path, action: "created"})
 			}
 		}
@@ -551,15 +551,22 @@ var errIdentityUnavailable = errors.New("file identity unavailable")
 // itself. Comparing the info with itself forces the load here; on other platforms
 // the identity is already in the info and the comparison is always true. An
 // identity that cannot be loaded is an error, so the caller does not record it.
-func lstatIdentity(path string) (fs.FileInfo, error) {
+var sameFile = os.SameFile
+
+type fileIdentity struct {
+	info fs.FileInfo
+	sum  [32]byte
+}
+
+func lstatIdentity(path string) (fileIdentity, error) {
 	info, err := os.Lstat(path)
 	if err != nil {
-		return nil, err
+		return fileIdentity{}, err
 	}
 	if !os.SameFile(info, info) {
-		return nil, fmt.Errorf("%s: %w", path, errIdentityUnavailable)
+		return fileIdentity{}, fmt.Errorf("%s: %w", path, errIdentityUnavailable)
 	}
-	return info, nil
+	return fileIdentity{info: info}, nil
 }
 
 // fileExists reports whether path is present. A non-ENOENT stat error is treated

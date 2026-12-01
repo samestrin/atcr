@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -703,6 +704,103 @@ func TestInstallCommunityPersonas_RollbackSparesReplacedFiles(t *testing.T) {
 		assert.Equal(t, want, string(got))
 	}
 	assert.NoFileExists(t, filepath.Join(dest, "b.yaml"), "the file this run wrote is rolled back")
+}
+
+// TestInstallCommunityPersonas_RollbackSparesInPlaceRewriteWithSameMtime covers
+// row 446c452ee279f432: a file rewritten in place keeps its dev+inode, and with
+// its mtime restored it matches the recorded identity exactly. Only the content
+// hash recorded with the identity tells it apart, so it survives the rollback,
+// while a.md, still the file this run wrote, is removed.
+func TestInstallCommunityPersonas_RollbackSparesInPlaceRewriteWithSameMtime(t *testing.T) {
+	index := `[
+	  {"name":"a","version":"1.0.0","description":"d","path":"a.yaml"},
+	  {"name":"c","version":"1.0.0","description":"d","path":"c.yaml"}
+	]`
+	dest := t.TempDir()
+	aYAML := filepath.Join(dest, "a.yaml")
+	aMD := filepath.Join(dest, "a.md")
+	// Same length as what this run wrote, so only the bytes differ.
+	foreign := strings.Repeat("F", len(communityUnitYAML))
+	var rewrite sync.Once
+	srv := plantingServer(t,
+		map[string]string{
+			"/index.json": index,
+			"/a.yaml":     communityUnitYAML,
+			"/a.md":       communityUnitMD,
+		},
+		"/c.yaml",
+		func() {
+			rewrite.Do(func() {
+				orig, err := os.Lstat(aYAML)
+				if !assert.NoError(t, err) {
+					return
+				}
+				f, err := os.OpenFile(aYAML, os.O_WRONLY|os.O_TRUNC, 0)
+				if !assert.NoError(t, err) {
+					return
+				}
+				_, err = f.WriteString(foreign)
+				assert.NoError(t, err)
+				assert.NoError(t, f.Close())
+				assert.NoError(t, os.Chtimes(aYAML, orig.ModTime(), orig.ModTime()))
+				cur, err := os.Lstat(aYAML)
+				if assert.NoError(t, err) {
+					assert.True(t, os.SameFile(orig, cur), "rewritten in place: same dev+inode")
+					assert.True(t, orig.ModTime().Equal(cur.ModTime()), "mtime restored")
+				}
+			})
+		},
+	)
+
+	err := installCommunityPersonas(srv.Client(), srv.URL, dest, []string{"a", "c"}, &bytes.Buffer{}, &bytes.Buffer{})
+	require.Error(t, err)
+
+	got, rerr := os.ReadFile(aYAML)
+	require.NoError(t, rerr, "a file rewritten in place with the recorded mtime survives the rollback")
+	assert.Equal(t, foreign, string(got))
+	assert.NoFileExists(t, aMD, "the untouched file this run wrote is rolled back")
+}
+
+// TestInstallCommunityPersonas_WarnsWhenIdentityUnavailable covers row
+// 9530cd0b80802757: a written file whose identity cannot be loaded cannot be
+// rolled back, so the install says so on errOut, naming the path. A
+// binding-only persona has no .md at all, which is not a failure and is not
+// warned about.
+func TestInstallCommunityPersonas_WarnsWhenIdentityUnavailable(t *testing.T) {
+	index := `[
+	  {"name":"a","version":"1.0.0","description":"d","path":"a.yaml"},
+	  {"name":"b","version":"1.0.0","description":"d","path":"b.yaml"}
+	]`
+	dest := t.TempDir()
+	aYAML := filepath.Join(dest, "a.yaml")
+	srv := plantingServer(t,
+		map[string]string{
+			"/index.json": index,
+			"/a.yaml":     communityUnitYAML,
+			"/a.md":       communityUnitMD,
+			"/b.yaml":     communityUnitYAML,
+		},
+		"", func() {},
+	)
+	orig := sameFile
+	t.Cleanup(func() { sameFile = orig })
+	sameFile = func(a, b fs.FileInfo) bool {
+		if a.Name() == "a.yaml" {
+			return false
+		}
+		return orig(a, b)
+	}
+
+	var errOut bytes.Buffer
+	_, err := installCommunityPersonasReport(srv.Client(), srv.URL, dest, []string{"a", "b"}, &bytes.Buffer{}, &errOut)
+	require.NoError(t, err)
+
+	assert.Contains(t, errOut.String(), "warning: ")
+	assert.Contains(t, errOut.String(), aYAML, "the warning names the path it cannot roll back")
+	assert.Contains(t, errOut.String(), errIdentityUnavailable.Error())
+	assert.NotContains(t, errOut.String(), filepath.Join(dest, "a.md"), "a.md's identity loaded")
+	assert.NotContains(t, errOut.String(), filepath.Join(dest, "b.md"), "a binding-only persona's missing .md is not a warning")
+	assert.Equal(t, 1, strings.Count(errOut.String(), "warning: "), errOut.String())
 }
 
 // --- AC 07-01: index-derived community roster (TD-011) ----------------------
@@ -1755,7 +1853,7 @@ func TestLstatIdentity_CapturesIdentityAtCallTime(t *testing.T) {
 	path := filepath.Join(dir, "p.yaml")
 	require.NoError(t, os.WriteFile(path, []byte("ours"), 0o644))
 
-	info, err := lstatIdentity(path)
+	id, err := lstatIdentity(path)
 	require.NoError(t, err)
 
 	tmp := filepath.Join(dir, "p.yaml.foreign")
@@ -1764,8 +1862,39 @@ func TestLstatIdentity_CapturesIdentityAtCallTime(t *testing.T) {
 
 	cur, err := os.Lstat(path)
 	require.NoError(t, err)
-	assert.False(t, os.SameFile(cur, info), "the swapped-in file is not the recorded one")
+	assert.False(t, os.SameFile(cur, id.info), "the swapped-in file is not the recorded one")
+	assert.Equal(t, sha256.Sum256([]byte("ours")), id.sum, "the hash is of the recorded file's content")
 
 	_, err = lstatIdentity(filepath.Join(dir, "missing.yaml"))
 	assert.ErrorIs(t, err, fs.ErrNotExist)
+	assert.NotErrorIs(t, err, errIdentityUnavailable, "a missing file is a plain not-exist")
+}
+
+// TestLstatIdentity_LoadsIdentityBeforeReturn covers row 5aec315905cd48c6: the
+// self-comparison that forces Windows to load the file ID is a no-op elsewhere,
+// so only the sameFile seam shows it runs on the info lstatIdentity returns,
+// before it returns.
+func TestLstatIdentity_LoadsIdentityBeforeReturn(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "p.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("ours"), 0o644))
+
+	orig := sameFile
+	t.Cleanup(func() { sameFile = orig })
+	type call struct{ a, b fs.FileInfo }
+	var calls []call
+	sameFile = func(a, b fs.FileInfo) bool {
+		calls = append(calls, call{a, b})
+		return orig(a, b)
+	}
+
+	id, err := lstatIdentity(path)
+	require.NoError(t, err)
+	sameFile = orig
+
+	assert.Contains(t, calls, call{id.info, id.info}, "the returned info is compared with itself before lstatIdentity returns")
+
+	// A failed load is an error, so the caller does not record the path.
+	sameFile = func(a, b fs.FileInfo) bool { return false }
+	_, err = lstatIdentity(path)
+	assert.ErrorIs(t, err, errIdentityUnavailable)
 }
