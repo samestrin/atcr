@@ -2927,15 +2927,15 @@ var axiCitationPins = map[string]string{
 	"cli/debt_add.go:206-258":                 "func runDebtAdd(cmd *cobra.Command, _ []string) error {",
 	"cli/debt_clean.go:170-203":               "// renderDebtCleanAXI emits {items, summary} as standard TOON, items i",
 	"cli/debt_clean.go:172-199":               "func renderDebtCleanAXI(w io.Writer, doc debtCleanDoc) error {",
-	"cli/debt_dashboard.go:276":               "const exitDrift = 4",
-	"cli/debt_dashboard.go:298-307":           "existing, err := os.ReadFile(resolved)",
+	"cli/debt_dashboard.go:281":               "const exitDrift = 4",
+	"cli/debt_dashboard.go:303-312":           "existing, err := os.ReadFile(resolved)",
 	"cli/debt_filter.go:146-149":              "if recs == nil {",
 	"cli/debt_filter.go:209-230":              "// renderDebtFilterAXI emits the same {items, summary} as standard TOO",
 	"cli/debt_filter.go:212-226":              "func renderDebtFilterAXI(w io.Writer, doc debtFilterDoc) error {",
 	"cli/debt_filter.go:233-249":              "// debtItemAXIRows is the items tabular array debt filter and debt cle",
 	"cli/debt_group.go:276-305":               "// renderDebtGroupAXI emits {groups, ungrouped, summary} as standard T",
 	"cli/debt_group.go:279-301":               "func renderDebtGroupAXI(w io.Writer, doc debtGroupDoc) error {",
-	"cli/debt_report.go:88-89":                "case check:",
+	"cli/debt_report.go:92-93":                "case check:",
 	"cli/debt_resolve.go:215-226":             "// The retired flags fail with guidance, not a bare pflag \"unknown fla",
 	"cli/debt_validate.go:270-290":            "func renderDebtValidateAXI(w interface{ Write([]byte) (int, error) }, ",
 	"cli/home.go:149-188":                     "if axiFromContext(ctx) {",
@@ -3513,14 +3513,15 @@ func splitPendingSubsection(section string) (rest, pending string, ok bool) {
 // every command it names is on the coverage guard's gap list (axiPending), every
 // gap-list command is named, and no unrelated command is claimed as pending.
 // axiPending is the source of truth that docs/axi-audit.md and
-// docs/agentic-consumption.md point at.
-func axiPendingList(section string) []string {
+// docs/agentic-consumption.md point at. pending is the gap list to check against
+// (axiPending, or a test's own).
+func axiPendingList(section string, pending map[string][]string) []string {
 	listed := map[string]bool{}
 	for _, tokens := range atcrInvocations(section, canonicalCommands()) {
 		listed[strings.Join(tokens, " ")] = true
 	}
 	want := map[string]bool{}
-	for _, cmds := range axiPending {
+	for _, cmds := range pending {
 		for _, p := range cmds {
 			want[strings.TrimPrefix(p, "atcr ")] = true
 		}
@@ -3542,10 +3543,10 @@ func axiPendingList(section string) []string {
 
 // readmeAXIListErrors returns guard (c)'s errors for one README body: the
 // Agent consumption command list matches the compiled tree both directions, and
-// the "Not yet TOON" subsection matches axiPending both ways. A missing
-// subsection is an error while axiPending is non-empty, so deleting it cannot
-// pass silently.
-func readmeAXIListErrors(readme string) []string {
+// the "Not yet TOON" subsection matches the gap list both ways. A missing
+// subsection is an error while the gap list is non-empty, so deleting it cannot
+// pass silently. pending is axiPending, or a test's own gap list.
+func readmeAXIListErrors(readme string, pending map[string][]string) []string {
 	section, ok := markdownSection(readme, regexp.MustCompile(`^Agent consumption`))
 	if !ok {
 		return []string{"README.md has no `## Agent consumption` section"}
@@ -3553,11 +3554,11 @@ func readmeAXIListErrors(readme string) []string {
 	listedSection, pendingSection, hasPending := splitPendingSubsection(section)
 	errs, listed, listedReportAXI := axiListForward(listedSection)
 	errs = append(errs, axiListOmissions(listed, listedReportAXI)...)
-	if !hasPending && len(axiPending) > 0 {
+	if !hasPending && len(pending) > 0 {
 		errs = append(errs, "README is missing the \"Not yet TOON\" section while axiPending is non-empty")
 	}
 	if hasPending {
-		errs = append(errs, axiPendingList(pendingSection)...)
+		errs = append(errs, axiPendingList(pendingSection, pending)...)
 	}
 	return errs
 }
@@ -3573,47 +3574,39 @@ func TestReadmeAXICommandListMatchesCompiledTree(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read README.md: %v", err)
 	}
-	for _, e := range readmeAXIListErrors(string(b)) {
+	for _, e := range readmeAXIListErrors(string(b), axiPending) {
 		t.Errorf("%s", e)
 	}
 }
 
 // TestReadmeAXICommandListRequiresPendingSection is the mutation test for the
-// guard against silent drift: deleting the real "Not yet TOON" section from a
-// copy of README must fail the guard while axiPending is non-empty.
+// guard against silent drift, both ways. Epic 165.2.1 T4 emptied axiPending and
+// removed the README's "Not yet TOON" section, so the test supplies its own gap
+// list: a non-empty one with no section in the README fails, and a section
+// naming a command while the gap list is empty fails too.
 func TestReadmeAXICommandListRequiresPendingSection(t *testing.T) {
 	root := repoRootDir(t)
 	b, err := os.ReadFile(filepath.Join(root, "README.md"))
 	require.NoError(t, err)
 	readme := string(b)
-	require.Empty(t, readmeAXIListErrors(readme))
+	require.Empty(t, readmeAXIListErrors(readme, axiPending))
 
 	section, ok := markdownSection(readme, regexp.MustCompile(`^Agent consumption`))
 	require.True(t, ok)
 	_, _, has := splitPendingSubsection(section)
-	require.True(t, has, "README must have the pending section")
+	require.False(t, has, "the README's pending section left with the last gap-list entry")
 
-	rePending := regexp.MustCompile(`^### Not yet TOON`)
-	var kept []string
-	skipping := false
-	for _, ln := range strings.Split(section, "\n") {
-		if rePending.MatchString(ln) {
-			skipping = true
-			continue
-		}
-		if skipping && strings.HasPrefix(ln, "### ") {
-			skipping = false
-		}
-		if !skipping {
-			kept = append(kept, ln)
-		}
-	}
-	trimmedSection := strings.Join(kept, "\n")
-	require.NotEqual(t, section, trimmedSection, "the pending section must be removable")
-	trimmed := strings.Replace(readme, section, trimmedSection, 1)
-	errs := readmeAXIListErrors(trimmed)
+	gap := map[string][]string{"test group": {"atcr debt import"}}
+	errs := readmeAXIListErrors(readme, gap)
 	require.NotEmpty(t, errs)
 	require.Contains(t, strings.Join(errs, "\n"), "missing the \"Not yet TOON\" section")
+
+	withSection := strings.Replace(readme, section,
+		section+"\n### Not yet TOON (epic 165.2.1)\n\n- `atcr debt import`\n", 1)
+	errs = readmeAXIListErrors(withSection, axiPending)
+	require.NotEmpty(t, errs)
+	require.Contains(t, strings.Join(errs, "\n"), "not on the axiPending gap list")
+	require.Empty(t, readmeAXIListErrors(withSection, gap))
 }
 
 // TestSplitPendingSubsection pins the splitter both ways: the pending body is
@@ -3636,31 +3629,33 @@ func TestSplitPendingSubsection(t *testing.T) {
 	require.Empty(t, pending)
 }
 
-// TestAXIPendingListValidation is the both-ways test for the pending list: the
-// real axiPending gap list passes verbatim, while a missing command, an extra
-// command and a command that already has an AXI mode each fail.
+// TestAXIPendingListValidation is the both-ways test for the pending list: a
+// gap list passes verbatim, while a missing command and an extra command each
+// fail. axiPending is empty since epic 165.2.1 T4, so the test brings its own.
 func TestAXIPendingListValidation(t *testing.T) {
+	gap := map[string][]string{"test group": {"atcr debt import", "atcr debt compact"}}
 	var lines []string
-	for _, cmds := range axiPending {
+	for _, cmds := range gap {
 		for _, p := range cmds {
 			lines = append(lines, "- `"+p+"`")
 		}
 	}
 	slices.Sort(lines)
-	require.Empty(t, axiPendingList(strings.Join(lines, "\n")))
+	require.Empty(t, axiPendingList(strings.Join(lines, "\n"), gap))
 
 	missing := strings.Join(lines[1:], "\n")
-	errs := axiPendingList(missing)
+	errs := axiPendingList(missing, gap)
 	require.NotEmpty(t, errs)
 	require.Contains(t, strings.Join(errs, "\n"), "README `Not yet TOON` section omits it")
 
 	extra := strings.Join(append(lines, "- `atcr doctor`"), "\n")
-	errs = axiPendingList(extra)
+	errs = axiPendingList(extra, gap)
 	require.NotEmpty(t, errs)
 	require.Contains(t, strings.Join(errs, "\n"), "not on the axiPending gap list")
 
-	errs = axiPendingList("")
-	require.NotEmpty(t, errs, "an empty pending section must not pass when axiPending is non-empty")
+	errs = axiPendingList("", gap)
+	require.NotEmpty(t, errs, "an empty pending section must not pass when the gap list is non-empty")
+	require.Empty(t, axiPendingList("", axiPending), "an empty section matches the empty gap list")
 }
 
 // TestFileLineCitationValidation is the both-ways test for guard (a)'s
@@ -3808,15 +3803,23 @@ func TestAXIListForwardValidation(t *testing.T) {
 		name    string
 		section string
 		want    string
+		// lift is a written exception the case removes for its run: since epic
+		// 165.2.1 T4 every visible command has an AXI mode or an exception, so
+		// "no AXI mode" needs one lifted.
+		lift string
 	}{
-		{"command without the flag", "- `atcr init --axi`\n", "does not register --axi"},
-		{"flag is local, not inherited", "- `atcr config --axi`\n", "does not register --axi"},
-		{"unknown command", "- `atcr frobnicate --axi`\n", "not a real command"},
-		{"no axi mode", "- `atcr debt import`\n", "no AXI mode and no written exception"},
-		{"format route on a command without --format", "- `atcr review --format axi`\n", "no --format flag"},
-		{"empty list", "Available on: nothing yet.\n", "lists no `atcr ...` invocations"},
+		{"command without the flag", "- `atcr init --axi`\n", "does not register --axi", ""},
+		{"flag is local, not inherited", "- `atcr config --axi`\n", "does not register --axi", ""},
+		{"unknown command", "- `atcr frobnicate --axi`\n", "not a real command", ""},
+		{"no axi mode", "- `atcr range`\n", "no AXI mode and no written exception", "atcr range"},
+		{"format route on a command without --format", "- `atcr review --format axi`\n", "no --format flag", ""},
+		{"empty list", "Available on: nothing yet.\n", "lists no `atcr ...` invocations", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			if reason, ok := axiExceptions[tc.lift]; ok {
+				delete(axiExceptions, tc.lift)
+				t.Cleanup(func() { axiExceptions[tc.lift] = reason })
+			}
 			errs, _, _ := axiListForward(tc.section)
 			require.NotEmpty(t, errs)
 			require.Contains(t, strings.Join(errs, "\n"), tc.want)

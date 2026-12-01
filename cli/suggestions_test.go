@@ -101,6 +101,22 @@ func TestSuggestions_RenderEveryRegistryTemplate(t *testing.T) {
 		suggestGithub:         {"atcr report"},
 		suggestDiffSmell:      {"atcr review"},
 		suggestDiffSmellFound: {"atcr diff-smell --json"},
+		// debt maintenance: epic 165.2.1 T4 (cli/axi_help_debtmaint.go).
+		suggestDebtImport:             {"atcr debt list"},
+		suggestDebtImportDryRun:       {"atcr debt import <README>"},
+		suggestDebtSyncOutcomes:       {"atcr debt sync-outcomes --report"},
+		suggestDebtSyncOutcomesReport: {"atcr debt sync-outcomes --td <README>"},
+		suggestDebtCompact:            {"atcr debt list"},
+		suggestDebtCompactDryRun:      {"atcr debt compact"},
+		suggestDebtConvert:            {"atcr debt list"},
+		suggestDebtConvertDryRun:      {"atcr debt convert"},
+		suggestDebtBackfill:           {"atcr debt list"},
+		suggestDebtBackfillDryRun:     {"atcr debt backfill-justifications"},
+		suggestDebtRecluster:          {"atcr debt list"},
+		suggestDebtReport:             {"atcr debt report --check --output <file>"},
+		suggestDebtReportCheck:        {"atcr debt list"},
+		suggestDebtDashboard:          {"atcr debt dashboard --check --output <file>"},
+		suggestDebtDashboardCheck:     {"atcr debt list"},
 		// Epic 165.2 T2: the diagnostics group registers its keys from
 		// cli/axi_help_diagnostics.go; none carries flags or gates on state,
 		// so each renders the same under any invocation.

@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/spf13/cobra"
+	toon "github.com/toon-format/toon-go"
 
 	"github.com/samestrin/atcr/internal/localdebt"
 )
@@ -44,7 +45,9 @@ func newDebtConvertCmdWith(fns debtConvertFuncs) *cobra.Command {
 	}
 	addDebtStoreFlag(cmd)
 	cmd.Flags().Bool("dry-run", false, "report what would be converted without changing the store")
-	return cmd
+	// AXI-capable (epic 165.2.1 T4): the agent path prints the conversion's
+	// counts and the files left in place as TOON.
+	return markAXIDefault(cmd)
 }
 
 func runDebtConvert(cmd *cobra.Command, fns debtConvertFuncs) error {
@@ -73,6 +76,9 @@ func runDebtConvert(cmd *cobra.Command, fns debtConvertFuncs) error {
 			_, _ = fmt.Fprintln(errOut, optedInLine)
 		}
 		return fmt.Errorf("convert: %w", err)
+	}
+	if axiFromContext(cmd.Context()) {
+		return writeDebtConvertAXI(cmd, res, dryRun)
 	}
 	out := cmd.OutOrStdout()
 
@@ -113,6 +119,35 @@ func runDebtConvert(cmd *cobra.Command, fns debtConvertFuncs) error {
 		_, _ = fmt.Fprintln(out, "Dry run: the store was not modified.")
 	}
 	return nil
+}
+
+// writeDebtConvertAXI is the agent-path result: store_found, records, shards
+// (how many month shards converted), folded_items (the effective records, the
+// same before and after; "items" is the result's row key), resumed and opted_in,
+// then one row per file left in place with its reason. A conversion that left
+// no file behind is the definitive empty state.
+func writeDebtConvertAXI(cmd *cobra.Command, res localdebt.ConvertResult, dryRun bool) error {
+	summary := []toon.Field{
+		{Key: "store_found", Value: res.StoreFound},
+		{Key: "records", Value: res.Records},
+		{Key: "shards", Value: len(res.Shards)},
+		{Key: "kept", Value: len(res.Kept)},
+		{Key: "folded_items", Value: res.Items},
+		{Key: "resumed", Value: res.Resumed},
+		{Key: "opted_in", Value: res.OptedIn},
+	}
+	if dryRun {
+		summary = append(summary, toon.Field{Key: "dry_run", Value: true})
+	}
+	items := make([]toon.Object, 0, len(res.Kept))
+	for _, k := range res.Kept {
+		items = append(items, toon.NewObject(
+			toon.Field{Key: "file", Value: k.Name},
+			toon.Field{Key: "reason", Value: k.Reason},
+		))
+	}
+	return writeDebtMaintResult(cmd, debtDryRunKey(dryRun, suggestDebtConvert, suggestDebtConvertDryRun),
+		axiResult{Summary: summary, List: true, Items: items})
 }
 
 const (

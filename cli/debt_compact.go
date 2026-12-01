@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/spf13/cobra"
+	toon "github.com/toon-format/toon-go"
 
 	"github.com/samestrin/atcr/internal/localdebt"
 )
@@ -25,7 +26,9 @@ func newDebtCompactCmd() *cobra.Command {
 	}
 	addDebtStoreFlag(cmd)
 	cmd.Flags().Bool("dry-run", false, "report what would be dropped without rewriting the store")
-	return cmd
+	// AXI-capable (epic 165.2.1 T4): the agent path prints the compaction's
+	// counts as TOON; the human sentences are unchanged.
+	return markAXIDefault(cmd)
 }
 
 func runDebtCompact(cmd *cobra.Command, _ []string) error {
@@ -43,6 +46,9 @@ func runDebtCompact(cmd *cobra.Command, _ []string) error {
 	res, err := compact(dir, opts)
 	if err != nil {
 		return fmt.Errorf("compact: %w", err)
+	}
+	if axiFromContext(cmd.Context()) {
+		return writeDebtCompactAXI(cmd, res, dryRun)
 	}
 
 	// The three no-op shapes are distinguished by the two counts, not by
@@ -105,6 +111,28 @@ func runDebtCompact(cmd *cobra.Command, _ []string) error {
 	reportPreservedRecords(cmd, res)
 	reportEventRecords(cmd, res)
 	return nil
+}
+
+// writeDebtCompactAXI is the agent-path result: every CompactResult counter,
+// zeros included, so each of the human no-op sentences is readable from the
+// counts alone (no store is store_found: false; an event-only store is
+// event_records equal to records_before). The malformed lines' warnings went to
+// stderr as they were read.
+func writeDebtCompactAXI(cmd *cobra.Command, res localdebt.CompactResult, dryRun bool) error {
+	summary := []toon.Field{
+		{Key: "store_found", Value: res.StoreFound},
+		{Key: "records_before", Value: res.RecordsBefore},
+		{Key: "records_after", Value: res.RecordsAfter},
+		{Key: "dropped", Value: res.Dropped},
+		{Key: "preserved", Value: res.Preserved},
+		{Key: "event_records", Value: res.EventRecords},
+		{Key: "malformed", Value: res.Malformed},
+	}
+	if dryRun {
+		summary = append(summary, toon.Field{Key: "dry_run", Value: true})
+	}
+	return writeDebtMaintResult(cmd, debtDryRunKey(dryRun, suggestDebtCompact, suggestDebtCompactDryRun),
+		axiResult{Summary: summary})
 }
 
 // reportMalformedLines names the unreadable lines the rewrite drops, so a fold

@@ -28,11 +28,11 @@ var axiExceptions = map[string]string{
 	"atcr personas":  "4: a group that prints cobra help",
 	// 5 (quickstart's interactive prompts) is a path, not a command: quickstart
 	// itself is on the gap list.
-	"atcr debt report":    "6: a Markdown document; the document is the product",
-	"atcr debt dashboard": "6: an HTML/Markdown document; the document is the product",
-	"atcr dedupe":         "its {merged, summary} JSON is the protocol (--json defaults to true); no TOON mode (epic 165.2.1 T3)",
-	"atcr range":          "7: always prints the resolution JSON the skill pre-flight reads",
-	"atcr version":        "prints the bare version string, the same in both modes (epic 165 T3)",
+	// debt report and debt dashboard left this list in epic 165.2.1 T4: their
+	// document stays byte-identical on stdout and --output prints a receipt.
+	"atcr dedupe":  "its {merged, summary} JSON is the protocol (--json defaults to true); no TOON mode (epic 165.2.1 T3)",
+	"atcr range":   "7: always prints the resolution JSON the skill pre-flight reads",
+	"atcr version": "prints the bare version string, the same in both modes (epic 165 T3)",
 }
 
 // axiCoverageViolations returns one message per command in root's tree that

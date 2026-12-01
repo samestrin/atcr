@@ -9,6 +9,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/spf13/cobra"
+	toon "github.com/toon-format/toon-go"
 
 	"github.com/samestrin/atcr/internal/localdebt"
 )
@@ -45,7 +46,9 @@ func newDebtSyncOutcomesCmd() *cobra.Command {
 	addDebtStoreFlag(cmd)
 	cmd.Flags().String("td", "", "path to the technical-debt README to read outcomes from")
 	cmd.Flags().Bool("report", false, "print per-persona counted terminal outcomes and the gate status (read-only)")
-	return cmd
+	// AXI-capable (epic 165.2.1 T4): the agent path prints the sync's counts and
+	// rows, or --report's persona rows and gate state, as TOON.
+	return markAXIDefault(cmd)
 }
 
 func runDebtSyncOutcomes(cmd *cobra.Command, _ []string) error {
@@ -59,6 +62,9 @@ func runDebtSyncOutcomes(cmd *cobra.Command, _ []string) error {
 	case report && td != "":
 		return usageError(fmt.Errorf("--report is read-only and cannot be combined with --td; run the sync, then the report"))
 	case report:
+		if axiFromContext(cmd.Context()) {
+			return reportDebtGateAXI(cmd, dir)
+		}
 		return reportDebtGate(cmd.OutOrStdout(), dir)
 	case td == "":
 		return usageError(fmt.Errorf("atcr debt sync-outcomes requires --td <README> (or --report)"))
@@ -187,6 +193,9 @@ func syncDebtOutcomes(cmd *cobra.Command, dir, td string, rows []localdebt.TDRow
 		marked = append(marked, fmt.Sprintf("  recorded debt:%s %s (line %d)", id, w.status, w.lines[0]))
 	}
 
+	if axiFromContext(cmd.Context()) {
+		return writeSyncOutcomesAXI(cmd, appended, unchanged, untokened, marked, skips)
+	}
 	_, _ = fmt.Fprintf(out, "synced %s into %s: appended %d, already recorded %d, skipped %d\n",
 		td, dir, appended, unchanged, len(skips)+untokened)
 	for _, m := range marked {
@@ -199,6 +208,38 @@ func syncDebtOutcomes(cmd *cobra.Command, dir, td string, rows []localdebt.TDRow
 		_, _ = fmt.Fprintf(out, "  skip %d row(s) carry no debt:<id> token\n", untokened)
 	}
 	return nil
+}
+
+// writeSyncOutcomesAXI is the sync's agent-path result: appended, already
+// (recorded before this run) and skipped, then one row per recorded or skipped
+// row in the order the human report lists them. A README with no tokened row is
+// the definitive empty state.
+func writeSyncOutcomesAXI(cmd *cobra.Command, appended, already, untokened int, marked, skips []string) error {
+	items := make([]toon.Object, 0, len(marked)+len(skips)+1)
+	row := func(result, detail string) {
+		items = append(items, toon.NewObject(
+			toon.Field{Key: "result", Value: result},
+			toon.Field{Key: "detail", Value: detail},
+		))
+	}
+	for _, m := range marked {
+		row("recorded", strings.TrimPrefix(strings.TrimSpace(m), "recorded "))
+	}
+	for _, sk := range skips {
+		row("skipped", sk)
+	}
+	if untokened > 0 {
+		row("skipped", fmt.Sprintf("%d row(s) carry no debt:<id> token", untokened))
+	}
+	return writeDebtMaintResult(cmd, suggestDebtSyncOutcomes, axiResult{
+		Summary: []toon.Field{
+			{Key: "appended", Value: appended},
+			{Key: "already", Value: already},
+			{Key: "skipped", Value: len(skips) + untokened},
+		},
+		List:  true,
+		Items: items,
+	})
 }
 
 // syncReason is the --reason a synced record carries. resolved needs none (the
@@ -257,9 +298,81 @@ type personaOutcomes struct {
 // GroundTruthLookup key convention (internal/scorecard/trust.go), so case
 // variants of one persona count as one.
 func reportDebtGate(w io.Writer, dir string) error {
+	ps, err := debtGateOutcomes(dir)
+	if err != nil {
+		return err
+	}
+
+	_, _ = fmt.Fprintf(w, "Counted terminal outcomes per persona in %s:\n", dir)
+	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
+	_, _ = fmt.Fprintln(tw, "PERSONA\tOUTCOMES\tRESOLVED\tWONTFIX\tUNREPRODUCIBLE\tATTEMPTS-EXHAUSTED")
+	for _, p := range ps {
+		_, _ = fmt.Fprintf(tw, "%s\t%d\t%d\t%d\t%d\t%d\n",
+			cell(p.persona), p.total, p.resolved, p.wontfix, p.unreproducible, p.attemptsExhausted)
+	}
+	if err := tw.Flush(); err != nil {
+		return err
+	}
+	atFloor := personasAtGateFloor(ps)
+	if atFloor >= gateMinPersonas {
+		_, err = fmt.Fprintf(w, "GATE MET: %d personas at %d (need %d)\n", atFloor, gateMinOutcomes, gateMinPersonas)
+	} else {
+		_, err = fmt.Fprintf(w, "GATE NOT MET: %d of %d personas at %d\n", atFloor, gateMinPersonas, gateMinOutcomes)
+	}
+	return err
+}
+
+// reportDebtGateAXI is --report's agent-path result: the gate state (met, the
+// personas at the floor, the floor and how many personas it needs), then one
+// row per persona. It is read-only and ok: true whether or not the gate is met,
+// as --report exits 0 either way. A store with no terminal outcome is the
+// definitive empty state.
+func reportDebtGateAXI(cmd *cobra.Command, dir string) error {
+	ps, err := debtGateOutcomes(dir)
+	if err != nil {
+		return err
+	}
+	items := make([]toon.Object, 0, len(ps))
+	for _, p := range ps {
+		items = append(items, toon.NewObject(
+			toon.Field{Key: "persona", Value: p.persona},
+			toon.Field{Key: "outcomes", Value: p.total},
+			toon.Field{Key: "resolved", Value: p.resolved},
+			toon.Field{Key: "wontfix", Value: p.wontfix},
+			toon.Field{Key: "unreproducible", Value: p.unreproducible},
+			toon.Field{Key: "attempts_exhausted", Value: p.attemptsExhausted},
+		))
+	}
+	atFloor := personasAtGateFloor(ps)
+	return writeDebtMaintResult(cmd, suggestDebtSyncOutcomesReport, axiResult{
+		Summary: []toon.Field{
+			{Key: "gate_met", Value: atFloor >= gateMinPersonas},
+			{Key: "personas_at_floor", Value: atFloor},
+			{Key: "personas_needed", Value: gateMinPersonas},
+			{Key: "min_outcomes", Value: gateMinOutcomes},
+		},
+		List:  true,
+		Items: items,
+	})
+}
+
+// personasAtGateFloor counts the personas with at least gateMinOutcomes.
+func personasAtGateFloor(ps []*personaOutcomes) int {
+	n := 0
+	for _, p := range ps {
+		if p.total >= gateMinOutcomes {
+			n++
+		}
+	}
+	return n
+}
+
+// debtGateOutcomes reads the store's counted terminal outcomes per persona,
+// most outcomes first, then by persona.
+func debtGateOutcomes(dir string) ([]*personaOutcomes, error) {
 	records, err := localdebt.ReadAll(dir, localdebt.ReadOpts{Writer: io.Discard})
 	if err != nil {
-		return fmt.Errorf("atcr debt sync-outcomes: failed to read local debt store: %w", err)
+		return nil, fmt.Errorf("atcr debt sync-outcomes: failed to read local debt store: %w", err)
 	}
 	byPersona := map[string]*personaOutcomes{}
 	for _, row := range localdebt.AggregateQualitySignal(records) {
@@ -285,25 +398,5 @@ func reportDebtGate(w io.Writer, dir string) error {
 		}
 		return ps[i].persona < ps[j].persona
 	})
-
-	_, _ = fmt.Fprintf(w, "Counted terminal outcomes per persona in %s:\n", dir)
-	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "PERSONA\tOUTCOMES\tRESOLVED\tWONTFIX\tUNREPRODUCIBLE\tATTEMPTS-EXHAUSTED")
-	atFloor := 0
-	for _, p := range ps {
-		if p.total >= gateMinOutcomes {
-			atFloor++
-		}
-		_, _ = fmt.Fprintf(tw, "%s\t%d\t%d\t%d\t%d\t%d\n",
-			cell(p.persona), p.total, p.resolved, p.wontfix, p.unreproducible, p.attemptsExhausted)
-	}
-	if err := tw.Flush(); err != nil {
-		return err
-	}
-	if atFloor >= gateMinPersonas {
-		_, err = fmt.Fprintf(w, "GATE MET: %d personas at %d (need %d)\n", atFloor, gateMinOutcomes, gateMinPersonas)
-	} else {
-		_, err = fmt.Fprintf(w, "GATE NOT MET: %d of %d personas at %d\n", atFloor, gateMinPersonas, gateMinOutcomes)
-	}
-	return err
+	return ps, nil
 }

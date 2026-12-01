@@ -4,16 +4,6 @@ package cli
 // visible commands that print text when piped and have a task scheduled to give
 // them a TOON mode (epics 165.2 and 165.2.1). One entry per group, so the task
 // that covers a group deletes its own entry and no two tasks edit one line.
-// 165.2.1 T5 leaves the map empty.
-var axiPending = map[string][]string{
-	// debt maintenance: epic 165.2.1 T4 (debt report and debt dashboard are
-	// written exceptions).
-	"debt maintenance": {
-		"atcr debt import",
-		"atcr debt sync-outcomes",
-		"atcr debt compact",
-		"atcr debt convert",
-		"atcr debt backfill-justifications",
-		"atcr debt recluster",
-	},
-}
+// Epic 165.2.1 T4 deleted the last entry (debt maintenance), so every visible
+// command now has an AXI mode or is a written exception.
+var axiPending = map[string][]string{}

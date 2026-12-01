@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	toon "github.com/toon-format/toon-go"
 
 	"github.com/samestrin/atcr/internal/gitexec"
 	"github.com/samestrin/atcr/internal/localdebt"
@@ -47,7 +48,9 @@ func newDebtImportCmd() *cobra.Command {
 	}
 	addDebtStoreFlag(cmd)
 	cmd.Flags().Bool("dry-run", false, "report what would be imported without changing the store")
-	return cmd
+	// AXI-capable (epic 165.2.1 T4): the agent path prints the counts and the
+	// rows not imported as written as TOON; the human report is unchanged.
+	return markAXIDefault(cmd)
 }
 
 // debtImportRow is one parsed item row and what the import made of it.
@@ -108,6 +111,9 @@ func runDebtImport(cmd *cobra.Command, args []string) error {
 			}
 			written++
 		}
+	}
+	if axiFromContext(cmd.Context()) {
+		return writeDebtImportAXI(cmd, plan, len(items), len(pending), written, dryRun)
 	}
 	writeDebtImportReport(cmd.OutOrStdout(), plan, len(items), len(pending), written, dryRun)
 	return nil
@@ -351,6 +357,43 @@ func storedImportKeys(dir string, diag io.Writer) (map[string]bool, error) {
 		have[importKey(r)] = true
 	}
 	return have, nil
+}
+
+// writeDebtImportAXI is the agent-path result: read, imported, merged,
+// rejected and written (on a dry run, would_write instead of written), then one
+// row per merged or rejected row, the rows the store did not take as written.
+// A table whose every row imported is the definitive empty state.
+func writeDebtImportAXI(cmd *cobra.Command, plan debtImportPlan, parsed, pending, written int, dryRun bool) error {
+	summary := []toon.Field{
+		{Key: "read", Value: parsed},
+		{Key: "imported", Value: len(plan.Imported)},
+		{Key: "merged", Value: len(plan.Merged)},
+		{Key: "rejected", Value: len(plan.Rejected)},
+	}
+	if dryRun {
+		summary = append(summary,
+			toon.Field{Key: "dry_run", Value: true},
+			toon.Field{Key: "would_write", Value: pending})
+	} else {
+		summary = append(summary, toon.Field{Key: "written", Value: written})
+	}
+	items := make([]toon.Object, 0, len(plan.Merged)+len(plan.Rejected))
+	for _, row := range plan.Merged {
+		items = append(items, toon.NewObject(
+			toon.Field{Key: "line", Value: row.Item.Line},
+			toon.Field{Key: "outcome", Value: "merged"},
+			toon.Field{Key: "detail", Value: fmt.Sprintf("id %s, kept line %d", row.Record.ID, row.KeptLine)},
+		))
+	}
+	for _, row := range plan.Rejected {
+		items = append(items, toon.NewObject(
+			toon.Field{Key: "line", Value: row.Item.Line},
+			toon.Field{Key: "outcome", Value: "rejected"},
+			toon.Field{Key: "detail", Value: sanitizeCell(row.Reason)},
+		))
+	}
+	return writeDebtMaintResult(cmd, debtDryRunKey(dryRun, suggestDebtImport, suggestDebtImportDryRun),
+		axiResult{Summary: summary, List: true, Items: items})
 }
 
 // writeDebtImportReport prints the counts, then each merged and rejected row.

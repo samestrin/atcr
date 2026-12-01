@@ -33,9 +33,8 @@ pagination/truncation, and the stdout/stderr isolation guarantee.
    output stays the default.
 
 Only commands with an AXI rendering follow this mode; the others keep their text
-or JSON output. Those are either the deliberate [Written
-exceptions](#written-exceptions) or the [Not yet TOON](#not-yet-toon-epic-16521)
-commands that part 2 (epic 165.2.1) has not migrated yet. Every command in the
+or JSON output: the deliberate [Written exceptions](#written-exceptions). Every
+command in the
 [Invocation](#invocation) table below has an AXI rendering and takes this
 default on the agent path. `--axi` remains supported for a script
 that wants AXI on a terminal, and `--human` or `ATCR_FORMAT=text` brings the
@@ -68,6 +67,13 @@ These commands have an AXI rendering:
 | `atcr debt resolve` | default on the agent path; no `--axi` flag | `{ok, store, count, items[id,severity,file,line]}` for the worklist; `{ok, id, status, changed}` for a resolution |
 | `atcr debt lock`, `atcr debt unlock` | default on the agent path; no `--axi` flag | `{ok, count, items[id,holder]}` |
 | `atcr debt locks` | default on the agent path; no `--axi` flag | `{ok, older_than, count, items[id,holder,locked_at,status,flags]}` |
+| `atcr debt import` | default on the agent path; no `--axi` flag | `{ok, read, imported, merged, rejected, written, count, items[line,outcome,detail]}`: the rows merged or rejected; `--dry-run` prints `dry_run` and `would_write` instead of `written` |
+| `atcr debt sync-outcomes` | default on the agent path; no `--axi` flag | `{ok, appended, already, skipped, count, items[result,detail]}`; `--report` prints `{ok, gate_met, personas_at_floor, personas_needed, min_outcomes, count, items[persona,outcomes,resolved,wontfix,unreproducible,attempts_exhausted]}` |
+| `atcr debt compact` | default on the agent path; no `--axi` flag | `{ok, store_found, records_before, records_after, dropped, preserved, event_records, malformed}`, plus `dry_run` |
+| `atcr debt convert` | default on the agent path; no `--axi` flag | `{ok, store_found, records, shards, kept, folded_items, resumed, opted_in, count, items[file,reason]}`: the files left in place, plus `dry_run` |
+| `atcr debt backfill-justifications` | default on the agent path; no `--axi` flag | every counter of the human line (`scanned`, `rewritten`, `rewritten_lines`, `unchanged`, `unresolved` and its split, `ambiguous`, the skips), then `count, items[locator,id]` for the lines written; `--dry-run` adds `before` and `after` |
+| `atcr debt recluster` | default on the agent path; no `--axi` flag | `{ok, kind, id}`, plus `with` when given |
+| `atcr debt report`, `atcr debt dashboard` | the Markdown (or the dashboard's `--json`) on stdout in every mode | with `--output`, a receipt `{ok, output, bytes}` (the report adds `records`); a passing `--check` adds `up_to_date: true` |
 | `atcr doctor` | default on the agent path; no `--axi` flag | `{ok, count, items[name,status,latency_ms]}`; a failing endpoint is `ok: false` and its `help[]` points at `atcr doctor --human` |
 | `atcr history` | default on the agent path; no `--axi` flag | `{ok, window, total, count, items[...]}`, or `count: 0` with a `help[]` line |
 | `atcr ignore` | default on the agent path; no `--axi` flag | `{ok, id, rule_file, action}`; `action` names an added rule or an existing one |
@@ -96,8 +102,6 @@ no flag of its own.
 
 These commands have no TOON rendering and none is planned. Each exception has a
 reason, and the full command list that does default to TOON is the table above.
-This is not the whole set of commands that print text when piped: the part-2
-commands below are not migrated yet either.
 
 - `atcr completion` — cobra's shell-script generator; the script is the output.
 - `atcr help` and `--help` — cobra help text; the AXI answer to "what can I do"
@@ -111,30 +115,14 @@ commands below are not migrated yet either.
 - `atcr version` — prints the bare version string in both modes.
 - `atcr dedupe` — its `{merged, summary}` JSON is the protocol (`--json`
   defaults to true), so it gets no TOON mode.
-- Document-producing output — `atcr report --format md|sarif|checklist`,
-  `atcr debt report` and `atcr debt dashboard`: the document is the product and
-  has its own schema (SARIF, Markdown); a TOON wrapper would break its
-  consumers. They gain a TOON receipt only where they write a file.
-  (`atcr benchmark run`, `atcr benchmark export` and `atcr leaderboard export`
-  left this list in epic 165.2.1 T2: their JSON document stays byte-identical on
-  stdout, and `--output` prints a TOON receipt.)
+- Document-producing output — `atcr report --format md|sarif|checklist`: the
+  document is the product and has its own schema (SARIF, Markdown); a TOON
+  wrapper would break its consumers. (`atcr benchmark run`, `atcr benchmark
+  export` and `atcr leaderboard export` left this list in epic 165.2.1 T2, and
+  `atcr debt report` and `atcr debt dashboard` in T4: their document stays
+  byte-identical on stdout, and `--output` prints a TOON receipt.)
 - Group commands with no output of their own — `atcr benchmark`, `atcr config`,
   `atcr debt` and `atcr personas` print cobra help when run bare.
-
-### Not yet TOON (epic 165.2.1)
-
-These commands still print their text output when piped, exactly as they did
-before epic 165.2, because part 2 (epic 165.2.1) covers them. They are not
-written exceptions — they are scheduled work, tracked by the gap list
-`axiPending` in `cli/axi_pending_test.go` — so an agent that needs structured
-output from one of them must parse the text until that part lands:
-
-- `atcr personas`: `list`, `search`, `install`, `remove`, `test`, `submit`,
-  `upgrade`
-- `atcr debt`: `import`, `sync-outcomes`, `compact`, `convert`,
-  `backfill-justifications`, `recluster`
-
-Epic 165.2.1 removes this section and moves each command into the table above.
 
 ### Standard TOON and the legacy pipe fallback
 

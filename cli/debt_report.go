@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	toon "github.com/toon-format/toon-go"
 
 	"github.com/samestrin/atcr/internal/localdebt"
 	"github.com/samestrin/atcr/internal/log"
@@ -47,7 +48,9 @@ func newDebtReportCmd() *cobra.Command {
 	cmd.Flags().String("format", "md", "output format; md is the only one")
 	cmd.Flags().String("output", "", "write to a file instead of stdout")
 	cmd.Flags().Bool("check", false, "assert the file at --output matches freshly generated output, exiting non-zero on drift (an assertion against drift, not a --dry-run-style preview)")
-	return cmd
+	// AXI-capable (epic 165.2.1 T4): the Markdown stays byte-identical on stdout
+	// in every mode; only --output (and --check) print a TOON receipt.
+	return markAXIDefault(cmd)
 }
 
 func runDebtReport(cmd *cobra.Command, _ []string) error {
@@ -82,7 +85,8 @@ func runDebtReport(cmd *cobra.Command, _ []string) error {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("read local debt store: %w", localdebt.RedactPathErr(err))
 	}
-	content := renderDebtReport(localdebt.FoldRecords(recs))
+	folded := localdebt.FoldRecords(recs)
+	content := renderDebtReport(folded)
 
 	switch {
 	case check:
@@ -97,7 +101,8 @@ func runDebtReport(cmd *cobra.Command, _ []string) error {
 		if err := writeGeneratedFile(outputPath, content, debtReportGeneratedMarker, "atcr debt report"); err != nil {
 			return usageError(fmt.Errorf("failed to write report to %q: %w", out, localdebt.RedactPathErr(err)))
 		}
-		return nil
+		return writeDebtFileReceipt(cmd, suggestDebtReport, out, content,
+			toon.Field{Key: "records", Value: len(folded)})
 	}
 }
 
