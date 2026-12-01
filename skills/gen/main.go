@@ -63,6 +63,7 @@ var routeNotes = map[string]string{
 	"debt":           "`atcr debt resolve` lists and marks-resolved the public `.atcr/`-scoped local store, and autonomously fixes its items through the RED→GREEN→ADVERSARIAL→REFACTOR cycle — load the sibling `debt-resolve.md` on demand for that route",
 	"ignore":         "`atcr ignore <finding-id> --reason <why>` appends the rule",
 	"skill":          "`atcr skill export [--harness <name>] [--user] [--dest <path>] [--force]` writes the skill directory to your harness's skills location. If the destination exists and is not empty, the command exits 2 — surface its message and ask the user before re-running with `--force`, and report any stale-file warning it prints on stderr",
+	"setup":          "the hook runs `atcr --axi` at session start: `atcr setup [--project] [--dry-run] [--uninstall]`. It writes into the user's agent settings, so run `--dry-run` first and show the user the file list before applying",
 	"config":         "`atcr config set <telemetry|quality_signal> <true|false>` toggles the anonymous usage-ping opt-out or the community quality-signal opt-in",
 }
 

@@ -439,3 +439,85 @@ func TestSetup_CommandPrintsReceipt(t *testing.T) {
 	code, _, stderr = execPiped(t, "setup", "--target", "bogus")
 	assert.Equal(t, exitUsage, code, "stderr: %s", stderr)
 }
+
+// A HOME that is itself a symlink (macOS's /var -> /private/var temp dirs,
+// a home on another volume) is not an agent dir: only the paths from the
+// agent dir down are refused when linked.
+func TestSetup_SymlinkedHomeIsNotRefused(t *testing.T) {
+	isolate(t)
+	real := t.TempDir()
+	link := filepath.Join(t.TempDir(), "home")
+	require.NoError(t, os.Symlink(real, link))
+	t.Setenv("HOME", link)
+
+	runSetupT(t, setupOptions{})
+	assert.FileExists(t, filepath.Join(real, ".claude", "settings.json"))
+	runSetupT(t, setupOptions{uninstall: true})
+	assert.NoDirExists(t, filepath.Join(real, ".claude"))
+}
+
+func TestSetup_KeepsOddlyShapedSessionStartGroups(t *testing.T) {
+	home := setupHome(t)
+	settings := filepath.Join(home, ".claude", "settings.json")
+	require.NoError(t, os.MkdirAll(filepath.Dir(settings), 0o755))
+	// A group that is not an object, one whose hooks is not a list, and an
+	// entry with no command are the user's: kept as read, never parsed away.
+	require.NoError(t, os.WriteFile(settings, []byte(`{"hooks":{"SessionStart":[
+		"odd", {"hooks": "nope"}, {"hooks": [{"type": "prompt"}, 7]}]}}`), 0o644))
+
+	runSetupT(t, setupOptions{})
+	runSetupT(t, setupOptions{uninstall: true})
+	raw, err := os.ReadFile(settings)
+	require.NoError(t, err)
+	var got map[string]any
+	require.NoError(t, json.Unmarshal(raw, &got))
+	groups := got["hooks"].(map[string]any)["SessionStart"].([]any)
+	assert.Equal(t, []any{"odd", map[string]any{"hooks": "nope"},
+		map[string]any{"hooks": []any{map[string]any{"type": "prompt"}, float64(7)}}}, groups)
+}
+
+func TestSetup_RefusesCorruptManifest(t *testing.T) {
+	home := setupHome(t)
+	manifest := filepath.Join(home, ".claude", setupManifestName)
+	require.NoError(t, os.MkdirAll(filepath.Dir(manifest), 0o755))
+	require.NoError(t, os.WriteFile(manifest, []byte("{"), 0o644))
+	_, err := runSetup(setupOptions{uninstall: true})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), manifest)
+
+	// A manifest naming a directory outside the agent dir is refused too.
+	require.NoError(t, os.WriteFile(manifest, []byte(`{"created_files":[],"created_dirs":["../x"]}`), 0o644))
+	_, err = runSetup(setupOptions{uninstall: true})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "leaves the agent dir")
+}
+
+func TestSetup_HelpAndText(t *testing.T) {
+	rep := setupReport{scope: "project", root: "/r", targets: setupTargetNames(), dryRun: true, uninstall: true, changed: true, hookOnPath: true}
+	assert.Equal(t, []string{"atcr setup --project --uninstall"}, setupHelp(rep))
+
+	rep = setupReport{scope: "user", root: "/r", targets: setupTargetNames(), changed: true}
+	help := setupHelp(rep)
+	assert.Equal(t, "go install github.com/samestrin/atcr/cmd/atcr@latest", help[0], "atcr not on PATH: install it first")
+	assert.Contains(t, help, "atcr doctor")
+
+	cases := []struct {
+		rep  setupReport
+		want string
+	}{
+		{setupReport{scope: "user", root: "/r", uninstall: true}, "nothing to remove"},
+		{setupReport{scope: "user", root: "/r", hookOnPath: true}, "nothing to do"},
+		{setupReport{scope: "user", root: "/r", dryRun: true, changed: true, hookOnPath: true}, "dry run: nothing written"},
+		{setupReport{scope: "user", root: "/r", uninstall: true, changed: true}, "removed atcr's setup"},
+		{setupReport{scope: "user", root: "/r", changed: true, hookOnPath: true}, "set up atcr"},
+	}
+	for _, c := range cases {
+		var out, errOut strings.Builder
+		require.NoError(t, writeSetupText(&out, &errOut, c.rep))
+		assert.Contains(t, out.String(), c.want)
+		assert.Empty(t, errOut.String())
+	}
+	var out, errOut strings.Builder
+	require.NoError(t, writeSetupText(&out, &errOut, setupReport{scope: "user", root: "/r", changed: true}))
+	assert.Contains(t, errOut.String(), "not on PATH")
+}

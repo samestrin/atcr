@@ -10,6 +10,7 @@ const (
 	suggestQuickstart  suggestionKey = "quickstart"
 	suggestSkill       suggestionKey = "skill"
 	suggestSkillExport suggestionKey = "skill:export"
+	suggestSetup       suggestionKey = "setup"
 )
 
 func init() {
@@ -32,6 +33,12 @@ func init() {
 		nextStep{Command: "skill export"},
 	)
 	registerSuggestions(suggestSkillExport,
+		nextStep{Command: "review"},
+	)
+	// setup installs the session-start hook; the next agent session starts
+	// with the home view, and doctor checks the providers a review needs.
+	registerSuggestions(suggestSetup,
+		nextStep{Command: "doctor"},
 		nextStep{Command: "review"},
 	)
 }

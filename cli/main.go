@@ -649,6 +649,7 @@ func newRootCmd(resolveClient func(usageOverride string) (client *telemetry.Clie
 		newAuditReportCmd(),
 		newConfigCmd(),
 		newSkillCmd(),
+		newSetupCmd(),
 		newVersionCmd(),
 	)
 	for _, c := range root.Commands() {
