@@ -6,6 +6,7 @@
 - **Source:** technical-debt rows (atcr debt store technical-debt/store): 7b58e507abc768ce (internal/webhook/autofix.go:183), c2441ae37dcd1fc7 (internal/webhook/review.go:275), 829c8e98694ccccc (internal/webhook/review.go:275)
 - **File scope:** internal/webhook/autofix.go, internal/webhook/autofix_test.go, internal/webhook/review.go, internal/webhook/review_test.go, cli/webhook_test.go
 - **Runs in parallel:** yes. On 2026-12-01, no file in the scope was in another open epic or open PR.
+- **Vision check**: not covered -- hardening of the webhook's auto-fix usage accounting and GitHub reference escaping; neither the "aligns when" nor the "resisted when" line speaks to it (2026-12-01)
 
 ## Why
 
@@ -36,9 +37,9 @@ The files in the File scope line.
 
 ## Acceptance Criteria
 
-- [ ] AC1: T1's success criterion holds on `main`.
-- [ ] AC2: T2's success criterion holds on `main`.
-- [ ] `go test ./internal/webhook/`, `gofmt -s -l .` and `go vet ./...` are clean.
+- [x] AC1: T1's success criterion holds on `main`. _(verified 2026-12-01: `chargeUsage` clamps the charge to `JobTokenCap` at `internal/webhook/autofix.go:198-215` while the cap check still uses the full total; `TestAutoFixRunner_InflatedUsageIsClampedToJobTokenCap` (`autofix_test.go:459`, 2000000000 in, charged 1000, `ErrAutoFixJobTokenCap` returned); `TestAutoFixRunner_JobAtTokenCapPasses` (`:474`, exact charge); `TestAutoFixRunner_InflatedUsageWithoutJobCapDeniesTheDay` (`:500`, pins the no-cap risk, also in the `chargeUsage` comment); the old pins updated, not deleted (`autofix_test.go:449`, `cli/webhook_test.go:759`). Go CI run 46766311229 on 995a42a3 green; all tests run against the real code, with a stub child process.)_
+- [x] AC2: T2's success criterion holds on `main`. _(verified 2026-12-01: `TestGitHubEscape_NeutralizesMentionsAndIssueRefs` (`review_test.go:357`) has `GH-12`, `owner/repo#7`, `https://evil.x/y` and `www.evil.example`; `TestSummarize_GitHubNeutralizesURLsAndGHRefsInTitles` (`:444`) shows `https://x/y` as `[path]` and `www.evil.example` broken; `TestGitHubEscape_LabelKeepsOwnerRepoRef` (`:404`) keeps `acme/widget-#7` and `acme/widget_-#7` intact via `endsOwnerRepo` (`review.go`). Go CI run 46766311229 green.)_
+- [x] `go test ./internal/webhook/`, `gofmt -s -l .` and `go vet ./...` are clean. _(verified 2026-12-01: run on main 995a42a3: `go test ./internal/webhook/` ok, `gofmt -s -l .` empty, `go vet ./...` exit 0; Go CI green incl. Go Lint)_
 
 ## Repo rules
 
