@@ -743,7 +743,7 @@ func TestWebhookCmd_LinearAutoFixTokenCapsReachStateAndRunner(t *testing.T) {
 	}
 	statePath := filepath.Join(".atcr", "webhook", "auto-fix-state.json")
 
-	t.Run("job over the job cap is reported and charged", func(t *testing.T) {
+	t.Run("job over the job cap is reported and charged the cap", func(t *testing.T) {
 		_, ran, posted := setup(t, 10, 1000)
 		base, stderr, stop := startWebhook(t)
 		postSignedLinear(t, base)
@@ -756,7 +756,9 @@ func TestWebhookCmd_LinearAutoFixTokenCapsReachStateAndRunner(t *testing.T) {
 		assert.Contains(t, stderr.String(), "used 25 tokens (in 20, out 5), cap 10")
 		state, err := webhook.OpenAutoFixState(statePath, 5)
 		require.NoError(t, err)
-		assert.Equal(t, 25, state.Tokens(time.Now()), "the runner charges the job's usage to the state file")
+		// The job reported 25 over a job cap of 10: the day is charged the
+		// cap, not the child-written report (row 7b58e507abc768ce).
+		assert.Equal(t, 10, state.Tokens(time.Now()), "the runner charges the over-cap job its job cap")
 		assert.Empty(t, posted)
 	})
 

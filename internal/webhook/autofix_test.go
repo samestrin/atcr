@@ -446,10 +446,29 @@ func TestAutoFixRunner_JobOverTokenCapIsChargedAndReported(t *testing.T) {
 	assert.Contains(t, err.Error(), "1100")
 	assert.Contains(t, err.Error(), "1000")
 	assert.FileExists(t, finished, "the over-cap child was stopped")
-	assert.Equal(t, 1100, state.Tokens(usageNow), "the over-cap job's spend is charged to the day")
+	// The report is child-written, so the day is charged at most JobTokenCap
+	// for it (row 7b58e507abc768ce); the error still names the full report.
+	assert.Equal(t, 1000, state.Tokens(usageNow), "the over-cap job is charged its job cap, not its report")
 	assert.Contains(t, strings.Join(logs.all(), "\n"), "atcr-auto-fix-usage: tokens_in=800 tokens_out=300")
 	assertNoToken(t, logs, err)
 	assertNothingLeft(t, f)
+}
+
+// A hostile child can print any usage line; with a job cap one line charges
+// the day at most that cap, so it cannot saturate the day's counter alone.
+func TestAutoFixRunner_InflatedUsageIsClampedToJobTokenCap(t *testing.T) {
+	f := newAutoFixFixture(t)
+	t.Setenv(testPushTokenEnv, testPushToken)
+	stub := newAutoFixStub(t, fmt.Sprintf("echo %q; exit 0", usageLine(2000000000, 0)))
+	r, state := newCappedRunner(t, f, stub, &logLines{}, 1000)
+	state.SetDailyTokenCap(5000)
+
+	err := r.Run(context.Background(), AutoFixTarget{Repo: "acme/widget", Number: 7, Base: "feature/login"})
+	require.Error(t, err)
+	assert.ErrorIs(t, err, ErrAutoFixJobTokenCap)
+	assert.Contains(t, err.Error(), "used 2000000000 tokens (in 2000000000, out 0), cap 1000")
+	assert.Equal(t, 1000, state.Tokens(usageNow), "the inflated report is charged at most the job cap")
+	assert.NoError(t, state.Claim("ISS-2", "st", usageNow), "one inflated report used up the day")
 }
 
 func TestAutoFixRunner_JobAtTokenCapPasses(t *testing.T) {
@@ -473,6 +492,25 @@ func TestAutoFixRunner_DayOverTokenCapRefusesNextClaim(t *testing.T) {
 	require.NoError(t, r.Run(context.Background(), AutoFixTarget{Repo: "acme/widget", Number: 7, Base: "feature/login"}))
 	assert.Equal(t, 2500, state.Tokens(usageNow))
 	assert.ErrorIs(t, state.Claim("ISS-2", "st", usageNow), ErrAutoFixDailyTokenCap)
+}
+
+// With no job cap there is nothing to clamp to: an inflated report is charged
+// in full and refuses every later claim that UTC day. This is the accepted
+// overstatement risk chargeUsage documents; set job_token_cap to bound it.
+func TestAutoFixRunner_InflatedUsageWithoutJobCapDeniesTheDay(t *testing.T) {
+	f := newAutoFixFixture(t)
+	t.Setenv(testPushTokenEnv, testPushToken)
+	stub := newAutoFixStub(t, fmt.Sprintf("echo %q; exit 0", usageLine(2000000000, 0)))
+	r, state := newCappedRunner(t, f, stub, &logLines{}, 0)
+	state.SetDailyTokenCap(2500)
+
+	require.NoError(t, state.Claim("ISS-1", "st", usageNow))
+	require.NoError(t, r.Run(context.Background(), AutoFixTarget{Repo: "acme/widget", Number: 7, Base: "feature/login"}))
+	assert.Equal(t, 2000000000, state.Tokens(usageNow), "without a job cap the full report is charged")
+	assert.ErrorIs(t, state.Claim("ISS-2", "st", usageNow), ErrAutoFixDailyTokenCap)
+	assert.ErrorIs(t, state.Claim("ISS-3", "st", usageNow.Add(14*time.Hour)), ErrAutoFixDailyTokenCap,
+		"the denial lasts the rest of the UTC day")
+	assert.NoError(t, state.Claim("ISS-4", "st", usageNow.Add(15*time.Hour)), "the next UTC day starts afresh")
 }
 
 func TestAutoFixRunner_NoUsageLineIsDegradation(t *testing.T) {
