@@ -304,8 +304,8 @@ func TestSkill_NoAbsoluteOrClaudePaths(t *testing.T) {
 // dispatcherCommands mirrors the top-level commands registered in NewRootCmdWithClient
 // (cli/main.go) — the ground-truth command surface the /atcr
 // dispatcher routing table must cover 1:1. If a command is added to or removed
-// from NewRootCmdWithClient, update this list so the routing-table test catches drift
-// rather than letting the routing table silently diverge (AC 01-01, Edge Case 1).
+// from NewRootCmdWithClient, update this list and regenerate SKILL.md with
+// `go run ./skills/gen` (AC 01-01, Edge Case 1).
 // cli/skill_routing_test.go holds the authoritative bidirectional command↔row
 // check; this list is a package-local guard only.
 var dispatcherCommands = []string{
@@ -334,18 +334,14 @@ func TestSkill_DispatcherRoutingTable(t *testing.T) {
 		"description must reflect the /atcr <command> dispatcher, not a review-only flow")
 }
 
-// TestSkill_DescriptionEnumeratesRoutedCommands — the frontmatter description's
-// command enumeration must keep pace with the routing surface: quality-report
-// and config were routed without the description listing them, so a maintainer
-// scanning only the description would not see either command. dedupe, webhook
-// and ignore drifted the same way, so the check now covers every routed command.
-func TestSkill_DescriptionEnumeratesRoutedCommands(t *testing.T) {
-	desc := frontmatterField(t, SkillMD, "description")
-	for _, name := range dispatcherCommands {
-		assert.Regexp(t, regexp.MustCompile(`\b`+regexp.QuoteMeta(name)+`\b`), desc,
-			"frontmatter description must enumerate the %q command", name)
-	}
-}
+// The frontmatter description no longer enumerates the routed commands: audit
+// Exception 9 (axi.md principle 7's terse-trigger rule) replaced the 645-character
+// list with an outcome-focused trigger under 200 characters, and the routing
+// table is generated from the command tree (skills/gen). The former
+// TestSkill_DescriptionEnumeratesRoutedCommands asserted the opposite and was
+// removed deliberately; TestSkill_DescriptionIsATerseTrigger in skills/gen
+// pins the new rule, and cli/skill_routing_test.go still holds every command
+// to a routing row.
 
 // TestSkill_BackgroundReviewFlowIsSafe — three ways the routed review flow went
 // wrong in practice: a background `atcr review` prints its id only after the

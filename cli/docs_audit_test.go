@@ -3002,7 +3002,7 @@ var axiCitationPins = map[string]string{
 	"internal/report/standard_axi.go:91-99":   "// axiRows builds one ordered TOON row per finding. The slice is never",
 	"skills/atcr/SKILL.md:14":                 "This skill has **no project-state knowledge**: the input is a git rang",
 	"skills/atcr/SKILL.md:20":                 "Before running any command, satisfy the shared prerequisites \u2014 the `at",
-	"skills/atcr/SKILL.md:3":                  "description: The /atcr <command> dispatcher for atcr, a multi-reviewer",
+	"skills/atcr/SKILL.md:3":                  "description: Reviews a branch, PR, git range or repo with a panel of AI",
 }
 
 // axiCitationSources returns the documents whose citations axiCitationPins
