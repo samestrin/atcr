@@ -8,7 +8,6 @@ import (
 	"io"
 	"net/http"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -360,8 +359,7 @@ func newPersonasListCmd() *cobra.Command {
 // persona with the minimal default fields (name, role, version, source), and
 // installed, the community personas (what `personas install` puts under the
 // personas dir; project copies from `atcr init` are not installs). installed: 0
-// is the definitive "none installed" state, and help[] then leads with how to
-// find one.
+// is the definitive "none installed" state; help[] leads with how to find one.
 func renderPersonaListAXI(cmd *cobra.Command, metas []commpersonas.PersonaMeta) error {
 	items := make([]toon.Object, 0, len(metas))
 	installed := 0
@@ -376,17 +374,12 @@ func renderPersonaListAXI(cmd *cobra.Command, metas []commpersonas.PersonaMeta) 
 			toon.Field{Key: "source", Value: m.Source},
 		))
 	}
-	help := renderSuggestions(suggestPersonasList, personasAXIInvocation(cmd))
-	if installed == 0 && len(items) > 0 {
-		rest := slices.DeleteFunc(help, func(l string) bool { return l == personasSearchHelp })
-		help = append([]string{personasSearchHelp}, rest...)
-	}
 	return writeAXIResult(cmd.OutOrStdout(), axiResult{
 		Summary:   []toon.Field{{Key: "installed", Value: installed}},
 		List:      true,
 		Items:     items,
 		EmptyHelp: personasEmptyRosterHelpLine,
-		Help:      help,
+		Help:      renderSuggestions(suggestPersonasList, personasAXIInvocation(cmd)),
 	})
 }
 

@@ -727,3 +727,59 @@ func TestPersonasAXI_UpgradeBoundSlugRows(t *testing.T) {
 	assert.Equal(t, "upgraded", row["status"])
 	assert.Equal(t, "deepseek/deepseek-v4.1", row["to"])
 }
+
+// An unbound persona with a newer version on a dry run is would_upgrade, and
+// nothing is written.
+func TestPersonasAXI_UpgradeDryRunWouldUpgrade(t *testing.T) {
+	isolate(t)
+	clearOutputModeEnv(t)
+	dir := withPersonasEnv(t, personasTestServer(t, map[string]string{"/security/owasp.yaml": owaspV110}))
+	installOwasp(t, dir)
+	path := filepath.Join(dir, "security", "owasp.yaml")
+	before, err := os.ReadFile(path)
+	require.NoError(t, err)
+
+	code, stdout, stderr := mainPiped(t, "personas", "upgrade", "security/owasp", "--dry-run")
+	require.Equal(t, 0, code, "stderr: %s", stderr)
+	m := decodeAXI(t, stdout)
+	assert.Equal(t, true, m["ok"])
+	assert.Equal(t, true, m["dry_run"])
+	rows := axiItems(t, m)
+	require.Len(t, rows, 1)
+	assert.Equal(t, "would_upgrade", rows[0]["status"])
+	assert.Equal(t, "1.0.0", rows[0]["from"])
+	assert.Equal(t, "1.1.0", rows[0]["to"])
+	after, _ := os.ReadFile(path)
+	assert.Equal(t, string(before), string(after), "a dry run writes nothing")
+}
+
+// A bound persona whose major bump has no passing fixture is blocked: the row
+// says so (not upgraded), the lock is unchanged and the reason is on stderr.
+func TestPersonasAXI_UpgradeBlockedMajorJump(t *testing.T) {
+	isolate(t)
+	clearOutputModeEnv(t)
+	cat := `{"data":[` +
+		`{"id":"deepseek/deepseek-v4.0","canonical_slug":"deepseek/deepseek-v4.0","created":1700000000,"expiration_date":null},` +
+		`{"id":"deepseek/deepseek-v5.0","canonical_slug":"deepseek/deepseek-v5.0","created":1780000000,"expiration_date":null}]}`
+	srv := personasTestServer(t, map[string]string{"/models": cat})
+	dir := withPersonasEnv(t, srv)
+	t.Setenv("ATCR_CATALOG_URL", srv.URL)
+	yaml := "provider: openrouter\nmodel: deepseek/deepseek-v4.0\nrole: reviewer\nbinding: deepseek@stable\nversion: \"1.0.0\"\n"
+	path := filepath.Join(dir, "vendor", "aa.yaml")
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+	require.NoError(t, os.WriteFile(path, []byte(yaml), 0o644))
+
+	code, stdout, stderr := mainPiped(t, "personas", "upgrade", "vendor/aa")
+	require.Equal(t, 0, code, "stderr: %s", stderr)
+	m := decodeAXI(t, stdout)
+	rows := axiItems(t, m)
+	require.Len(t, rows, 1)
+	assert.Equal(t, "blocked", rows[0]["status"])
+	assert.Equal(t, "deepseek/deepseek-v4.0", rows[0]["from"])
+	assert.Equal(t, "deepseek/deepseek-v5.0", rows[0]["to"])
+	assert.Equal(t, true, rows[0]["major_jump"])
+	assert.Contains(t, stderr, "blocked vendor/aa: major version jump")
+	assert.Contains(t, stderr, "(lock unchanged)")
+	got, _ := os.ReadFile(path)
+	assert.Equal(t, yaml, string(got), "a blocked major jump leaves the lock unchanged")
+}
