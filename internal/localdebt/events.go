@@ -61,7 +61,12 @@ func ItemsDir(dir string) string {
 // directory exists. A missing or unreadable store reports false, the month-shard
 // default.
 func UsesEventLayout(dir string) bool {
-	info, err := os.Stat(ItemsDir(dir))
+	return usesEventLayoutIn(&rootedStore{dir: dir})
+}
+
+// usesEventLayoutIn is UsesEventLayout for the store s.
+func usesEventLayoutIn(s *rootedStore) bool {
+	info, err := s.Stat(itemsSubdir)
 	return err == nil && info.IsDir()
 }
 

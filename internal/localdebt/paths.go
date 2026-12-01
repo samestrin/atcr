@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -171,8 +172,9 @@ var afterStoreRootChecked = func() {}
 // dir, as before.
 //
 // Names are store-relative: "" is the store itself, "items/x.json" an event.
-// Reads that only plan a write (the fold, the conversion plan) still go by
-// pathname; what is moved here is every mutation.
+// Every mutation goes through it, and so does every read that decides one (the
+// compaction fold, the conversion plan and its checks): a read by pathname after
+// a re-point would plan the other tree's records into this one (epic 168 F1).
 type rootedStore struct {
 	dir  string   // the store directory as resolved
 	root *os.Root // the repository root of a project-tier store; nil otherwise
@@ -283,7 +285,10 @@ func (s *rootedStore) ReadDir(name string) ([]fs.DirEntry, error) {
 		return nil, err
 	}
 	defer func() { _ = f.Close() }()
-	return f.ReadDir(-1)
+	entries, err := f.ReadDir(-1)
+	// Sorted by name like os.ReadDir: the read paths fold in file order.
+	slices.SortFunc(entries, func(a, b fs.DirEntry) int { return strings.Compare(a.Name(), b.Name()) })
+	return entries, err
 }
 
 func (s *rootedStore) Stat(name string) (fs.FileInfo, error) {

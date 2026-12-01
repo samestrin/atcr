@@ -279,6 +279,22 @@ func scanShard(path string, opts ReadOpts, preserve, onRecord func([]byte)) ([]R
 		return nil, shardHealth{}, err
 	}
 	defer func() { _ = f.Close() }()
+	return scanLines(f, path, opts, preserve, onRecord)
+}
+
+// scanShardIn is scanShard for the store-relative name, opened through s: a
+// locked operation reads the tree it then writes (rootedStore).
+func scanShardIn(s *rootedStore, name string, opts ReadOpts, preserve, onRecord func([]byte)) ([]Record, shardHealth, error) {
+	f, err := s.OpenFile(name, os.O_RDONLY, 0)
+	if err != nil {
+		return nil, shardHealth{}, err
+	}
+	defer func() { _ = f.Close() }()
+	return scanLines(f, name, opts, preserve, onRecord)
+}
+
+// scanLines is scanShard's body over the open file f, named path.
+func scanLines(f io.Reader, path string, opts ReadOpts, preserve, onRecord func([]byte)) ([]Record, shardHealth, error) {
 	w := diagWriter(opts.Writer)
 	// Diagnostics name the shard by its BASE NAME only. The store dir is now
 	// DefaultDir(ResolveStoreRoot(...)) and both the explicit and manifest tiers
@@ -427,6 +443,16 @@ func readAllLocked(dir string, opts ReadOpts) ([]Record, error) {
 	return readRecordFiles(files, opts)
 }
 
+// readAllIn is readAllLocked through s, for an operation that writes what it
+// read: the records come from the tree s checked, not from whatever dir names now.
+func readAllIn(s *rootedStore, opts ReadOpts) ([]Record, error) {
+	files, err := s.recordFiles()
+	if err != nil {
+		return nil, err
+	}
+	return readStoreFiles(files, opts)
+}
+
 // readShardRecords is ReadAll over the month shards alone, for the one caller that
 // must tell the layouts apart: the justification backfill rewrites shard lines in
 // place and leaves event files whole.
@@ -450,6 +476,28 @@ func readRecordFiles(files []string, opts ReadOpts) ([]Record, error) {
 			}
 			// Non-ENOENT (the missing-file case continued above): redact the file
 			// path so an EACCES open never leaks an absolute username-bearing path.
+			return all, basePathErr(err)
+		}
+		all = append(all, recs...)
+	}
+	return all, nil
+}
+
+// storeFile is one record file to read: a store-relative name in s.
+type storeFile struct {
+	s    *rootedStore
+	name string
+}
+
+// readStoreFiles is readRecordFiles for files named through their stores.
+func readStoreFiles(files []storeFile, opts ReadOpts) ([]Record, error) {
+	var all []Record
+	for _, f := range files {
+		recs, _, err := scanShardIn(f.s, f.name, opts, nil, nil)
+		if err != nil {
+			if os.IsNotExist(err) {
+				continue
+			}
 			return all, basePathErr(err)
 		}
 		all = append(all, recs...)
@@ -612,25 +660,22 @@ func planCompaction(read shardRead) []Record {
 // to another, with neither copy ever reconciled (TD internal/localdebt/store.go:298).
 // Reading them still matters — the fold must account for them — so they are read and
 // then held in place rather than ignored outright.
-func readAllPreserving(dir string, opts ReadOpts) (shardRead, error) {
+//
+// Everything is read through s, the tree Compact then rewrites: a fold read by
+// pathname could come from another tree once the root is re-pointed, and its
+// records would be published over the checked tree's shards (epic 168 F1).
+func readAllPreserving(s *rootedStore, opts ReadOpts) (shardRead, error) {
 	out := shardRead{
 		preserved: map[string][][]byte{},
 		frozen:    map[string]bool{},
 	}
 
-	entries, err := os.ReadDir(dir)
+	shards, err := s.shardFiles()
 	if err != nil {
-		if os.IsNotExist(err) {
-			return out, nil
-		}
-		return out, fmt.Errorf("reading localdebt dir: %w", basePathErr(err))
+		return out, err
 	}
 
-	for _, e := range entries {
-		if !IsShardEntry(e) {
-			continue
-		}
-		name := e.Name()
+	for _, name := range shards {
 		month := strings.TrimSuffix(name, ".jsonl")
 		isMonthShard := monthRe.MatchString(month)
 		var collect func([]byte)
@@ -640,7 +685,7 @@ func readAllPreserving(dir string, opts ReadOpts) (shardRead, error) {
 			out.frozen[name] = true
 		}
 
-		recs, health, err := scanShard(filepath.Join(dir, name), opts, collect, nil)
+		recs, health, err := scanShardIn(s, name, opts, collect, nil)
 		if err != nil {
 			if os.IsNotExist(err) {
 				continue
@@ -674,12 +719,12 @@ func readAllPreserving(dir string, opts ReadOpts) (shardRead, error) {
 	// (frozenIDs), so its month-shard records are written back unchanged and the
 	// fold over both layouts stays exactly what it was. Only ids living wholly in
 	// month shards are folded.
-	events, err := eventFilePaths(dir)
+	events, err := s.eventFiles()
 	if err != nil {
 		return out, err
 	}
 	for _, path := range events {
-		recs, err := ReadRecords(path, opts)
+		recs, _, err := scanShardIn(s, path, opts, nil, nil)
 		if err != nil {
 			if os.IsNotExist(err) {
 				continue
@@ -1716,25 +1761,26 @@ func storeAbsent(dir string) bool {
 // before it drops it.
 //
 // It takes the same lock as Compact, so the counts cannot be torn by a concurrent
-// append.
+// append, and reads through the same rootedStore, so it counts the tree Compact
+// would rewrite.
 func CompactPlan(dir string, opts ReadOpts) (CompactResult, error) {
 	var result CompactResult
 	storeFound := hasShardFiles(dir)
 	if storeAbsent(dir) {
 		return CompactResult{}, nil
 	}
-	err := withLock(dir, "compact-plan", func() error {
+	err := withRootedStore(dir, "compact-plan", func(s *rootedStore) error {
 		result.StoreFound = storeFound
 		// A dry run may not finish a committed conversion, and reading past one
 		// would count its records twice.
-		pending, err := conversionPending(dir)
+		pending, err := conversionPendingIn(s)
 		if err != nil {
 			return err
 		}
 		if pending {
 			return errConversionPending
 		}
-		read, err := readAllPreserving(dir, opts)
+		read, err := readAllPreserving(s, opts)
 		if err != nil {
 			return err
 		}
@@ -1865,7 +1911,7 @@ func Compact(dir string, opts ReadOpts) (CompactResult, error) {
 		if err := finishPendingConversionIn(s); err != nil {
 			return err
 		}
-		read, err := readAllPreserving(dir, opts)
+		read, err := readAllPreserving(s, opts)
 		if err != nil {
 			return err
 		}

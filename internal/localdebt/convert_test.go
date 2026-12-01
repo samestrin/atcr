@@ -626,7 +626,7 @@ func TestFinishConversion_KeepsAShardWhoseEventsAreAbsent(t *testing.T) {
 	t.Run("finishConversion", func(t *testing.T) {
 		dir, before := committedConversionWithoutStaging(t)
 		shards := shardNames(t, dir)
-		plan, err := planConversion(dir)
+		plan, err := planConversion(testStore(t, dir))
 		require.NoError(t, err)
 
 		err = finishConversion(testStore(t, dir))
@@ -777,7 +777,7 @@ func TestFinishConversion_OnlyARegularFileIsAnEvent(t *testing.T) {
 			dir, before := committedConversion(t)
 			shards := shardNames(t, dir)
 			staging := filepath.Join(dir, convertSubdir)
-			plan, err := planConversion(dir)
+			plan, err := planConversion(testStore(t, dir))
 			require.NoError(t, err)
 			ev := filepath.Join(staging, plan.events[0].name)
 			require.NoError(t, os.Remove(ev))
