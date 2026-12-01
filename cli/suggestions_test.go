@@ -97,6 +97,10 @@ func TestSuggestions_RenderEveryRegistryTemplate(t *testing.T) {
 		suggestBenchmarkFit:      {"atcr benchmark run --suite-path <dir> --replicates <n>"},
 		suggestBenchmarkExport:   {"atcr benchmark verify --suite-path <dir>"},
 		suggestLeaderboardExport: {"atcr leaderboard"},
+		// github and diff-smell: epic 165.2.1 T3 (cli/axi_help_ci.go).
+		suggestGithub:         {"atcr report"},
+		suggestDiffSmell:      {"atcr review"},
+		suggestDiffSmellFound: {"atcr diff-smell --json"},
 		// Epic 165.2 T2: the diagnostics group registers its keys from
 		// cli/axi_help_diagnostics.go; none carries flags or gates on state,
 		// so each renders the same under any invocation.

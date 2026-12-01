@@ -30,6 +30,7 @@ var axiExceptions = map[string]string{
 	// itself is on the gap list.
 	"atcr debt report":    "6: a Markdown document; the document is the product",
 	"atcr debt dashboard": "6: an HTML/Markdown document; the document is the product",
+	"atcr dedupe":         "its {merged, summary} JSON is the protocol (--json defaults to true); no TOON mode (epic 165.2.1 T3)",
 	"atcr range":          "7: always prints the resolution JSON the skill pre-flight reads",
 	"atcr version":        "prints the bare version string, the same in both modes (epic 165 T3)",
 }

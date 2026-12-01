@@ -109,6 +109,8 @@ commands below are not migrated yet either.
 - `atcr range` — always prints the resolution JSON the `skills/atcr` pre-flight
   reads; it has no human form to migrate.
 - `atcr version` — prints the bare version string in both modes.
+- `atcr dedupe` — its `{merged, summary}` JSON is the protocol (`--json`
+  defaults to true), so it gets no TOON mode.
 - Document-producing output — `atcr report --format md|sarif|checklist`,
   `atcr debt report` and `atcr debt dashboard`: the document is the product and
   has its own schema (SARIF, Markdown); a TOON wrapper would break its
@@ -129,7 +131,6 @@ output from one of them must parse the text until that part lands:
 
 - `atcr personas`: `list`, `search`, `install`, `remove`, `test`, `submit`,
   `upgrade`
-- `atcr github`, `atcr diff-smell`, `atcr dedupe`
 - `atcr debt`: `import`, `sync-outcomes`, `compact`, `convert`,
   `backfill-justifications`, `recluster`
 
@@ -194,6 +195,19 @@ content that is not a unified diff both report `clean` and exit `0`, with the
 explanation on stderr — so `smell.json` above is always a parseable document.
 Gating is opt-in via `--fail-on`; see [diff-smell.md](diff-smell.md) for the JSON
 shape and its stability contract.
+
+Without `--json`, a piped call takes the agent-path default and prints one TOON
+document: `verdict` (`clean`, `soft_only` or `hard`), the `hard` and `soft`
+counts, and one row per smell (`severity`, `type`, `file`, `line`, `evidence`),
+with `help[]`. A clean scan is `count: 0`. The exit codes are the same in every
+mode: `0` unless `--fail-on` trips, and a tripped gate is `ok: false`, exit `1`.
+The hidden `atcr verify diff` alias behaves the same.
+
+`atcr github` on the agent path (a CI step's stdout is a pipe) prints a TOON
+receipt of the check run it posted: `conclusion`, `findings`, `repo`, `sha`,
+`check_name` and the GitHub-assigned `check_run_id`, with no URL, token or API
+base. A tripped `--fail-on` gate is `ok: false`, exit `1`; `--inline-comments`
+progress lines go to stderr.
 
 ### The bare `atcr --axi` home payload
 

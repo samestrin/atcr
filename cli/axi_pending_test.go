@@ -6,12 +6,6 @@ package cli
 // that covers a group deletes its own entry and no two tasks edit one line.
 // 165.2.1 T5 leaves the map empty.
 var axiPending = map[string][]string{
-	// github, diff-smell and dedupe: epic 165.2.1 T3.
-	"github and diff-smell": {
-		"atcr github",
-		"atcr diff-smell",
-		"atcr dedupe",
-	},
 	// debt maintenance: epic 165.2.1 T4 (debt report and debt dashboard are
 	// written exceptions).
 	"debt maintenance": {

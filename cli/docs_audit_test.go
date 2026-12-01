@@ -3812,7 +3812,7 @@ func TestAXIListForwardValidation(t *testing.T) {
 		{"command without the flag", "- `atcr init --axi`\n", "does not register --axi"},
 		{"flag is local, not inherited", "- `atcr config --axi`\n", "does not register --axi"},
 		{"unknown command", "- `atcr frobnicate --axi`\n", "not a real command"},
-		{"no axi mode", "- `atcr github`\n", "no AXI mode and no written exception"},
+		{"no axi mode", "- `atcr debt import`\n", "no AXI mode and no written exception"},
 		{"format route on a command without --format", "- `atcr review --format axi`\n", "no --format flag"},
 		{"empty list", "Available on: nothing yet.\n", "lists no `atcr ...` invocations"},
 	} {

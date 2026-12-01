@@ -15,6 +15,11 @@ What it does, in one job:
 The merge gate rides the job's exit code: when findings at or above `fail-on`
 survive, the `atcr github` step exits non-zero and the check is marked failed.
 
+The step's stdout is a pipe, so `atcr github` prints a TOON receipt in the job
+log: `conclusion`, `findings`, `repo`, `sha`, `check_name` and the
+GitHub-assigned `check_run_id` (no URL or token). The `conclusion` and
+`findings` step outputs (`GITHUB_OUTPUT`) are unchanged.
+
 ## Usage
 
 Add a workflow to the **consumer** repository (the repo whose PRs you want

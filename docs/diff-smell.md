@@ -185,8 +185,9 @@ Both keep stdout payload-only, so `--json` output stays parseable in every case.
 
 ## Text output
 
-Without `--json`, stdout carries a human summary: one greppable verdict line,
-then one indented row per smell, citing `file:line` where the smell has one.
+Without `--json`, on a terminal (or with `--human` / `ATCR_FORMAT=text`),
+stdout carries a human summary: one greppable verdict line, then one indented
+row per smell, citing `file:line` where the smell has one.
 
 A scan with findings (the same input as the JSON example below):
 
@@ -207,6 +208,28 @@ The separator on the verdict line is a U+2014 em dash — that is the shipped
 shape, recorded here so scripts match on the `verdict: ` prefix rather than the
 full line. The text format is best-effort human output and is **not** part of
 the stability contract below; pin to `--json` for anything a script parses.
+
+## Agent output (TOON)
+
+Without `--json`, a piped call, `ATCR_FORMAT=axi` or an agent marker gets one
+TOON document instead of the text (epic 165.2.1): `verdict`, the `hard` and
+`soft` counts (and `dropped` when the smell rows were capped), then `count` and
+one row per smell with `severity`, `type`, `file`, `line` (`0` for a file-level
+smell) and `evidence`, then `help[]`. A clean scan is `count: 0`:
+
+```text
+ok: true
+verdict: clean
+hard: 0
+soft: 0
+count: 0
+help[1]: atcr review
+```
+
+The exit codes do not change with the mode. Without `--fail-on` every verdict
+exits `0` and is `ok: true`; a tripped `--fail-on` gate is `ok: false`, exit
+`1`, with the gate's reason on stderr. An explicit `--json` always wins, so
+`atcr diff-smell --staged --json` prints the JSON below on a pipe too.
 
 ## JSON output
 
