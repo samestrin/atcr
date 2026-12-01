@@ -492,7 +492,7 @@ func TestEnsureProjectStoreDir_EntryWithoutIdentityIsRefused(t *testing.T) {
 	root := t.TempDir()
 	dir := filepath.Join(root, "debt")
 
-	err := ensureProjectStoreDir(dir, projectStore{root: root, realRoot: root, rel: "debt"})
+	err := ensureProjectStoreDir(dir, projectStore{root: root, rel: "debt"})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "is no longer the directory")
 	_, statErr := os.Stat(dir)
