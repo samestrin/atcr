@@ -7,6 +7,7 @@
 - **Source:** technical-debt rows (atcr debt store technical-debt/store): 8b7070b23095d7e2 (internal/registry/persona_stamp_unix_test.go:168), 1fcac54c23291c17 (cmd/changelog/main.go:115), e3998d528c5fdcd3 (.github/workflows/ci.yml:172)
 - **File scope:** internal/registry/persona_stamp_unix_test.go, cmd/changelog/main.go, cmd/changelog/main_test.go, .github/workflows/ci.yml, internal/sandbox/docker_test.go
 - **Runs in parallel:** yes. On 2026-12-01, no file in the scope was in another open epic or open PR.
+- **Vision check**: not covered -- test, flag-help and CI-pin hygiene; neither the "aligns when" nor the "resisted when" line speaks to it (2026-12-01)
 
 ## Why
 
@@ -38,10 +39,10 @@ The files in the File scope line (including `internal/sandbox/docker_test.go`, w
 
 ## Acceptance Criteria
 
-- [ ] AC1: T1's success criterion holds on `main`.
-- [ ] AC2: T2's success criterion holds on `main`.
-- [ ] AC3: T3's success criterion holds on `main`, and CI's heavy shard is green.
-- [ ] `go test ./internal/registry/ ./cmd/changelog/ ./internal/sandbox/ -run HeavyShardProvisions`, `gofmt -s -l .` and `go vet ./...` are clean.
+- [x] AC1: T1's success criterion holds on `main`. _(verified 2026-12-01: internal/registry/persona_stamp_unix_test.go: lstatThenWait closes lstated via sync.OnceFunc; TestPersonaStamp_SwapHookSurvivesASecondLstat calls the hook twice under require.NotPanics, passes locally (atcr, 0e4f21b7))_
+- [x] AC2: T2's success criterion holds on `main`. _(verified 2026-12-01: cmd/changelog/main.go:74 flag help and the pathList/Set comments say it; TestAssemble_AllowConsumedRefusesAPathOutsideDir (main_test.go:614) pins exit 1, 'not a fragment in this run' and no writes; in-dir tests still pass (atcr, 88a2b973))_
+- [x] AC3: T3's success criterion holds on `main`, and CI's heavy shard is green. _(verified 2026-12-01: ci.yml heavy step downloads busybox-static-1.36.1-r31.apk, runs sha256sum -c, no apk add; docker_test.go:671 test pins it and passes; Go CI run 46755216074 on 9286ef10: Go Test shard (heavy) success, log shows 'busybox-static-1.36.1-r31.apk: OK' (atcr))_
+- [x] `go test ./internal/registry/ ./cmd/changelog/ ./internal/sandbox/ -run HeavyShardProvisions`, `gofmt -s -l .` and `go vet ./...` are clean. _(verified 2026-12-01: ran 2026-12-01 on main 7c420a32: go test ./internal/registry/ ./cmd/changelog/ and -run HeavyShardProvisions ok, gofmt -s -l cmd internal empty; go vet is covered by Go Lint (success) on 9286ef10)_
 
 ## Repo rules
 
