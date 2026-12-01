@@ -42,8 +42,8 @@ var (
 	// request to target.
 	ErrNoAutoFixBase = errors.New("webhook: auto-fix needs a base branch for the fix pull request")
 	// ErrAutoFixJobTokenCap is returned for a job whose reported token usage
-	// is over AutoFixRunner.JobTokenCap. The job has already run: its spend is
-	// charged to the day all the same.
+	// is over AutoFixRunner.JobTokenCap. The job has already run: the day is
+	// charged its JobTokenCap all the same (see chargeUsage).
 	ErrAutoFixJobTokenCap = errors.New("webhook: auto-fix job token cap exceeded")
 	// ErrAutoFixNoUsage is returned, under token accounting, for a job whose
 	// child printed no usable usage line. Its spend is unknown and uncharged,
@@ -97,6 +97,7 @@ type AutoFixRunner struct {
 	// JobTokenCap is the most tokens one job may report before Run returns
 	// ErrAutoFixJobTokenCap; zero is no cap. The usage is only known once the
 	// child exits, so the cap flags the job after the fact and never stops it.
+	// It also bounds what one job's report charges to State.
 	JobTokenCap int
 	// State, when set, is charged with every job's reported token usage, so
 	// its DailyTokenCap refuses the next Claim once the day's spend reaches it.
@@ -113,9 +114,9 @@ type AutoFixRunner struct {
 //
 // With token accounting on (JobTokenCap or State set), Run reads the usage line
 // the child ends with, whether it passed or failed: the usage is charged to
-// State, a job over JobTokenCap returns ErrAutoFixJobTokenCap, and a child with
-// no usage line returns ErrAutoFixNoUsage. These join any error of the child's
-// own.
+// State (at most JobTokenCap when set), a job over JobTokenCap returns
+// ErrAutoFixJobTokenCap, and a child with no usage line returns
+// ErrAutoFixNoUsage. These join any error of the child's own.
 func (r *AutoFixRunner) Run(ctx context.Context, t AutoFixTarget) error {
 	var token string
 	if r.PushTokenEnv != "" {
@@ -186,20 +187,32 @@ func (r *AutoFixRunner) Run(ctx context.Context, t AutoFixTarget) error {
 // it. Metering the provider responses runner-side is the only real fix, and it
 // is a separate design; the understatement is accepted risk (row
 // abcbab6750be9006).
+//
+// The same code can overstate the spend, to saturate the day's counter and
+// refuse every later job that UTC day. With JobTokenCap set, one job charges
+// State at most JobTokenCap, while the cap check still sees the full report.
+// With JobTokenCap zero there is nothing to clamp to: the full report is
+// charged, and one inflated line can deny auto-fix for the rest of the UTC day.
+// That day-long denial is accepted overstatement risk; set job_token_cap to
+// bound it (row 7b58e507abc768ce).
 func (r *AutoFixRunner) chargeUsage(label string, out *autoFixLogWriter) error {
 	in, outTokens, ok := out.Usage()
 	if !ok {
 		return fmt.Errorf("%w: auto-fix of %s; its spend is not counted against the caps", ErrAutoFixNoUsage, label)
 	}
 	total := addCapped(in, outTokens)
+	charge := total
+	if r.JobTokenCap > 0 && charge > r.JobTokenCap {
+		charge = r.JobTokenCap
+	}
 	var errs []error
 	if r.State != nil {
 		now := time.Now
 		if r.Now != nil {
 			now = r.Now
 		}
-		if err := r.State.AddTokens(total, now()); err != nil {
-			errs = append(errs, fmt.Errorf("webhook: auto-fix of %s: charge %d tokens: %w", label, total, err))
+		if err := r.State.AddTokens(charge, now()); err != nil {
+			errs = append(errs, fmt.Errorf("webhook: auto-fix of %s: charge %d tokens: %w", label, charge, err))
 		}
 	}
 	if r.JobTokenCap > 0 && total > r.JobTokenCap {
