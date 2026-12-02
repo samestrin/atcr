@@ -38,6 +38,7 @@ func newReportCmd() *cobra.Command {
 	addJSONFlag(cmd)
 	cmd.Flags().String("output", "", "write to a file instead of stdout")
 	cmd.Flags().String("fields", "", "with axi output, the comma-separated findings columns to emit, in your order (default "+strings.Join(report.FindingsFieldsDefault, ",")+"); "+report.FieldsAllKeyword+" restores every column")
+	cmd.Flags().Bool("full", false, "with axi output, print every findings cell whole instead of cutting it at 500 characters")
 	cmd.Flags().Bool("disagreements", false, "render the disagreement radar: a ranked view of the highest-tension spots (severity splits, solo findings, gray-zone clusters) instead of the standard report")
 	return cmd
 }
@@ -82,9 +83,16 @@ func runReport(cmd *cobra.Command, args []string) error {
 	if !report.ValidFormat(format) {
 		return usageError(fmt.Errorf("unknown format %q: supported formats are %s", format, report.Formats()))
 	}
-	fields, err := fieldsFlag(cmd, report.FindingsFields, format == report.FormatAXI && !legacyPipeFromContext(cmd.Context()))
+	standardAXI := format == report.FormatAXI && !legacyPipeFromContext(cmd.Context())
+	fields, err := fieldsFlag(cmd, report.FindingsFields, standardAXI)
 	if err != nil {
 		return err
+	}
+	// --full restores the cells standard AXI cuts; no other format cuts them that
+	// way, so elsewhere it is refused like --fields rather than silently ignored.
+	full := boolFlag(cmd, "full")
+	if full && !standardAXI {
+		return usageError(errors.New("--full applies only to standard AXI output, not human, JSON or legacy pipe output"))
 	}
 
 	// Validate --output (when set) before any rendering: resolve it to an
@@ -183,7 +191,13 @@ func runReport(cmd *cobra.Command, args []string) error {
 		// neither command reimplements truncation. The line cap resolves once from
 		// ATCR_AXI_MAX_LINES (AC 03-03); RenderAXIPaginated caps the rows, and emits
 		// the total and truncated keys (AC 03-01/03-02, as amended by Epic 35.16.11.1).
-		if err := report.RenderAXIPaginated(&buf, findings, axiMaxLinesFromEnv(cmd.ErrOrStderr()), fields); err != nil {
+		// --full swaps in the entry point that prints every cell whole.
+		render := report.RenderAXIPaginated
+		if full {
+			render = report.RenderAXIPaginatedFull
+		}
+		maxLines := axiMaxLinesFromEnv(cmd.ErrOrStderr())
+		if err := render(&buf, findings, maxLines, fields); err != nil {
 			// An AXI serialization fault is an internal, non-operator-fixable rendering
 			// fault → exit 1 (generic failure), left unwrapped so it defaults to
 			// exitFailure (AC 02-02 Error Scenario 3, which names `atcr report --axi`).
@@ -191,8 +205,13 @@ func runReport(cmd *cobra.Command, args []string) error {
 		}
 		// Next-step suggestions (Epic 42.0) follow the payload, after it rendered.
 		// Standard AXI only: the document and machine formats, and the legacy pipe
-		// encoder above, stay byte-identical.
-		if err := goaxi.WriteHelp(&buf, renderSuggestions(suggestReport, invocation{Flags: invocationFlags(cmd)})); err != nil {
+		// encoder above, stay byte-identical. A row-capped payload leads with the
+		// command that retrieves the remainder (Exception 4).
+		steps := renderSuggestions(suggestReport, invocation{Flags: invocationFlags(cmd)})
+		if len(findings) > report.AXIRowLimit(maxLines) {
+			steps = append([]string{axiMaxLinesStep(len(findings), full)}, steps...)
+		}
+		if err := goaxi.WriteHelp(&buf, steps); err != nil {
 			return fmt.Errorf("axi output rendering failed: %w", err)
 		}
 	default:

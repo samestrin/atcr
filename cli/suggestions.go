@@ -276,7 +276,7 @@ func (s nextStep) render(inv invocation) string {
 }
 
 // carryValue makes a user-typed flag value safe to emit: goaxi.SanitizeString
-// drops control bytes and invalid UTF-8 (as axiText does for AXI payload text),
+// drops control bytes and invalid UTF-8 (as report.AXICell does for AXI payload text),
 // the line breaks and tabs it keeps become spaces so a suggestion stays one
 // line, and anything that is not a plain shell word is single-quoted so the
 // line runs as shown and cannot be mistaken for a <placeholder>.
@@ -353,4 +353,16 @@ func writeNextStepsCmd(cmd *cobra.Command, key suggestionKey, inv invocation) {
 	for _, line := range renderSuggestions(key, inv) {
 		logger.Warn("Next: " + line)
 	}
+}
+
+// axiMaxLinesStep is the help[] step a row-capped `report --axi` leads with
+// (Exception 4, axi.md principles 3 and 9): the same report rerun with
+// ATCR_AXI_MAX_LINES raised to fit all total rows plus the header line. --full
+// rides along when this run used it, so the remainder comes back the same way.
+func axiMaxLinesStep(total int, full bool) string {
+	line := fmt.Sprintf("ATCR_AXI_MAX_LINES=%d atcr report %s --format axi", total+1, idPlaceholder)
+	if full {
+		line += " --full"
+	}
+	return line
 }

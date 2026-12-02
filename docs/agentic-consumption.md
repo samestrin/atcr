@@ -475,6 +475,8 @@ window. On the agent path `atcr report` therefore caps its payload deterministic
   fails open to 500 and a single warning is written to **stderr** (never stdout,
   never a nonzero exit).
 - **Signal:** every AXI findings payload carries a `total: <int>` line and a `truncated: <bool>` line after the array, cut or uncut. When findings exceed the cap, rows past the cap are dropped before encoding and `truncated: true` is emitted.
+- **Retrieval hint:** a capped payload's `help[]` block leads with the command that returns every row, for example `ATCR_AXI_MAX_LINES=1201 atcr report <id> --format axi` for 1200 findings.
+- **Cell cuts:** a findings cell over 500 characters keeps its first 497, an ellipsis and then `(truncated: true, full size: N chars; --full prints it whole)`. `atcr report --format axi --full` prints every cell whole; the row cap still applies. `--full` is a usage error on any other format.
 
 The array header's declared count `N` (`findings[N]{...}`) always equals the rows actually present, so a truncated payload still decodes with any stock TOON decoder. The **true, pre-truncation total** is on the `total` line. When `truncated` is `true`, treat the payload as partial: re-invoke with a higher `ATCR_AXI_MAX_LINES` to retrieve the full set, or record the result as incomplete — do not assume you have every finding. (The deprecated legacy pipe path keeps its old contract: header `N` is the true total and there is no `total` line.)
 
