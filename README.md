@@ -112,7 +112,7 @@ Prefer to wire a provider by hand? `atcr init` scaffolds the project config, the
 | `atcr benchmark` | Standard benchmark-suite tooling for the public leaderboard |
 | `atcr personas` | Manage community reviewer personas; `submit` contributes a locally-tuned persona back upstream as a PR — see [docs/personas-authoring.md](docs/personas-authoring.md) |
 | `atcr models` | Inspect model bindings, drift, and the catalog snapshot |
-| `atcr setup` | Install the atcr skill and a session-start hook that prints the AXI home view (`atcr --axi`) for your agent harness (Claude Code); user level by default, `--project` for the repository, `--dry-run` to list the files, `--uninstall` to remove them |
+| `atcr setup` | Install the atcr skill and a session-start hook that prints the AXI home view (`atcr --axi`) for your agent harnesses (Claude Code, Codex); user level by default, `--project` for the repository, `--dry-run` to list the files, `--uninstall` to remove them |
 | `atcr skill` | Install the embedded Agent Skill; `atcr skill export [--harness <name>] [--user] [--dest <path>] [--force]` writes it to your agent harness's skills directory |
 | `atcr version` | Print the atcr version |
 

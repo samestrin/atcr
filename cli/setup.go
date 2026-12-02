@@ -625,7 +625,10 @@ func newSetupCmd() *cobra.Command {
 			"and a session-start hook that runs `atcr --axi`, so every agent session starts\n" +
 			"with the repository's review state (the AXI home view).\n\n" +
 			"  claude   a SessionStart hook merged into .claude/settings.json and the\n" +
-			"           skill at .claude/skills/atcr/\n\n" +
+			"           skill at .claude/skills/atcr/\n" +
+			"  codex    a SessionStart hook merged into .codex/hooks.json, [features]\n" +
+			"           hooks = true in .codex/config.toml (lines marked \"# added by\n" +
+			"           atcr setup\"), and the skill at .codex/skills/atcr/\n\n" +
 			"By default setup writes the user-level files (~/.claude); --project writes\n" +
 			"them in the repository root instead. Settings files are merged: other keys and\n" +
 			"hooks are kept, and a file that is not valid JSON, or whose hooks.SessionStart\n" +
