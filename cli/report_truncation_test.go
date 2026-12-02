@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
+	"io"
 	"strings"
 	"testing"
 
@@ -44,9 +46,13 @@ func TestReportCmd_FullRefusedOutsideStandardAXI(t *testing.T) {
 	isolate(t)
 	fixtureReconciled(t, "r", longFindingJSON(t, 10))
 	for _, format := range []string{"md", "json", "pipe"} {
-		code, _, stderr := execCmdSplit(t, "report", "--format", format, "--full", "r")
-		assert.Equalf(t, 2, code, "--format %s --full", format)
-		assert.Containsf(t, stderr, "--full applies only to standard AXI output", "--format %s", format)
+		root := NewRootCmd()
+		root.SetArgs([]string{"report", "--format", format, "--full", "r"})
+		root.SetOut(io.Discard)
+		root.SetErr(io.Discard)
+		err := root.ExecuteContext(context.Background())
+		assert.Equalf(t, 2, exitCode(err), "--format %s --full", format)
+		assert.ErrorContainsf(t, err, "--full applies only to standard AXI output", "--format %s", format)
 	}
 }
 

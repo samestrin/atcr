@@ -102,25 +102,43 @@ func PaginateAXI(rendered []byte, maxLines int) (out []byte, truncated bool, tot
 // encoder with no total/truncated keys.
 //
 // fields selects the row columns (Fields{} is the four-field default); a
-// selection error writes nothing.
+// selection error writes nothing. A free-text cell over maxTextLen runes is cut
+// with its full size (AXICell); RenderAXIPaginatedFull prints it whole.
 func RenderAXIPaginated(w io.Writer, findings []reconcile.JSONFinding, maxLines int, fields Fields) error {
-	doc, err := axiPaginatedDoc(findings, maxLines, fields)
+	return renderAXIPaginated(w, findings, maxLines, fields, false)
+}
+
+// RenderAXIPaginatedFull is RenderAXIPaginated with every cell whole: the
+// `--full` route a cut cell names. Only cells change; the row cap still applies.
+func RenderAXIPaginatedFull(w io.Writer, findings []reconcile.JSONFinding, maxLines int, fields Fields) error {
+	return renderAXIPaginated(w, findings, maxLines, fields, true)
+}
+
+func renderAXIPaginated(w io.Writer, findings []reconcile.JSONFinding, maxLines int, fields Fields, full bool) error {
+	doc, err := axiPaginatedDoc(findings, maxLines, fields, full)
 	if err != nil {
 		return err
 	}
 	return encodeAXI(w, doc)
 }
 
-// axiPaginatedDoc caps findings to maxLines-1 rows (the header is line 1) and
-// builds the paginated document. Split out so tests can run goaxi.Check over the
-// exact value that is emitted.
-func axiPaginatedDoc(findings []reconcile.JSONFinding, maxLines int, fields Fields) (axiPaginatedPayload, error) {
+// AXIRowLimit is the number of findings rows a header-inclusive maxLines cap
+// emits: the array header takes line 1, and a non-positive cap clamps to
+// AXIMaxLinesDefault. The CLI reads it to tell whether rows were cut.
+func AXIRowLimit(maxLines int) int {
 	if maxLines < 1 {
 		maxLines = AXIMaxLinesDefault
 	}
+	return maxLines - 1
+}
+
+// axiPaginatedDoc caps findings to maxLines-1 rows (the header is line 1) and
+// builds the paginated document. Split out so tests can run goaxi.Check over the
+// exact value that is emitted.
+func axiPaginatedDoc(findings []reconcile.JSONFinding, maxLines int, fields Fields, full bool) (axiPaginatedPayload, error) {
 	total := len(findings)
 	emitted := findings
-	if limit := maxLines - 1; total > limit {
+	if limit := AXIRowLimit(maxLines); total > limit {
 		emitted = findings[:limit]
 	}
 	// Columns are derived from the FULL findings slice, not the emitted rows, so
@@ -130,7 +148,7 @@ func axiPaginatedDoc(findings []reconcile.JSONFinding, maxLines int, fields Fiel
 	// ATCR_AXI_MAX_LINES — two invocations of the same review dir at different
 	// caps would return different column sets.
 	// axiRows takes both slices for exactly this reason.
-	rows, err := axiRows(findings, emitted, fields)
+	rows, err := axiRows(findings, emitted, fields, full)
 	if err != nil {
 		return axiPaginatedPayload{}, err
 	}
