@@ -1,1 +1,0 @@
-- `atcr review --auto-fix` now ends its output with the `atcr-auto-fix-usage:` line (or `auto-fix: token usage unavailable`) when the fan-out, `--verify`, `--debate`, or auto-fix stage fails, so `atcr webhook` charges the tokens such a failed run spent against its caps instead of logging it as unknown spend (epic 135).

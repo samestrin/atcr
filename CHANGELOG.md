@@ -16,6 +16,289 @@ Development notes from before the first tagged release (`v0.1.0`, 2026-07-24) ar
 
 Changes not yet released are in [`changelog.d/`](changelog.d/), one file per change.
 
+## [1.4.0] - 2026-12-02
+
+### Added
+
+- `changelog assemble --allow-consumed` releases a fragment bullet that
+  repeats an entry already in `CHANGELOG.md` on purpose. Without it the
+  refusal now names both causes: a fragment an earlier assemble could not
+  delete (delete it by hand), or a deliberate repeat (re-run with the flag).
+  (epic 141 T1)
+- Contributors adding a TOON mode to a command get one shared result shape
+  (`ok`, summary fields, `count` and `items` for lists, then `help[]`), with a
+  definitive empty state: `count: 0` and a `help[]` line on how to get data,
+  never silence. A test now fails for any visible command that has no AXI
+  mode, is not a written exception, and is not on the scheduled gap list.
+  No command's output changes yet. (epic 165.2 T1)
+- `atcr report` AXI output now says when it cut something. A findings cell
+  over 500 characters ends with `(truncated: true, full size: N chars; --full
+  prints it whole)`, and the new `--full` flag prints every cell whole. A
+  report capped by `ATCR_AXI_MAX_LINES` leads its `help[]` with the command
+  that returns the remaining rows. (epic 165.1.1 T3)
+- `atcr debt clean`, `debt filter` and `debt group` AXI output now cuts a
+  `problem` or `fix` cell over 500 characters the way `atcr report` does,
+  ending it with `(truncated: true, full size: N chars; --full prints it
+  whole)`, and their new `--full` flag prints every cell whole. Those three and
+  `debt validate` now end their AXI output with a `help[]` block of next steps;
+  a `debt filter` whose `--max` cap hid matched items leads it with the same
+  selection rerun under `--max 0`. (epic 165.1.1 T4)
+- `atcr setup` installs the atcr skill and a session-start hook for Claude
+  Code: the hook, merged into `.claude/settings.json`, runs `atcr --axi` so an
+  agent session starts with the repository's review state. It writes the
+  user-level files by default and the repository's with `--project`;
+  `--dry-run` lists every file and writes nothing, a second run changes
+  nothing, and `--uninstall` removes only what setup wrote (a settings file
+  you had stays). A settings file that is not valid JSON or whose
+  `hooks.SessionStart` is not a list, a symlinked agent dir, and running from
+  the home directory are refused. (epic 165.1 T1)
+- `atcr setup` now sets up Codex as well as Claude Code: a plain `atcr setup`
+  installs both, and `--target claude` or `--target codex` narrows it to one.
+  For Codex it merges a session-start hook running `atcr --axi` into
+  `.codex/hooks.json`, adds `[features] hooks = true` to `.codex/config.toml`
+  (Codex runs no hooks without it), and installs the atcr skill under
+  `.codex/skills/atcr/`. The config is edited line by line, so your other
+  tables, keys and comments stay byte-for-byte; the lines setup adds end in
+  `# added by atcr setup`, and `--uninstall` removes only those (a
+  `hooks = true` you set yourself stays). A second run restores an entry you
+  removed. A `config.toml` that is not valid TOML, or that sets `features`
+  outside a `[features]` table, is refused and left untouched; because every
+  harness is planned before any file is written, that stops the whole run, and
+  the error names the `--target` that sets up the others. (epic 165.1 T2)
+- `atcr setup` now sets up OpenCode too: a plugin at `.opencode/plugins/atcr.js`
+  (`~/.config/opencode/plugins/atcr.js` at user level) adds the `atcr --axi`
+  home view to each session's system context, and the atcr skill goes under
+  `skills/atcr/` beside it. Setup owns the plugin file whole: a later run
+  rewrites it, `--uninstall` removes it, and a file at that path that setup did
+  not write is refused and left untouched. `--target opencode` sets up only
+  OpenCode. (epic 165.1 T3)
+- The AXI home view now reports the anonymous usage ping's resolved state as a
+  `telemetry` column (`on` or `off`), read from `ATCR_TELEMETRY` and config
+  `telemetry` through the same gate the send path uses; the deprecated
+  `--legacy-pipe` home payload and the human home view are unchanged. The AXI
+  catalog entry, the AXI audit and the README Limits section now disclose that
+  the ping is on by default and how to opt out (`ATCR_TELEMETRY=0` or
+  `atcr config set telemetry false`). (epic 165 T4)
+- Embedders can read the findings developers dismissed as `wontfix`, with each one's reason, file, category and reviewer personas, through the read-only `cli.ExportWontfixRecords`. It reads the store `atcr debt` would (honoring `--store` and `debt.store`) and changes nothing. (atcr-enterprise epic 17.0)
+
+### Changed
+
+- The README, agent-consumption guide, and `/atcr` skill now document every command with an agent-path rendering, including personas, benchmark, GitHub, diff-smell, and debt maintenance; explain result fields, `help[]`, file-output receipts, and gate failures; and name `--human` / `ATCR_FORMAT=text` as the human-output override. The written-exception lists now include the interactive `debt add` path. (epic 165.2.1 T6)
+- `changelog assemble --allow-consumed=<fragment-path>` is now repeatable and
+  releases only the named fragments whose bullets already appear in
+  `CHANGELOG.md`; the bare flag is rejected and unnamed consumed fragments are
+  still refused. `--dry-run` now warns about the consumed bullets the real run
+  would refuse while continuing to write and delete nothing. (epic 143 T2)
+- The AXI audit (`docs/axi-audit.md`) and the draft axi.md catalog entry
+  (`docs/axi-catalog-entry.yaml`) are re-pinned to the v1.3.0 release commit
+  (`27104003`): `reviewed_revision` is that commit instead of a placeholder,
+  every cited line is checked against it, and the `cli/suggestions.go` next-step
+  code is now cited by line range. (EST-8550)
+- Commands that have an AXI mode (bare `atcr`, `review`, `review --resume`,
+  `reconcile`, `verify`, `debate`, `status`, `debt clean`, `debt filter`,
+  `debt group`, `debt validate`, and `report` when it writes to stdout, except
+  `report --disagreements`, which has no AXI view and keeps markdown) now print
+  their TOON/AXI output by default when stdout is not a terminal, when
+  `ATCR_FORMAT=axi` is set, or when an agent marker (`CLAUDECODE`, `CODEX`,
+  `OPENCODE`) is in the environment; on a terminal the human output is unchanged.
+  A new `--human` flag and `ATCR_FORMAT=text` force the human output anywhere, and
+  an explicit `--axi`, `--json`, `--format` or `review --auto-fix` still wins.
+  `atcr report --format text` is accepted as an alias of `md`. **Migration:**
+  scripts that pipe these commands and parse their text output must add `--human`
+  or set `ATCR_FORMAT=text`. (epic 165 T1)
+- `atcr config set`, `atcr config reset-install-id`, `atcr doctor`, `atcr models`
+  (the bare listing, `check` and `refresh`) and `atcr trust` now print one
+  token-dense TOON result document on stdout when stdout is not a terminal (a
+  pipe or redirect) or an agent is detected, with `help[]` next steps and a
+  definitive empty state. `doctor` reports one row per endpoint (`name`,
+  `status`, `latency_ms`); a failing endpoint's `help[]` points at
+  `atcr doctor --human`. `--human`, a terminal, and an explicit `--json` (where
+  the command has it) keep today's output, and exit codes are unchanged.
+  (epic 165.2 T2)
+- In AXI mode (the agent-path default: stdout not a terminal, `ATCR_FORMAT=axi`,
+  an agent marker, or `--axi`), a failed command now prints one `error: true`
+  TOON document on stdout instead of the `atcr: <message>` line on stderr. The
+  document carries the redacted `message`, `code` (the exit code: 2 usage or
+  configuration, 1 failure, 3 sync-cloud authentication) and `help[]`: the
+  command's valid flags for an unknown flag, the command list for an unknown
+  command, otherwise the command's `--help`. Nothing is written on stderr, and
+  the exit codes are unchanged. A run that already printed its payload (a
+  `reconcile --fail-on` gate exit) keeps that payload with no second document.
+  Human mode keeps the stderr line. **Migration:** scripts that pipe atcr and
+  read errors from stderr must read the document on stdout, or add `--human` /
+  `ATCR_FORMAT=text`. (epic 165 T2)
+- AXI list/report rows now default to four fields; use --fields to select or restore the previous full columns. `atcr report --format axi` rows default to `id,severity,file:line,problem` and the `review --axi` (and `review --resume --axi`) summary to `id,dir,agents_succeeded,findings_total`; `--fields a,b,c` emits any existing columns in that order, `--fields all` restores every previous column, and an unknown name is a usage error listing the valid fields. `--format json` is unchanged. (epic 165.1.1 T1)
+- `history`, `scorecard`, `audit-report`, `quality-report` and `leaderboard`
+  now print TOON on stdout when piped (or under `ATCR_FORMAT=axi` / an agent
+  marker), with minimal default fields per row, `help[]` next steps and a
+  definitive empty state (`count: 0` plus a help line on how to get data).
+  `--human` and `ATCR_FORMAT=text` keep today's output unchanged, an explicit
+  `--json` still wins, and `quality-report` renders TOON only when `--format`
+  was not set — an explicit `--format md|json` wins. `leaderboard export`
+  keeps its public submission JSON. Exit codes are unchanged. (epic 165.2 T4)
+- `benchmark verify`, `run`, `fit`, `export` and `leaderboard export` now take the agent-path default (piped, an agent marker or `ATCR_FORMAT=axi`) with next-step `help[]`: `verify` prints one TOON document with `suite`, `suite_version`, `cases`, `valid` and `reproducibility_hash` (for a repo-state-v1 suite the explicit `not defined for repo-state-v1 (standard-v1 only)`); `fit` gives one row per persona and model with its verdict and call-health counts. `run`, `benchmark export` and `leaderboard export` keep their JSON document byte-identical on stdout, and with `--output` (or `run --out`) print a TOON receipt naming the file instead of nothing; a `run` whose strict case-failure gate trips keeps its receipt as `ok: false`. `--human` / `ATCR_FORMAT=text` keep today's output, and exit codes are unchanged. `benchmark export` and `leaderboard export` are no longer written exceptions. (epic 165.2.1 T2)
+- `github` and `diff-smell` (with the hidden `verify diff` alias) now take the agent-path default (piped, an agent marker or `ATCR_FORMAT=axi`) with next-step `help[]`. `github` prints a TOON receipt of the check run it posted: `conclusion`, `findings`, `repo`, `sha`, `check_name` and the GitHub-assigned `check_run_id` (no URL, token or API base); `--inline-comments` progress lines move to stderr on that path. `diff-smell` prints `verdict` (`clean`, `soft_only`, `hard`), the `hard` and `soft` counts and one row per smell; an explicit `--json` still prints the JSON. Exit codes are unchanged in every mode, with and without `--fail-on`; a tripped gate is `ok: false`. `--human` / `ATCR_FORMAT=text` keep today's output. `dedupe` is now a written exception: its `{merged, summary}` JSON is the protocol and stays the default. (epic 165.2.1 T3)
+- AXI list/report rows now default to four fields; use --fields to select or restore the previous full columns. With `--axi`, `atcr debt clean`, `debt filter` and `debt group` item rows (and `ungrouped`) default to `id,severity,file:line,problem`, `debt validate` items to `id,file:line,status,reason`, `debt group` rows to `theme,path_pattern,count,total_minutes` and `debt clean` `by_severity` rows to `severity,open,deferred,unreproducible`; `--fields a,b,c` emits any existing columns in that order (the group and by_severity columns as `groups.<name>` and `by_severity.<name>`), `--fields all` restores every previous column, and an unknown name is a usage error listing the valid fields. JSON output is unchanged. (epic 165.1.1 T2)
+- `debt list`, `debt add`, `debt resolve`, `debt lock`, `debt unlock`, `debt locks` and `ignore` now print one TOON document on stdout when piped (or under an agent marker / `ATCR_FORMAT=axi`), with minimal default fields, next-step `help[]` and a definitive empty state; `--human` and an explicit `--json` keep today's output unchanged. `debt add` never prompts on the agent path: without the required flags it fails with a structured usage error, and its receipt names a superseding terminal status when the fold keeps one. (epic 165.2 T5)
+- `debt import`, `sync-outcomes`, `compact`, `convert`, `backfill-justifications` and `recluster` now take the agent-path default (piped, an agent marker or `ATCR_FORMAT=axi`) and print one TOON document with next-step `help[]`: `import` reports `read`, `imported`, `merged`, `rejected` and `written` (`would_write` on a dry run) with a row per merged or rejected line; `sync-outcomes` reports `appended`, `already` and `skipped` with a row per recorded or skipped line, and `--report` gives `gate_met`, the gate floor and one row per persona; `compact` prints every count (`store_found`, `records_before`, `records_after`, `dropped`, `preserved`, `event_records`, `malformed`); `convert` prints `store_found`, `records`, `shards`, `folded_items`, `resumed`, `opted_in` and a row per file left in place; `backfill-justifications` prints every counter and a row per line it wrote (with the before and after text on `--dry-run`); `recluster` prints `kind`, `id` and `with` when given. Warnings and failure notes stay on stderr. `debt report` and `debt dashboard` keep their document byte-identical on stdout in every mode, and with `--output` (or a passing `--check`) print a TOON receipt instead of nothing; they are no longer written exceptions. `--human` / `ATCR_FORMAT=text` keep today's output, and exit codes are unchanged. (epic 165.2.1 T4)
+- Every visible command's `--help` now ends with two or three short usage examples, for example `atcr status --help`. (epic 165.1.1 T5)
+- On macOS, the OS-level sandbox's loopback-port check now logs a warning when a link-local or tunnel address times out and is skipped for the remaining ports, naming the address and the ports left unchecked there. (epic 130 T3)
+- `personas list`, `search`, `install`, `remove`, `test`, `submit` and `upgrade` now print one TOON document on stdout when piped (or under an agent marker / `ATCR_FORMAT=axi`), with next-step `help[]`: the bare `list` gives `name`, `role`, `version` and `source` rows plus an `installed` count (`installed: 0` when only the built-ins are present); `search` names its filters and lists its hits, with a definitive `count: 0` when nothing matches; `install` and `remove` print a receipt (a bundle install gives one row per member); `test` reports `result` (`pass`, `fail`, `no_fixture`, `no_cases`) with the passed and total case counts; `submit` reports the PR URL as `pr_url`; `upgrade` gives one row per persona with its status. Exit codes are unchanged, and a failing fixture, bundle member or upgrade keeps its result document (`ok: false`) with the error on stderr. `--scores`, `--pairs`, `--detail`, an explicit `--json` and `--human` / `ATCR_FORMAT=text` keep today's output. `install` and `submit` never read stdin. (epic 165.2.1 T1)
+- Under `secret_guard: redact`, a tool-using reviewer now scans each message of
+  its conversation once and reuses that scan on later turns, instead of
+  re-scanning the whole conversation on every turn. Every request is still
+  redacted. A 20-turn run with gitleaks installed spends about 0.85 s scanning
+  instead of 8.6 s. (epic 134 T4)
+- The README and `docs/skill-usage.md` now describe `atcr setup`: what each harness's target writes (the Claude Code `settings.json` hook, the Codex `hooks.json` entry plus `[features] hooks = true`, and the OpenCode plugin, each with the skill tree beside it), the `--project`, `--dry-run`, `--uninstall` and `--target` flags, the merged-never-replaced safety rules, and the `atcr-setup.json` manifest that `--uninstall` reads. (epic 165.1 T5)
+- `atcr init` (including `--refresh-personas`), `atcr quickstart`, `atcr skill`
+  and `atcr skill export` now print one TOON receipt on stdout when stdout is
+  not a terminal, when `ATCR_FORMAT=axi` is set, or when an agent marker
+  (`CLAUDECODE`, `CODEX`, `OPENCODE`) is in the environment: the files written
+  or skipped (`path`, `action`), `already_initialized` as a definitive state for
+  `init`/`quickstart`, the destination and embedded version for `skill export`,
+  and the next commands in `help[]` (quickstart's `export` key hint rides there
+  too). An up-to-date persona refresh reports `count: 0` with a `help[]` line,
+  never silence. `quickstart` in AXI mode never prompts, even with a terminal on
+  stdin; its interactive wizard remains on the human path. `--human` and
+  `ATCR_FORMAT=text` restore today's text unchanged. **Migration:** scripts that
+  pipe these commands and parse their text output must add `--human` or set
+  `ATCR_FORMAT=text`. (epic 165.2 T3)
+- The atcr Agent Skill's trigger description is now a short, outcome-focused line instead of a 645-character list of every command, and its examples show a no-install form, `go run github.com/samestrin/atcr/cmd/atcr@latest <command>`, beside the installed one. `skills/atcr/SKILL.md` is now generated from the command tree by `go run ./skills/gen`, and `--check` fails when it drifts (epic 165.1 T4).
+- `atcr -v`, `atcr -V` and `atcr --version` each print the bare version (for
+  example `1.4.0`) on stdout and exit 0, in both human and AXI output modes;
+  `-V` is a new spelling. **Migration:** scripts that parse the flag's former
+  `atcr version <version>` line must read the bare version instead; `atcr
+  version` keeps its `atcr version <version>` output unchanged. (epic 165 T3)
+- The webhook guide now states that both auto-fix token caps are accounted after a job finishes: the per-job cap never stops a running job, and the daily cap refuses only later claims after charged spend reaches it, so one job can overshoot either. (epic 140 T3)
+
+### Fixed
+
+- `changelog assemble --allow-consumed=<value>` now accepts only the shape of
+  a fragment path, `<category>-<slug>.md`, so boolean spellings like `=True`,
+  `=yes` and `=on` and non-fragment names like `notes.md` get the exit-2 usage
+  error naming `--allow-consumed=<fragment-path>` instead of the earlier
+  exit-1 "not a fragment in this run". A well-shaped path that names no
+  fragment in the run still exits 1. (epic 147 T1, epic 150 T1)
+- `changelog assemble --allow-consumed=false`, `=1` and `=0` now get the same
+  usage error as the bare flag, naming the `--allow-consumed=<fragment-path>`
+  spelling, instead of being taken as fragment paths and failing later with
+  "not a fragment in this run". (epic 145 T1)
+- `changelog assemble` no longer refuses a new fragment as already assembled
+  just because its bullet shares a first paragraph with an older bullet: a
+  blank line inside a loose-list bullet no longer ends the bullet, so bullets
+  compare whole. (epic 125 T2)
+- `changelog assemble` recovery advice matches what it actually does: after a
+  failed fragment removal it says a re-run will refuse until the leftover
+  fragments are deleted, and the already-assembled refusal says to delete
+  those fragment files by hand, then re-run. (epic 125 T1)
+- `atcr webhook` with `webhook.linear.auto_fix.daily_token_cap` set now runs one Linear
+  auto-fix job at a time, from its claim until it finishes and is charged, so
+  a job that starts while another runs can no longer pass the daily token cap
+  on a total missing the running job's spend. Without a daily token cap, jobs
+  for different pull requests still run at once. (epic 135 T4)
+- The webhook daemon now reports an error when a day's auto-fix token total passes the largest integer, instead of holding it there silently; the day is still charged and stays over any daily token cap (epic 135).
+- `atcr review --auto-fix` now ends its output with the `atcr-auto-fix-usage:` line (or `auto-fix: token usage unavailable`) when the fan-out, `--verify`, `--debate`, or auto-fix stage fails, so `atcr webhook` charges the tokens such a failed run spent against its caps instead of logging it as unknown spend (epic 135).
+- `atcr review --auto-fix` reports `auto-fix: token usage unavailable` instead of a zero `atcr-auto-fix-usage:` line when the pool summary lists no agents or carries the fan-out failure marker, so the webhook daemon logs such a job as unknown spend rather than charging it zero tokens against the caps (epic 135 T2).
+- `atcr debate` (and `review --debate`, `atcr_debate`) now sends every seat
+  under the project's `secret_guard` from `.atcr/config.yaml`, which overrides
+  the registry's as it does for a review; an explicit project `off` is honoured.
+  An unreadable or invalid project config fails the debate instead of being
+  ignored. (epic 134 T2)
+- A debate seat that `secret_guard: block` stopped from sending now records why on its `debate/<item-id>/transcript.jsonl` turn, as a `cause` field holding the guard's refusal, instead of a bare failed status that read the same as a provider error or a tripped budget. The cause names the policy, never the credential. (technical debt, 2026-11-24)
+- `atcr debt clean` now says on stderr when the store holds a conversion that
+  could not be finished, as `atcr debt list` already does, so a reader knows
+  some items may be counted twice and to run `atcr debt convert`. Stdout stays
+  one JSON or TOON document. (epic 158 T2)
+- `atcr debt convert` now writes the progress lines of a failed run ("Finished an interrupted conversion." and the opted-in notice) to stderr instead of stdout, so a script parsing stdout no longer reads a failed conversion as a success (epic 128 T3).
+- `atcr debt convert` on a store with no record file now checks for an interrupted conversion before it reports "No local TD store", and fails when that check fails (epic 128).
+- A failed `atcr debt convert` reports an opt-in to the event layout only when that run made it (epic 128).
+- A store read whose conversion journal cannot be checked under the store lock now fails instead of printing a warning. The error names the store's `.convert` directory and says that removing it abandons the interrupted conversion. A stray `.convert` file that is not a directory no longer fails every read (epic 128).
+- `atcr debt convert` now says the store is opted in to the event layout even when the run fails after opting it in, so you know every later add and resolution writes an event file; its tie refusal says `atcr debt compact` clears most ties rather than every one; and a conversion journal (`.convert/COMMIT`) that cannot be checked, for example because of a permission error, is now an error from convert, compact, the justification backfill and every store read, instead of being taken as no interrupted conversion and reading its records twice. (epic 127)
+- `atcr debt --help` now points at the canonical `--store` flag instead of the hidden deprecated `--dir` alias when describing how to target a store other than the current repo's (epic 131 T1).
+- `atcr debt import` of a README staged as a `git mv` (the migration recipe's
+  `README.import.md`) records the original README path in each record's
+  `source_report.path` and the HEAD commit holding it in a new optional
+  `source_report.commit`, so the old list can still be found after the renamed
+  copy is deleted. With no staged rename the path stays the import argument and
+  no commit is written. Importing the same table again still writes nothing.
+  (epic 122.1 T1)
+- `atcr debt list` no longer prints the unfinished-conversion note under an
+  empty listing: "No matching technical-debt items in <dir>." is no longer
+  followed by a note about items that may be counted twice. The note is now
+  written as part of the table, so only a listing that has rows carries it.
+  (EST-8715)
+- `atcr debt` accepts a `--store` path with a `..` segment, such as `--store ../x`, as `docs/registry.md` already said; only the absolute path is checked, so a path that lands in a system directory is still refused (epic 138)
+- `atcr debt list` matches and sorts a stored severity with surrounding spaces, such as ` HIGH `, as that severity (epic 138)
+- `atcr debt list`, `group` and `validate` say in their own output when a store holds a conversion they could not finish, since some items may then be counted twice; `debt list` puts the note under its table, and on stderr with `--json` (epic 138)
+- `atcr debt locks` shows a failed lock fetch as one short line of git's message, with any absolute path cut to its last name, instead of git's whole multi-line output with full paths. A lock whose fetch fails but whose tag is already in your clone is now listed instead of being dropped as a warning (epic 128 T4).
+- `atcr debt locks` no longer fails the whole listing when one lock ref's object can no longer be fetched from the remote: that ref alone is reported as a warning and every readable lock is still listed. Each human warning line now names the remote beside the ref, so the same bad ref on two remotes is distinguishable (epic 127 T2).
+- `atcr debt locks` now reports a warning instead of failing the listing when a lock ref's object can no longer be fetched but the remote is reachable, even when that is every ref — including a store with a single lock ref. A remote that cannot be reached is still an error, and the per-ref retry sweep now shares one timeout budget instead of spending one timeout per ref (epic 127 F1).
+- A project-configured debt store now records its repository root as an absolute path with its file identity when it is resolved, so a later change of working directory no longer creates the store in a different repository, and a repository root reached through a symlink that is re-pointed afterwards is refused before anything is created instead of writing into the new target (epic 163 T3).
+- When a project-configured debt store cannot be created because its repository root exists but cannot be opened (it is a regular file, permissions deny access, a symlink loop), `atcr` now reports that actual cause instead of claiming the repository root does not exist; the missing-root refusal is kept for a root that is really gone (epic 163 T2).
+- `atcr dedupe` counts pipe-delimited rows under a `# Format:` that declares no SEVERITY column in `summary.skipped` instead of silently ignoring them as prose, matching `td-dedupe`; one-field prose lines are still ignored. (epic 126)
+- The fix executor's secret scan (`secret_guard`) on the snippet path now runs
+  under the executor's fix deadline (`fix_timeout_secs`, or the shared verify
+  timeout), so a hung scanner ends that finding with a `fix generation failed`
+  FixWarning instead of holding a fix worker with no bound. A scan that
+  returns the wrong number of texts also becomes a FixWarning rather than a
+  crash. (epic 161 T1)
+- The darwin OS-level sandbox's held-port check now reads only a refused
+  connect (`ECONNREFUSED`) as "port free". Any other dial failure at loopback
+  or a host address the grant reaches, such as `EMFILE`, `EACCES` or
+  `ENETUNREACH`, refuses the run with `ErrOSLevelLoopbackCheckUnavailable`,
+  naming the port, address and address class and wrapping the cause; before,
+  such a failure passed as free. At a zone-suffixed IPv6 link-local or
+  Tailscale tunnel address, any failure but a refusal skips the address for
+  later ports like a timeout, and the logged warning names the cause.
+  (epic 166 T1)
+- On macOS, a sandboxed run with loopback ports is no longer refused just
+  because the host runs a VPN such as Tailscale. A held-port probe that timed
+  out at Tailscale's address on a point-to-point (tunnel) interface, such as
+  its `fd7a:115c:a1e0:...` address on a `utun` interface, made the check fail
+  closed.
+  A dial to that address goes into the tunnel, not over lo0, so the loopback
+  grant cannot reach it. Such an address is now treated like a utun0 link-local
+  one: a timeout there does not refuse the run, and the address is probed once
+  per check. A timeout at 127.0.0.1, ::1 or a LAN address still refuses the run.
+  (EST-8465)
+- A project-tier debt store reached through a relative and an absolute spelling of the same path is now treated as one store, so a write through either spelling refuses to recreate a vanished repository root instead of falling back to the looser grandparent check (epic 128 T5).
+- A `debt.store` set in `.atcr/config.yaml` directly under the repository root (for example `debt`) is no longer created when the repository directory has been removed since the command started; `atcr` now refuses with an error naming the missing repository instead of recreating it as an empty directory. A deeper project store (for example `docs/planning/debt`) is now created even when its intermediate directories do not exist yet. (epic 127)
+- `atcr debt compact` and `atcr debt convert` on a project store (`debt.store` in `.atcr/config.yaml`) now read the records they rewrite, convert and remove from the same checked repository directory they write to. Before, a repository directory swapped for another one mid-run could have its records replaced by the other directory's, or lose a shard the other directory did not have. (epic 168)
+- A project-tier debt store reached through a symlinked spelling of its path
+  (for example `/var` and `/private/var` on macOS) now keeps its repository-root
+  anchor, and the store is created through a handle on the repository root, so
+  a root removed while the store is being created is refused instead of
+  recreated. A store refused under the grandparent rule now says it is not a
+  project-tier store. (epic 136 T1)
+- `atcr verify` prints one `secret_guard` warning per finding for the fix
+  executor's prompt, not a second one when the diff-smell gate retries the fix;
+  and the skeptic's copy of a finding's problem and evidence treats a bare
+  carriage return as a line break, so a `system:` line after one is removed like
+  any other role prefix. (epic 129 T1)
+- GitHub pull-request comments posted by `atcr webhook` now break every `#<number>`
+  issue reference in an untrusted finding title, including the cross-repo
+  `owner/repo#7` shape and a `#` right after a word, so a model-authored title can
+  no longer backlink another issue. The trusted "ATCR review of owner/repo#N"
+  heading keeps its PR link, and Slack replies are unchanged. (epic 132 T1)
+
+### Security
+
+- `debt backfill-justifications` no longer credits a review with a run from a
+  `reconciled/summary.json` reached through a symlink: a `reconciled/` that is
+  a symlink now owns nothing, wherever it leads, and the summary is read under
+  an `os.Root` of `reconciled/`, so a `summary.json` symlink that leads out of
+  that directory is refused. (epic 128 T6)
+- On macOS, the held-port check before a sandboxed run with loopback ports
+  again refuses the run when a probe times out at a point-to-point interface
+  address outside Tailscale's ranges (100.64.0.0/10 and fd7a:115c:a1e0::/48),
+  such as a PPP, L2TP or container tun link. Only Tailscale's addresses on a
+  point-to-point interface, and zone-scoped IPv6 link-local addresses, may
+  time out without refusing the run. The interface addresses are now probed
+  concurrently, so several dead tunnel addresses cost one 500 ms probe timeout
+  rather than one each, and the refusal names the kind of address that timed
+  out (for example "IPv4 link-local address of en0"). (epic 160)
+- The threat-map mapper prompt now passes the `secret_guard` scan under the run's policy: `block` sends nothing when the changed-file list holds a credential (the panel then reviews every file), and `redact` replaces it first. Single-shot provider calls apply an agent's `secret_guard` to their prompt as the tool loop already did. (epic 134 T3)
+
 ## [1.3.0] - 2026-11-23
 
 ### Added
@@ -1043,7 +1326,8 @@ Changes not yet released are in [`changelog.d/`](changelog.d/), one file per cha
 
 - Updated stale `cmd/atcr/...` comment cross-references and the `newRootCmd` symbol name to `cli/...`/`NewRootCmdWithClient` in ~12 non-relocated files, closing out documentation drift left by the Sprint 34.0 CLI relocation.
 
-[Unreleased]: https://github.com/samestrin/atcr/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/samestrin/atcr/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/samestrin/atcr/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/samestrin/atcr/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/samestrin/atcr/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/samestrin/atcr/compare/v1.0.0...v1.1.0
