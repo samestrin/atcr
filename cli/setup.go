@@ -717,9 +717,8 @@ func newSetupCmd() *cobra.Command {
 			"changes nothing. --uninstall removes the hook entries and the files setup wrote;\n" +
 			"a settings file that existed before setup stays. Setup records what it created\n" +
 			"in atcr-setup.json inside each agent dir.",
-		Example: "  atcr setup --dry-run\n  atcr setup\n  atcr setup --project\n  atcr setup --uninstall",
-		Args:    usageArgs(cobra.NoArgs),
-		RunE:    runSetupCmd,
+		Args: usageArgs(cobra.NoArgs),
+		RunE: runSetupCmd,
 	})
 	cmd.Flags().Bool("project", false, "install in the repository root instead of the user-level agent dirs")
 	cmd.Flags().Bool("dry-run", false, "list every file setup would write or remove, and write nothing")
