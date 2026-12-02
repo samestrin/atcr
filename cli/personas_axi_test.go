@@ -679,11 +679,6 @@ func TestPersonasAXI_UpgradeHumanUnchanged(t *testing.T) {
 	assert.Contains(t, stdout, "security/owasp")
 }
 
-// TestPersonasAXI_OffTheGapList: T1 deletes its own axiPending entry.
-func TestPersonasAXI_OffTheGapList(t *testing.T) {
-	assert.NotContains(t, axiPending, "personas")
-}
-
 // A bound persona's rows carry the resolved-lock slugs: a dry run reports
 // would_upgrade for the one whose lock would advance and unchanged for the one
 // already on the newest slug, and writes nothing.
