@@ -110,6 +110,26 @@ func TestAXIFields_SelectedOptionalColumnIsDeclared(t *testing.T) {
 	assert.Contains(t, b.String(), ",null\n")
 }
 
+// TestAXIFields_SelectedCoverageColumn pins the summary's coverage columns
+// under --fields: a measured run emits the real counts, and a run that measured
+// no coverage emits null (not a 0 that would read as "nothing covered").
+func TestAXIFields_SelectedCoverageColumn(t *testing.T) {
+	sel := mustParse(t, "bins_reviewed,dir,files_in_scope", ReviewSummaryFields)
+
+	s := fieldsSummary()
+	s.CoverageMeasured, s.BinsReviewed, s.BinsPlanned, s.FilesCovered, s.FilesInScope = true, 68, 70, 41, 44
+	var m bytes.Buffer
+	require.NoError(t, RenderReviewSummaryAXI(&m, s, sel))
+	doc := decodeAXI(t, m.Bytes())
+	assert.Equal(t, []string{"bins_reviewed", "dir", "files_in_scope"}, doc.Fields)
+	assert.Equal(t, "review_summary[1]{bins_reviewed,dir,files_in_scope}:\n  68,/tmp/r,44\n", m.String())
+
+	var u bytes.Buffer
+	require.NoError(t, RenderReviewSummaryAXI(&u, fieldsSummary(), sel))
+	decodeAXI(t, u.Bytes())
+	assert.Equal(t, "review_summary[1]{bins_reviewed,dir,files_in_scope}:\n  null,/tmp/r,null\n", u.String())
+}
+
 // TestAXIFields_AllRestoresPreviousColumns is the full restore: --fields all
 // emits exactly the columns the renderers emitted before the four-field
 // default, including the data-dependent optional columns.
