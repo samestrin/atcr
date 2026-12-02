@@ -1,0 +1,1 @@
+- Every visible command's `--help` now ends with two or three short usage examples, for example `atcr status --help`. (epic 165.1.1 T5)

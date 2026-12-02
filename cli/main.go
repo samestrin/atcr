@@ -657,6 +657,7 @@ func newRootCmd(resolveClient func(usageOverride string) (client *telemetry.Clie
 			c.GroupID = reportingGroupID
 		}
 	}
+	applyHelpExamples(root)
 	return root
 }
 
