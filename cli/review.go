@@ -22,6 +22,7 @@ import (
 	"github.com/samestrin/atcr/internal/metrics"
 	"github.com/samestrin/atcr/internal/reconcile"
 	"github.com/samestrin/atcr/internal/registry"
+	"github.com/samestrin/atcr/internal/report"
 	"github.com/samestrin/atcr/internal/sandbox"
 	"github.com/samestrin/atcr/internal/scorecard"
 	"github.com/samestrin/atcr/internal/telemetry"
@@ -168,6 +169,7 @@ func newReviewCmd() *cobra.Command {
 	cmd.Flags().Int("pr", 0, "pull-request number to stamp on this run's audit record; falls back to GITHUB_REF (refs/pull/<n>/...) when unset")
 	cmd.Flags().Bool("axi", false, "emit a token-dense, ANSI/Markdown-free TOON payload on stdout for agent consumption; diagnostics and progress stay on stderr (Agent eXperience Interface)")
 	cmd.Flags().Bool("legacy-pipe", false, "with --axi, emit the deprecated pipe-delimited payload instead of standard TOON (also ATCR_LEGACY_PIPE=1)")
+	cmd.Flags().String("fields", "", "with --axi, the comma-separated review_summary columns to emit, in your order (default "+strings.Join(report.ReviewSummaryFieldsDefault, ",")+"); "+report.FieldsAllKeyword+" restores every column")
 	cmd.Flags().String(previewURLFlag, "", "the page a visual-verification spec opens (https://, or http:// on a loopback host: localhost, 127.0.0.0/8, ::1); with felix in the roster, felix writes e2e/felix-<review id>.spec.ts, the browser runs it in the sandbox, and the visual_review.agent reviews the screenshots")
 	cmd.Flags().Bool(allowCloudVisionFlag, false, "with --preview-url: let the visual_review.agent sit on a non-loopback host; the screenshot pixels then leave this machine, and secret_guard does not scan pixels")
 	cmd.Flags().String(configDirFlag, "", "load the project config (.atcr/config.yaml, .atcr/registry.yaml and .atcr/personas, including auto_fix.validate_command and sandbox:) from this directory instead of the reviewed tree; the current directory is still the tree under review. The reviewed tree's .atcr/config.yaml, registry.yaml, personas and ignore.yaml are not read, and the one-time telemetry notice reads and records its marker in this directory too")
@@ -450,6 +452,11 @@ func runReview(cmd *cobra.Command, _ []string) (err error) {
 	// AC 02-02 Error Scenario 2). --dry-run wins over both and short-circuits above.
 	if axiMode && boolFlag(cmd, "auto-fix") {
 		return usageError(errors.New("--axi and --auto-fix are mutually exclusive: --auto-fix drives an interactive write-back/PR flow, not a consumable findings payload"))
+	}
+	// --fields is checked before any review work, so a typo costs no fan-out.
+	summaryFields, err := fieldsFlag(cmd, report.ReviewSummaryFields, axiMode && !legacyMode)
+	if err != nil {
+		return err
 	}
 
 	// --resume targets an existing review directory and runs only its pending
@@ -891,7 +898,7 @@ func runReview(cmd *cobra.Command, _ []string) (err error) {
 			// undeliverable either way, but the compliance record is not). The fault
 			// stays unwrapped → exitFailure (1), never a usageError (AC 02-02 Error
 			// Scenario 3).
-			if werr := writeReviewSummaryAXI(cmd.OutOrStdout(), legacyMode, result.ID, result.Dir, summaryDelta, cov); werr != nil {
+			if werr := writeReviewSummaryAXI(cmd.OutOrStdout(), legacyMode, summaryFields, result.ID, result.Dir, summaryDelta, cov); werr != nil {
 				axiWerr = fmt.Errorf("axi output rendering failed: %w", werr)
 			}
 		} else {

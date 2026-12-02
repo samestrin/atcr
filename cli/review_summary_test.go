@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/samestrin/atcr/internal/metrics"
+	"github.com/samestrin/atcr/internal/report"
 )
 
 func TestWriteReviewSummary(t *testing.T) {
@@ -58,7 +59,7 @@ func TestWriteReviewSummaryAXIIncludesSeverityBreakdown(t *testing.T) {
 	snap := snapshotSummaryMetrics(reg).sub(snapshotSummaryMetrics(metrics.NewRegistry()))
 
 	var buf bytes.Buffer
-	if err := writeReviewSummaryAXI(&buf, false, "2026-07-18_ax", "review/2026-07-18_ax", snap, runCoverage{}); err != nil {
+	if err := writeReviewSummaryAXI(&buf, false, report.AllFields, "2026-07-18_ax", "review/2026-07-18_ax", snap, runCoverage{}); err != nil {
 		t.Fatalf("writeReviewSummaryAXI: %v", err)
 	}
 	out := buf.String()

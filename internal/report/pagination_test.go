@@ -51,7 +51,7 @@ func TestAXIPaginatedDoc_HeaderSchemaCapIndependent(t *testing.T) {
 
 	for _, cap := range []int{2, 3, AXIMaxLinesDefault} {
 		var b bytes.Buffer
-		require.NoError(t, RenderAXIPaginated(&b, []reconcile.JSONFinding{plain, carrier}, cap))
+		require.NoError(t, RenderAXIPaginated(&b, []reconcile.JSONFinding{plain, carrier}, cap, AllFields))
 		header := strings.SplitN(b.String(), "\n", 2)[0]
 		for _, col := range []string{"verification.verdict", "verification.challenge_survived",
 			"evidence_exec.exit_code", "fix_warning", "fix_review"} {
@@ -162,7 +162,7 @@ func TestPaginateAXI_NonPositiveMaxLinesClampsToDefault(t *testing.T) {
 func TestRenderAXIPaginated_EmitsTruncatedFlag(t *testing.T) {
 	under := sample() // 2 findings, well under any cap
 	var b strings.Builder
-	require.NoError(t, RenderAXIPaginated(&b, under, AXIMaxLinesDefault))
+	require.NoError(t, RenderAXIPaginated(&b, under, AXIMaxLinesDefault, AllFields))
 	assert.True(t, strings.HasSuffix(b.String(), "total: 2\ntruncated: false\n"), "under-cap payload ends with total and truncated: false")
 	assert.Contains(t, b.String(), "findings[2]{", "findings payload precedes the flag")
 
@@ -172,7 +172,7 @@ func TestRenderAXIPaginated_EmitsTruncatedFlag(t *testing.T) {
 		many[i] = reconcile.JSONFinding{Severity: "LOW", File: "a.go", Line: i, Problem: "p", Confidence: "LOW"}
 	}
 	var b2 strings.Builder
-	require.NoError(t, RenderAXIPaginated(&b2, many, 10))
+	require.NoError(t, RenderAXIPaginated(&b2, many, 10, AllFields))
 	assert.True(t, strings.HasSuffix(b2.String(), "total: 50\ntruncated: true\n"), "over-cap payload ends with total and truncated: true")
 	// The content (excluding the two closing lines) is capped to exactly maxLines.
 	content := strings.TrimSuffix(b2.String(), "total: 50\ntruncated: true\n")
@@ -222,7 +222,7 @@ func renderManyAXI(t *testing.T, count, maxLines int) string {
 		findings[i] = reconcile.JSONFinding{Severity: "LOW", File: "a.go", Line: i, Problem: "p", Confidence: "LOW"}
 	}
 	var b strings.Builder
-	require.NoError(t, RenderAXIPaginated(&b, findings, maxLines))
+	require.NoError(t, RenderAXIPaginated(&b, findings, maxLines, AllFields))
 	return b.String()
 }
 
@@ -274,7 +274,7 @@ func TestAXIPayload_BoundaryExactlyAtCapNotTruncated(t *testing.T) {
 // truncated: false and header N is 0.
 func TestAXIPayload_ZeroFindings(t *testing.T) {
 	var b strings.Builder
-	require.NoError(t, RenderAXIPaginated(&b, nil, AXIMaxLinesDefault))
+	require.NoError(t, RenderAXIPaginated(&b, nil, AXIMaxLinesDefault, AllFields))
 	out := b.String()
 	assert.Contains(t, out, "truncated: false", "empty payload reports truncated: false")
 	assert.Contains(t, out, "\ntotal: 0\n", "empty payload reports total: 0")

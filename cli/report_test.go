@@ -81,7 +81,7 @@ func TestReportCmd_AXIUsesSharedPaginationWrapper(t *testing.T) {
 	var fs []reconcile.JSONFinding
 	require.NoError(t, json.Unmarshal([]byte(js), &fs))
 	var want bytes.Buffer
-	require.NoError(t, report.RenderAXIPaginated(&want, fs, 6))
+	require.NoError(t, report.RenderAXIPaginated(&want, fs, 6, report.Fields{}))
 	assert.Equal(t, want.String(), cmdOut, "report --axi must match the shared wrapper byte-for-byte (no private truncation logic)")
 }
 

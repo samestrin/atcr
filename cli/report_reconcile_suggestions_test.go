@@ -34,7 +34,7 @@ func TestReportCmd_AXIEndsWithHelpBlock(t *testing.T) {
 	var fs []reconcile.JSONFinding
 	require.NoError(t, json.Unmarshal([]byte(js), &fs))
 	var body bytes.Buffer
-	require.NoError(t, report.RenderAXIPaginated(&body, fs, report.AXIMaxLinesDefault))
+	require.NoError(t, report.RenderAXIPaginated(&body, fs, report.AXIMaxLinesDefault, report.Fields{}))
 	assert.Equal(t, body.String()+wantReportHelp, stdout,
 		"report --format axi is the unchanged payload followed by the help[] block")
 }

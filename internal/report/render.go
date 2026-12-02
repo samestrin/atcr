@@ -97,7 +97,9 @@ func Render(w io.Writer, findings []reconcile.JSONFinding, format string) error 
 		// CLI commands (report/review --axi) route through (AC 03-04, wired in
 		// Phase 3 element 4). Capping here instead would silently truncate any
 		// Render(FormatAXI) caller with no signal (3.5.A adversarial finding).
-		return renderAXI(w, findings)
+		// Base Render applies the four-field default; the CLI passes --fields
+		// through RenderAXIPaginated.
+		return renderAXI(w, findings, Fields{})
 	case FormatPipe:
 		// The legacy pipe encoder, uncapped — the same schema-fixture role
 		// Render(FormatAXI) plays for the standard path. The CLI paginates via
@@ -243,8 +245,11 @@ var reviewSummaryAXIHeader = []string{
 // payload, so it carries the same no-ANSI / no-Markdown structural guarantee and
 // stays byte-identical between `atcr review --axi` and `atcr resume --axi` for
 // equivalent data (AC 01-03/01-04).
-func RenderReviewSummaryAXI(w io.Writer, s ReviewSummaryAXI) error {
-	doc, err := reviewSummaryAXIDoc(s)
+//
+// fields selects the columns (Fields{} is the four-field default
+// ReviewSummaryFieldsDefault); a selection error writes nothing.
+func RenderReviewSummaryAXI(w io.Writer, s ReviewSummaryAXI, fields Fields) error {
+	doc, err := reviewSummaryAXIDoc(s, fields)
 	if err != nil {
 		return err
 	}

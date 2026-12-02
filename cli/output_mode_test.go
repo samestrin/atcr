@@ -426,7 +426,7 @@ func TestOutputMode_ReportEndToEnd(t *testing.T) {
 	var fs []reconcile.JSONFinding
 	require.NoError(t, json.Unmarshal([]byte(js), &fs))
 	var axi bytes.Buffer
-	require.NoError(t, report.RenderAXIPaginated(&axi, fs, report.AXIMaxLinesDefault))
+	require.NoError(t, report.RenderAXIPaginated(&axi, fs, report.AXIMaxLinesDefault, report.Fields{}))
 	require.NoError(t, goaxi.WriteHelp(&axi, []string{"atcr debt list", "atcr verify <id>"}))
 	_, md, _ := execCmdSplit(t, "report", "--format", "md", "r")
 

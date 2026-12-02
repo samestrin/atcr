@@ -71,32 +71,57 @@ func encodeAXI(w io.Writer, v any) error {
 // Case 1), never a human "No findings." sentence.
 //
 // axi.md design-tension resolutions (AC 01-02 Scenario 3):
-//   - Principle 2 ("3–4 default fields") is deliberately NOT applied — the full
-//     9-column contract field set (10 base columns with id) is retained because
-//     tabular TOON rows are already token-lean, and dropping columns would make
-//     axi a lossy subset of the JSON contract rather than a faithful re-encoding.
+//   - Principle 2 ("3–4 default fields") is applied (owner decision 2026-11-27,
+//     EST-9320 Q3): fields selects the columns, and its zero value is the
+//     four-field default FindingsFieldsDefault. AllFields restores every column
+//     above, so axi stays a faithful re-encoding on request; the JSON contract
+//     itself is never projected.
 //   - Principle 4 ("pre-computed aggregates") is honored via the array header's
 //     count, the paginated payload's `total` key, and the run metadata carried on
 //     the review path (AC 01-03) — not a separate aggregation pass here.
-func renderAXI(w io.Writer, findings []reconcile.JSONFinding) error {
-	return encodeAXI(w, axiFindingsDoc(findings))
+func renderAXI(w io.Writer, findings []reconcile.JSONFinding, fields Fields) error {
+	doc, err := axiFindingsDoc(findings, fields)
+	if err != nil {
+		return err
+	}
+	return encodeAXI(w, doc)
 }
 
 // axiFindingsDoc builds the unpaginated findings document renderAXI encodes.
 // Split out so tests can run goaxi.Check over the exact value that is emitted.
-func axiFindingsDoc(findings []reconcile.JSONFinding) axiFindingsPayload {
-	return axiFindingsPayload{Findings: axiRows(findings)}
+func axiFindingsDoc(findings []reconcile.JSONFinding, fields Fields) (axiFindingsPayload, error) {
+	rows, err := axiRows(findings, findings, fields)
+	if err != nil {
+		return axiFindingsPayload{}, err
+	}
+	return axiFindingsPayload{Findings: rows}, nil
 }
 
-// axiRows builds one ordered TOON row per finding. The slice is never nil, so an
-// empty list encodes as findings[0]: rather than a null value.
-func axiRows(findings []reconcile.JSONFinding) []toon.Object {
-	cols := axiColumnsFor(findings)
-	rows := make([]toon.Object, 0, len(findings))
-	for _, f := range findings {
-		rows = append(rows, axiRow(f, cols))
+// axiRows builds one ordered TOON row per finding in emitted, projected onto
+// fields. The optional columns AllFields declares come from all, the full
+// findings list, so the schema never depends on a row cap. A named selection
+// declares exactly the columns it names, carried or not. The slice is never
+// nil, so an empty list encodes as findings[0]: rather than a null value.
+func axiRows(all, emitted []reconcile.JSONFinding, fields Fields) ([]toon.Object, error) {
+	names, err := fields.resolve(FindingsFieldsDefault, FindingsFields)
+	if err != nil {
+		return nil, err
 	}
-	return rows
+	cols := axiColumnsFor(all)
+	if names != nil {
+		// Every optional block is built so any named column has a cell; the
+		// projection drops the rest.
+		cols = axiColumns{disagreement: true, verification: true, evidence: true, fixWarning: true, fixReview: true}
+	}
+	rows := make([]toon.Object, 0, len(emitted))
+	for _, f := range emitted {
+		row := axiRow(f, cols)
+		if names != nil {
+			row = project(row, names)
+		}
+		rows = append(rows, toon.NewObject(row...))
+	}
+	return rows, nil
 }
 
 // axiRow encodes one finding. The id column (JSONFinding.ID, Epic 35.16.11.3)
@@ -110,7 +135,7 @@ func axiRows(findings []reconcile.JSONFinding) []toon.Object {
 // accepts the whole document; "" in a typed column would make toon.Unmarshal
 // reject the payload ("cannot assign string to int"). The legacy pipe path
 // keeps its quoted empty-string cells, which are frozen bytes.
-func axiRow(f reconcile.JSONFinding, cols axiColumns) toon.Object {
+func axiRow(f reconcile.JSONFinding, cols axiColumns) []toon.Field {
 	fields := []toon.Field{
 		{Key: "severity", Value: axiText(f.Severity)},
 		{Key: "file:line", Value: axiText(fmt.Sprintf("%s:%d", f.File, f.Line))},
@@ -155,7 +180,7 @@ func axiRow(f reconcile.JSONFinding, cols axiColumns) toon.Object {
 	if cols.fixReview {
 		fields = append(fields, toon.Field{Key: "fix_review", Value: axiText(f.FixReview)})
 	}
-	return toon.NewObject(fields...)
+	return fields
 }
 
 // axiText caps a free-text cell at maxTextLen runes (the same bound the
@@ -183,9 +208,15 @@ func singleRowAXI(name string, header []string, values []any) (toon.Object, erro
 	return toon.NewObject(toon.Field{Key: name, Value: []toon.Object{toon.NewObject(fields...)}}), nil
 }
 
-// reviewSummaryAXIDoc builds the one-row review_summary document. Identity
-// fields are strings; counts are bare TOON integers.
-func reviewSummaryAXIDoc(s ReviewSummaryAXI) (toon.Object, error) {
+// reviewSummaryAXIDoc builds the one-row review_summary document, projected
+// onto fields. Identity fields are strings; counts are bare TOON integers. A
+// coverage column named for a run that measured none is null, not a 0 that
+// would read as "nothing covered".
+func reviewSummaryAXIDoc(s ReviewSummaryAXI, fields Fields) (toon.Object, error) {
+	names, err := fields.resolve(ReviewSummaryFieldsDefault, ReviewSummaryFields)
+	if err != nil {
+		return toon.Object{}, err
+	}
 	values := []any{
 		s.ID, s.Dir, s.AgentsSucceeded, s.AgentsTotal, s.AgentsFailed, s.AgentsTimedOut,
 		s.APICalls, s.FindingsTotal, s.FindingsCritical, s.FindingsHigh, s.FindingsMedium, s.FindingsLow,
@@ -193,7 +224,19 @@ func reviewSummaryAXIDoc(s ReviewSummaryAXI) (toon.Object, error) {
 	for _, v := range s.coverageValues() {
 		values = append(values, v)
 	}
-	return singleRowAXI("review_summary", s.header(), values)
+	if names == nil {
+		return singleRowAXI("review_summary", s.header(), values)
+	}
+	full := make([]toon.Field, len(ReviewSummaryFields))
+	for i, h := range ReviewSummaryFields {
+		var v any // null when the coverage columns were not measured
+		if i < len(values) {
+			v = values[i]
+		}
+		full[i] = toon.Field{Key: h, Value: v}
+	}
+	row := project(full, names)
+	return toon.NewObject(toon.Field{Key: "review_summary", Value: []toon.Object{toon.NewObject(row...)}}), nil
 }
 
 // homeViewAXIDoc builds the one-row home document. All five fields are strings;

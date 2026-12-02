@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/samestrin/atcr/internal/fanout"
+	"github.com/samestrin/atcr/internal/report"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -43,14 +44,14 @@ func TestReadRunCoverage_FixtureTotals(t *testing.T) {
 	assert.Equal(t, fixtureCoverageLine, text.String())
 
 	var axi bytes.Buffer
-	require.NoError(t, writeReviewSummaryAXI(&axi, false, "id", "dir", summarySnapshot{}, cov))
+	require.NoError(t, writeReviewSummaryAXI(&axi, false, report.AllFields, "id", "dir", summarySnapshot{}, cov))
 	head, row, _ := strings.Cut(axi.String(), "\n")
 	assert.Contains(t, head, "bins_reviewed")
 	assert.True(t, strings.HasSuffix(strings.TrimSpace(row), "68,128,64,128"), "row %q", row)
 
 	// The legacy pipe format is frozen: it carries no coverage columns.
 	var legacy bytes.Buffer
-	require.NoError(t, writeReviewSummaryAXI(&legacy, true, "id", "dir", summarySnapshot{}, cov))
+	require.NoError(t, writeReviewSummaryAXI(&legacy, true, report.AllFields, "id", "dir", summarySnapshot{}, cov))
 	assert.NotContains(t, legacy.String(), "bins_reviewed")
 	assert.NotContains(t, legacy.String(), "|68|128|64|128")
 }
@@ -144,7 +145,8 @@ func TestResume_AllCompleteReportsAndGatesCoverage(t *testing.T) {
 	code, out = execResume(t, "review", "--resume", "latest", "--base", "HEAD^", "--require-coverage", "50")
 	require.Equal(t, 0, code, out)
 
-	code, stdout, _ := execCmdSplit(t, "review", "--resume", "latest", "--base", "HEAD^", "--axi", "--require-coverage", "90")
+	// --fields all: the coverage columns are outside the four-field default.
+	code, stdout, _ := execCmdSplit(t, "review", "--resume", "latest", "--base", "HEAD^", "--axi", "--fields", "all", "--require-coverage", "90")
 	require.Equal(t, 1, code)
 	assert.Contains(t, stdout, "bins_reviewed")
 	assert.Contains(t, stdout, ",68,128,64,128")

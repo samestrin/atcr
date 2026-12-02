@@ -278,11 +278,11 @@ human-oriented stdout line and emits a single-row TOON array describing the run
 (the one exception, a baseline re-run with nothing to review, is below):
 
 ```
-review_summary[1]{id,dir,agents_succeeded,agents_total,agents_failed,agents_timed_out,api_calls,findings_total,findings_critical,findings_high,findings_medium,findings_low}:
-  2026-07-18_main,.atcr/reviews/2026-07-18_main,3,3,0,0,9,2,0,1,1,0
+review_summary[1]{id,dir,agents_succeeded,findings_total}:
+  2026-07-18_main,.atcr/reviews/2026-07-18_main,3,2
 ```
 
-The header declares the fixed column order with the standard comma delimiter; the single data row carries the run id, the review directory, and ten bare-integer counts. A multi-bin baseline run (`--all` or `--scope`) appends four more integer columns after `findings_low`: `bins_reviewed`, `bins_planned`, `files_covered` and `files_in_scope` (see [Baseline review](../README.md#baseline-review---all----scope)); a diff or bulk review never declares them. `findings_total` is the raw pre-reconcile fan-out count, and the four `findings_<severity>` columns break it down by severity. To act on the reconciled
+The row carries four fields by default: the run id, the review directory and two bare-integer counts. `--fields` names the columns you want, in your order (`--fields findings_total,findings_high`); `--fields all` restores the full row, whose header declares, in order, `id`, `dir`, `agents_succeeded`, `agents_total`, `agents_failed`, `agents_timed_out`, `api_calls`, `findings_total`, `findings_critical`, `findings_high`, `findings_medium` and `findings_low`. An unknown name is a usage error (exit 2) whose message lists the valid fields; `--fields` is refused outside standard AXI output (human mode, `--legacy-pipe`). With `--fields all`, a multi-bin baseline run (`--all` or `--scope`) appends four more integer columns after `findings_low`: `bins_reviewed`, `bins_planned`, `files_covered` and `files_in_scope` (see [Baseline review](../README.md#baseline-review---all----scope)); a diff or bulk review never declares them (naming one on such a run emits `null`). `findings_total` is the raw pre-reconcile fan-out count, and the four `findings_<severity>` columns break it down by severity. To act on the reconciled
 findings, read `atcr report` against the same review directory —
 `findings_total` is a fan-out metric, not the deduplicated reconciled count. One
 exception: a `review --resume <id>` run that finds nothing pending (the
@@ -346,16 +346,18 @@ stdout is empty.
 
 ### The `report --format axi` findings payload
 
-On the agent path `atcr report` emits the reconciled findings as a standard TOON tabular array whose header declares the nine-column [`atcr-findings/v1`](findings-format.md) field set plus the finding's `id` (the value `atcr debt resolve <id>` takes). Optional columns follow `id`, declared only when at least one finding carries the signal, in this order: `disagreement`, `verification.verdict`, `verification.skeptic`, `verification.notes`, `verification.challenge_survived`, `evidence_exec.command`, `evidence_exec.exit_code`, `evidence_exec.output_excerpt`, `fix_warning` and `fix_review`. The rows are followed by `total` and `truncated` metadata lines (see [Pagination and truncation](#pagination-and-truncation)) and a `help` line naming the usual next commands (see [Next-step suggestions](#next-step-suggestions)):
+On the agent path `atcr report` emits the reconciled findings as a standard TOON tabular array. Each row carries four fields by default: the finding's `id` (the value `atcr debt resolve <id>` takes), `severity`, `file:line` and `problem`. The rows are followed by `total` and `truncated` metadata lines (see [Pagination and truncation](#pagination-and-truncation)) and a `help` line naming the usual next commands (see [Next-step suggestions](#next-step-suggestions)):
 
 ```
-findings[2]{severity,"file:line",problem,fix,category,est_minutes,evidence,reviewers,confidence,id}:
-  CRITICAL,"auth.go:42",token never expires,check expiry,security,15,expiresAt unread,"greta,host",HIGH,cf9a121839d95a37
-  LOW,"util.go:7",unused var,"",style,0,"",otto,MEDIUM,dcf65c25aac8f0d4
+findings[2]{id,severity,"file:line",problem}:
+  cf9a121839d95a37,CRITICAL,"auth.go:42",token never expires
+  dcf65c25aac8f0d4,LOW,"util.go:7",unused var
 total: 2
 truncated: false
 help[2]: atcr debt list,atcr verify <id>
 ```
+
+`--fields` names the columns you want, in your order (`--fields id,fix,reviewers`); a named optional column is declared even when no finding carries it. `--fields all` restores every column: the nine-column [`atcr-findings/v1`](findings-format.md) field set plus `id`, then the optional columns, declared only when at least one finding carries the signal, in this order: `disagreement`, `verification.verdict`, `verification.skeptic`, `verification.notes`, `verification.challenge_survived`, `evidence_exec.command`, `evidence_exec.exit_code`, `evidence_exec.output_excerpt`, `fix_warning` and `fix_review`. An unknown name is a usage error (exit 2) whose message lists the valid fields, and `--fields` is refused with any format but standard `axi`. `--format json` always carries every field.
 
 Free-text fields are quoted only when TOON requires it (empty string, embedded delimiter or special character, number- or reserved-token-looking value); integer columns are emitted as bare TOON integers. The stdout bytes are guaranteed free
 of ANSI/OSC escape sequences and Markdown syntax — it is TOON only.

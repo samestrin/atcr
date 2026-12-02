@@ -18,7 +18,7 @@ func TestReviewSummaryAXI_CoverageColumns(t *testing.T) {
 		CoverageMeasured: true, BinsReviewed: 68, BinsPlanned: 128, FilesCovered: 64, FilesInScope: 128,
 	}
 	var b bytes.Buffer
-	require.NoError(t, RenderReviewSummaryAXI(&b, measured))
+	require.NoError(t, RenderReviewSummaryAXI(&b, measured, AllFields))
 	doc := decodeAXI(t, b.Bytes())
 	assert.Equal(t, append(append([]string(nil), reviewSummaryAXIHeader...), reviewSummaryCoverageHeader...), doc.Fields)
 	require.Len(t, doc.Rows, 1)
@@ -30,7 +30,7 @@ func TestReviewSummaryAXI_CoverageColumns(t *testing.T) {
 	unmeasured := measured
 	unmeasured.CoverageMeasured = false
 	b.Reset()
-	require.NoError(t, RenderReviewSummaryAXI(&b, unmeasured))
+	require.NoError(t, RenderReviewSummaryAXI(&b, unmeasured, AllFields))
 	assert.Equal(t, reviewSummaryAXIHeader, decodeAXI(t, b.Bytes()).Fields,
 		"unmeasured coverage declares no coverage columns, even with stray counts set")
 

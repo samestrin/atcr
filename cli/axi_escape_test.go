@@ -137,7 +137,7 @@ func TestAXIRenderReviewSummary_CraftedFieldEscapeStripped(t *testing.T) {
 		Dir:             ".atcr/reviews/\x1b]8;;file://x\x1b\\", // crafted OSC in the dir
 		AgentsSucceeded: 1,
 		AgentsTotal:     1,
-	}))
+	}, report.AllFields))
 	out := buf.String()
 
 	requireNoEscapeSequence(t, out, "RenderReviewSummaryAXI crafted-field payload")

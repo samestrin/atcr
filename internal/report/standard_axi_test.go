@@ -73,7 +73,7 @@ func TestRenderAXI_StandardTOONRoundTrip(t *testing.T) {
 		{Severity: "LOW", File: "u.go", Line: 7, Problem: "-1", Category: "style", Confidence: "LOW"},
 	}
 	var b bytes.Buffer
-	require.NoError(t, Render(&b, findings, FormatAXI))
+	require.NoError(t, renderAXI(&b, findings, AllFields))
 	doc := decodeAXI(t, b.Bytes())
 	assert.Equal(t, "findings", doc.Name)
 	assert.NotContains(t, strings.SplitN(b.String(), "\n", 2)[0], "|", "the header carries no pipe delimiter marker")
@@ -97,7 +97,7 @@ func TestRenderAXIPaginated_HeaderNEqualsEmittedRows(t *testing.T) {
 		many[i] = reconcile.JSONFinding{Severity: "LOW", File: "a.go", Line: i, Problem: "p", Confidence: "LOW"}
 	}
 	var b bytes.Buffer
-	require.NoError(t, RenderAXIPaginated(&b, many, AXIMaxLinesDefault))
+	require.NoError(t, RenderAXIPaginated(&b, many, AXIMaxLinesDefault, AllFields))
 	doc := decodeAXI(t, b.Bytes())
 	assert.Equal(t, AXIMaxLinesDefault-1, doc.Declared, "header N counts the emitted rows, not the true total")
 	assert.Len(t, doc.Rows, doc.Declared)
@@ -105,7 +105,7 @@ func TestRenderAXIPaginated_HeaderNEqualsEmittedRows(t *testing.T) {
 	assert.Equal(t, "true", doc.Meta["truncated"])
 
 	var u bytes.Buffer
-	require.NoError(t, RenderAXIPaginated(&u, sample(), AXIMaxLinesDefault))
+	require.NoError(t, RenderAXIPaginated(&u, sample(), AXIMaxLinesDefault, AllFields))
 	ud := decodeAXI(t, u.Bytes())
 	assert.Equal(t, 2, ud.Declared)
 	assert.Equal(t, "2", ud.Meta["total"])
@@ -116,7 +116,7 @@ func TestRenderAXIPaginated_HeaderNEqualsEmittedRows(t *testing.T) {
 // payloads: single-row standard TOON arrays a stock decoder reads.
 func TestRenderSingleRowAXI_StandardTOON(t *testing.T) {
 	var rs bytes.Buffer
-	require.NoError(t, RenderReviewSummaryAXI(&rs, ReviewSummaryAXI{ID: "2026-06-10_x", Dir: "/tmp/a|b", AgentsTotal: 4, FindingsHigh: 2}))
+	require.NoError(t, RenderReviewSummaryAXI(&rs, ReviewSummaryAXI{ID: "2026-06-10_x", Dir: "/tmp/a|b", AgentsTotal: 4, FindingsHigh: 2}, AllFields))
 	doc := decodeAXI(t, rs.Bytes())
 	assert.Equal(t, "review_summary", doc.Name)
 	assert.Equal(t, reviewSummaryAXIHeader, doc.Fields)
@@ -156,7 +156,7 @@ func TestEncodeAXI_SanitizeErrorsSurfaceViaErrorsAs(t *testing.T) {
 // so the header line is never the only thing emitted.
 func TestRenderAXIPaginated_NonPositiveMaxLinesClampsToDefault(t *testing.T) {
 	for _, maxLines := range []int{0, -3} {
-		doc := axiPaginatedDoc(sample(), maxLines)
+		doc := mustDoc(axiPaginatedDoc(sample(), maxLines, AllFields))
 		assert.Len(t, doc.Findings, 2, "maxLines=%d must clamp to the default cap", maxLines)
 		assert.False(t, doc.Truncated)
 		assert.Equal(t, 2, doc.Total)
@@ -195,7 +195,7 @@ func TestAXIRowKeysMatchColumnHeader(t *testing.T) {
 		}
 		findings := []reconcile.JSONFinding{f}
 		var out bytes.Buffer
-		require.NoError(t, renderAXI(&out, findings))
+		require.NoError(t, renderAXI(&out, findings, AllFields))
 		header := strings.SplitN(out.String(), "\n", 2)[0]
 		open := strings.Index(header, "{")
 		close_ := strings.LastIndex(header, "}")
@@ -225,7 +225,7 @@ func TestRenderAXI_SanitizationScope(t *testing.T) {
 	var b bytes.Buffer
 	require.NoError(t, renderAXI(&b, []reconcile.JSONFinding{
 		{Severity: "LOW", File: "a.go", Line: 1, Problem: in, Category: "c", Confidence: "LOW"},
-	}))
+	}, Fields{}))
 	out := b.String()
 	assert.NotContains(t, out, "\x1b", "raw ESC bytes are stripped")
 	assert.Contains(t, out, "[31mred[0m", "CSI parameter text survives as residue (sequences are not consumed as units)")
@@ -299,7 +299,7 @@ func TestRenderAXI_MixedPayloadDecodesWithTypedPointers(t *testing.T) {
 		Category: "c", EstMinutes: 2, Confidence: "HIGH",
 	}
 	var b bytes.Buffer
-	require.NoError(t, RenderAXIPaginated(&b, []reconcile.JSONFinding{plain, carrier}, AXIMaxLinesDefault))
+	require.NoError(t, RenderAXIPaginated(&b, []reconcile.JSONFinding{plain, carrier}, AXIMaxLinesDefault, AllFields))
 
 	type row struct {
 		ChallengeSurvived *bool `toon:"verification.challenge_survived"`
@@ -349,28 +349,52 @@ var standardAXIGoldenCases = []struct {
 	golden string
 	render func(w io.Writer) error
 }{
-	{"findings_edge", "findings_edge.axi", func(w io.Writer) error { return renderAXI(w, withFindingIDs(legacyPipeEdgeFindings())) }},
-	{"findings_empty", "findings_empty.axi", func(w io.Writer) error { return renderAXI(w, nil) }},
+	{"findings_edge", "findings_edge.axi", func(w io.Writer) error {
+		return renderAXI(w, withFindingIDs(legacyPipeEdgeFindings()), Fields{})
+	}},
+	{"findings_empty", "findings_empty.axi", func(w io.Writer) error { return renderAXI(w, nil, Fields{}) }},
 	{"paginated_under", "paginated_under.axi", func(w io.Writer) error {
-		return RenderAXIPaginated(w, withFindingIDs(sample()), AXIMaxLinesDefault)
+		return RenderAXIPaginated(w, withFindingIDs(sample()), AXIMaxLinesDefault, Fields{})
 	}},
 	{"paginated_truncated", "paginated_truncated.axi", func(w io.Writer) error {
-		many := make([]reconcile.JSONFinding, 5)
-		for i := range many {
-			many[i] = reconcile.JSONFinding{Severity: "LOW", File: "a.go", Line: i, Problem: "p", Confidence: "LOW"}
-		}
-		return RenderAXIPaginated(w, withFindingIDs(many), 3)
+		return RenderAXIPaginated(w, withFindingIDs(goldenMany()), 3, Fields{})
 	}},
 	{"paginated_empty", "paginated_empty.axi", func(w io.Writer) error {
-		return RenderAXIPaginated(w, nil, AXIMaxLinesDefault)
+		return RenderAXIPaginated(w, nil, AXIMaxLinesDefault, Fields{})
 	}},
 	{"review_summary", "review_summary.axi", func(w io.Writer) error {
-		return RenderReviewSummaryAXI(w, ReviewSummaryAXI{
-			ID: "2026-06-10_x", Dir: "/tmp/a|b \x1b[1m", AgentsSucceeded: 3, AgentsTotal: 4,
-			AgentsFailed: 1, APICalls: 12, FindingsTotal: 7, FindingsCritical: 1, FindingsHigh: 2,
-			FindingsMedium: 3, FindingsLow: 1,
-		})
+		return RenderReviewSummaryAXI(w, goldenSummary(), Fields{})
 	}},
+	// The _all goldens are the pre-default bytes (epic 165.1.1 T1): --fields all
+	// must keep reproducing them exactly.
+	{"findings_edge_all", "findings_edge_all.axi", func(w io.Writer) error {
+		return renderAXI(w, withFindingIDs(legacyPipeEdgeFindings()), AllFields)
+	}},
+	{"paginated_under_all", "paginated_under_all.axi", func(w io.Writer) error {
+		return RenderAXIPaginated(w, withFindingIDs(sample()), AXIMaxLinesDefault, AllFields)
+	}},
+	{"paginated_truncated_all", "paginated_truncated_all.axi", func(w io.Writer) error {
+		return RenderAXIPaginated(w, withFindingIDs(goldenMany()), 3, AllFields)
+	}},
+	{"review_summary_all", "review_summary_all.axi", func(w io.Writer) error {
+		return RenderReviewSummaryAXI(w, goldenSummary(), AllFields)
+	}},
+}
+
+func goldenMany() []reconcile.JSONFinding {
+	many := make([]reconcile.JSONFinding, 5)
+	for i := range many {
+		many[i] = reconcile.JSONFinding{Severity: "LOW", File: "a.go", Line: i, Problem: "p", Confidence: "LOW"}
+	}
+	return many
+}
+
+func goldenSummary() ReviewSummaryAXI {
+	return ReviewSummaryAXI{
+		ID: "2026-06-10_x", Dir: "/tmp/a|b \x1b[1m", AgentsSucceeded: 3, AgentsTotal: 4,
+		AgentsFailed: 1, APICalls: 12, FindingsTotal: 7, FindingsCritical: 1, FindingsHigh: 2,
+		FindingsMedium: 3, FindingsLow: 1,
+	}
 }
 
 // TestStandardAXI_Goldens freezes the standard TOON payloads byte-for-byte,
@@ -423,8 +447,8 @@ func TestRenderAXI_IDColumnDeclaredAndFilled(t *testing.T) {
 	findings = append(findings, reconcile.JSONFinding{Severity: "LOW", File: "old.go", Line: 1, Problem: "p", Confidence: "LOW"})
 
 	var plain, paged bytes.Buffer
-	require.NoError(t, renderAXI(&plain, findings))
-	require.NoError(t, RenderAXIPaginated(&paged, findings, AXIMaxLinesDefault))
+	require.NoError(t, renderAXI(&plain, findings, AllFields))
+	require.NoError(t, RenderAXIPaginated(&paged, findings, AXIMaxLinesDefault, AllFields))
 	for _, tc := range []struct {
 		name    string
 		payload []byte
@@ -481,7 +505,7 @@ func TestRenderAXI_NameMappedConsumerWithoutIDField(t *testing.T) {
 		FixReview         string `toon:"fix_review"`
 	}
 	var b bytes.Buffer
-	require.NoError(t, RenderAXIPaginated(&b, findings, AXIMaxLinesDefault))
+	require.NoError(t, RenderAXIPaginated(&b, findings, AXIMaxLinesDefault, AllFields))
 	require.Contains(t, strings.SplitN(b.String(), "\n", 2)[0], ",id,", "the payload under test must carry the id column")
 	var doc struct {
 		Findings  []row `toon:"findings"`
