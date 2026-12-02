@@ -216,7 +216,7 @@ AXI (Agent eXperience Interface) is atcr's default output for another agent: tok
 A command with an AXI view picks it per invocation, first matching rule below:
 
 1. `--axi` forces AXI; `--human` forces the human output (both together is a usage error, exit 2).
-2. An explicit output choice wins: `--json` on the debt commands, `review --auto-fix`, or `report --format <fmt>`.
+2. An explicit output choice wins: `--json`, another command-specific format flag, `review --auto-fix`, or `report --format <fmt>`.
 3. `ATCR_FORMAT=axi` forces AXI, `ATCR_FORMAT=text` forces human output. An unrecognized value warns on stderr and is ignored.
 4. An agent harness marker (`CLAUDECODE`, `CODEX` or `OPENCODE`) is set: AXI, even on a terminal.
 5. stdout is not a terminal (a pipe, a redirect, a captured subprocess): AXI.
@@ -291,6 +291,8 @@ Three of these print a JSON document rather than a result: `atcr benchmark run` 
 
 `atcr debt report` and `atcr debt dashboard` work the same way with their Markdown (and the dashboard's `--json`): stdout is the document, byte-identical in every mode. With `--output` the agent path prints a TOON receipt (`output`, `bytes`, the report's `records`, and `help[]`), and a passing `--check` prints the same receipt with `up_to_date: true`; drift is still exit 4.
 
+Read every agent-path result as one document on stdout, with diagnostics kept on stderr. When present, `ok` reports the outcome, `count` and `items[]` (or a named array) carry the result rows, and `help[]` names the next commands with placeholders such as `<id>` to replace. A mutation receipt names what changed; an `--output` receipt means the document is in the file named by `output`, not duplicated on stdout. A completed run whose gate fails keeps its result with `ok: false` and a nonzero exit code. Use a TOON decoder rather than splitting rows on commas, and branch on the process exit code as well as the payload. See [docs/agentic-consumption.md](docs/agentic-consumption.md#reading-results-and-receipts) for the complete command and receipt reference.
+
 ### Written exceptions
 
 A command here has no TOON rendering and none is planned. Each exception has a reason, and the same list (with the same reasons) is in [docs/agentic-consumption.md](docs/agentic-consumption.md#written-exceptions).
@@ -298,6 +300,7 @@ A command here has no TOON rendering and none is planned. Each exception has a r
 - `atcr completion` — cobra's shell-script generator; the script is the output.
 - `atcr help` and `--help` — cobra help text; the AXI answer to "what can I do" is the no-argument home view and each command's `help[]`.
 - `atcr quickstart` interactive prompts — the wizard prompts on a terminal; a piped or `ATCR_FORMAT=axi` call gets the TOON receipt and never prompts.
+- `atcr debt add` interactive prompts — the wizard prompts on a terminal for missing values; off a terminal it never prompts, a missing value is a usage error, and a complete piped call gets the TOON receipt.
 - `atcr serve` — MCP JSON-RPC over stdio; the protocol is the output.
 - `atcr webhook` — a long-running daemon; its stdout is log lines, not a result.
 - `atcr range` — always prints the resolution JSON that the `skills/atcr` pre-flight reads; it has no human form to migrate.
