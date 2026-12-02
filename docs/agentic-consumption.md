@@ -85,6 +85,7 @@ These commands have an AXI rendering:
 | `atcr quality-report` | default only when `--format` was not set; an explicit `--format md`, `--format json` or `--json` wins | `{ok, count, items[...]}`, or `count: 0` with a `help[]` line |
 | `atcr quickstart` | default on the agent path; never prompts, even with a terminal on stdin | `{ok, already_initialized, count, items[path,action]}` with the `export` hint in `help[]` |
 | `atcr scorecard` | default on the agent path; no `--axi` flag | `{ok, run_id, count, items[...]}` for one run's reviewer rows |
+| `atcr setup` | default on the agent path; no `--axi` flag | `{ok, scope, root, targets, dry_run, uninstall, changed, count, items[path,action]}`: the files setup wrote, removed or left unchanged |
 | `atcr skill` | default on the agent path; no `--axi` flag | `{ok, count, items[path,action]}` for the harness destinations |
 | `atcr skill export` | default on the agent path; no `--axi` flag | `{ok, dest, version, count, items[path,action]}` |
 | `atcr trust` | default on the agent path; no `--axi` flag | `{ok, count, items[name,status]}` for the listing, `{ok, count, items[name,action]}` for an authorization |

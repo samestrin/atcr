@@ -68,6 +68,8 @@ func TestSuggestions_RenderEveryRegistryTemplate(t *testing.T) {
 		},
 		suggestSkill:       {"atcr skill export"},
 		suggestSkillExport: {"atcr review"},
+		// atcr setup: epic 165.1 T1 (cli/axi_help_setup.go).
+		suggestSetup: {"atcr doctor", "atcr review"},
 		// debt capture and locks: epic 165.2 T5 (cli/axi_help_debt.go).
 		suggestDebtList: {
 			"atcr debt resolve",
@@ -341,6 +343,7 @@ var suggestionSources = map[suggestionKey][]string{
 	suggestQuickstart:  {"quickstart"},
 	suggestSkill:       {"skill"},
 	suggestSkillExport: {"skill", "export"},
+	suggestSetup:       {"setup"},
 	// Epic 165.2 T2: diagnostics sources, registered in cli/axi_help_diagnostics.go.
 	suggestConfigSet:            {"config", "set"},
 	suggestConfigResetInstallID: {"config", "reset-install-id"},

@@ -120,6 +120,7 @@ Invoke the dispatcher as `/atcr <command> <flags>`. Every command maps 1:1 to an
 | `atcr review` | Fan a code change out to the reviewer pool |
 | `atcr scorecard` | Display the per-reviewer scorecard for a single reconcile run |
 | `atcr serve` | Run the MCP stdio server over the review engine |
+| `atcr setup` | Install the atcr skill and a session-start hook for your agent harnesses; the hook runs `atcr --axi` at session start: `atcr setup [--project] [--dry-run] [--uninstall]`. It writes into the user's agent settings, so run `--dry-run` first and show the user the file list before applying |
 | `atcr skill` | Install the atcr Agent Skill that ships inside this binary; `atcr skill export [--harness <name>] [--user] [--dest <path>] [--force]` writes the skill directory to your harness's skills location. If the destination exists and is not empty, the command exits 2 — surface its message and ask the user before re-running with `--force`, and report any stale-file warning it prints on stderr |
 | `atcr status` | Print a review's progress as JSON (counts, stage, per-persona rows); on the agent path it prints TOON; `--human` prints the JSON document |
 | `atcr trust` | Authorize project-defined providers (.atcr/registry.yaml) |
