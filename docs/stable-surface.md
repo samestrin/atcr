@@ -121,6 +121,7 @@ No flags.
 | `--axi` | bool | `false` |  |
 | `--dir` | string | `` | deprecated alias |
 | `--fields` | string | `` |  |
+| `--full` | bool | `false` |  |
 | `--json` | bool | `false` |  |
 | `--legacy-pipe` | bool | `false` | deprecated alias |
 | `--store` | string | `` |  |
@@ -160,6 +161,7 @@ No flags.
 | `--confidence` | string | `` |  |
 | `--dir` | string | `` | deprecated alias |
 | `--fields` | string | `` |  |
+| `--full` | bool | `false` |  |
 | `--json` | bool | `false` |  |
 | `--legacy-pipe` | bool | `false` | deprecated alias |
 | `--max` | int | `10` |  |
@@ -175,6 +177,7 @@ No flags.
 | `--axi` | bool | `false` |  |
 | `--dir` | string | `` | deprecated alias |
 | `--fields` | string | `` |  |
+| `--full` | bool | `false` |  |
 | `--group-by` | string | `path` |  |
 | `--json` | bool | `false` |  |
 | `--legacy-pipe` | bool | `false` | deprecated alias |

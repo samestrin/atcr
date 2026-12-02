@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -66,6 +67,7 @@ func newDebtFilterCmd() *cobra.Command {
 	// does for `atcr review`; there is no legacy pipe encoder for this command.
 	cmd.Flags().Bool("axi", false, "emit {items, summary} as a token-dense TOON payload for agent consumption")
 	addDebtFieldsFlag(cmd, debtItemFieldsDefault)
+	addDebtFullFlag(cmd)
 	// Registered because every --axi command must carry it (TestAxiImpliesLegacyPipeFlag),
 	// but rejected: the pipe encoder is frozen and deprecated, and this command is new.
 	cmd.Flags().Bool("legacy-pipe", false, "not supported by this command; rejected")
@@ -114,6 +116,10 @@ func runDebtFilter(cmd *cobra.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
+	full, err := debtFullFlag(cmd)
+	if err != nil {
+		return err
+	}
 
 	f := debtFilter{
 		SeverityList: mustFlag(cmd, "severity"),
@@ -140,7 +146,8 @@ func runDebtFilter(cmd *cobra.Command, _ []string) error {
 	if err := sortDebtSummaries(selected, sortKeySeverity); err != nil {
 		return err
 	}
-	if limit > 0 && len(selected) > limit {
+	capped := limit > 0 && len(selected) > limit
+	if capped {
 		selected = selected[:limit]
 	}
 	ids := make([]string, 0, len(selected))
@@ -158,7 +165,13 @@ func runDebtFilter(cmd *cobra.Command, _ []string) error {
 
 	out := cmd.OutOrStdout()
 	if axiFromContext(cmd.Context()) {
-		return renderDebtFilterAXI(out, doc, fields)
+		// A cap that hid matched items leads help[] with the uncapped rerun.
+		inv := debtAXIInvocation(cmd)
+		help := renderSuggestions(suggestDebtFilter, inv)
+		if capped {
+			help = append([]string{debtFilterMaxZeroStep(inv)}, help...)
+		}
+		return renderDebtFilterAXI(out, doc, fields, full, help)
 	}
 	return renderDebtDocJSON(out, doc)
 }
@@ -216,9 +229,10 @@ func renderDebtDocJSON(w io.Writer, doc any) error {
 
 // renderDebtFilterAXI emits the same {items, summary} as standard TOON: items as
 // a tabular array of the selection fields, projected onto fields, summary as an
-// object. Text cells are sanitized as every other --axi payload's are.
-func renderDebtFilterAXI(w io.Writer, doc debtFilterDoc, fields report.Fields) error {
-	rows, err := debtItemAXIRows(doc.Items, fields)
+// object, then help as the help[] next steps. Text cells are sanitized as every
+// other --axi payload's are; full prints problem and fix whole.
+func renderDebtFilterAXI(w io.Writer, doc debtFilterDoc, fields report.Fields, full bool, help []string) error {
+	rows, err := debtItemAXIRows(doc.Items, fields, full)
 	if err != nil {
 		return err
 	}
@@ -235,10 +249,7 @@ func renderDebtFilterAXI(w io.Writer, doc debtFilterDoc, fields report.Fields) e
 		toon.Field{Key: "items", Value: rows},
 		toon.Field{Key: "summary", Value: summary},
 	)
-	if _, err := goaxi.EncodeChecked(w, payload); err != nil {
-		return fmt.Errorf("axi encoder: %w", err)
-	}
-	return nil
+	return writeAXIHelp(w, payload, help)
 }
 
 // Field selection for the debt rows (epic 165.1.1 T2, owner decision
@@ -282,8 +293,10 @@ func scopedFields(key string, cols []string) []string {
 
 // debtItemAXIRows is the items tabular array debt filter, clean and group
 // share: the selection fields projected onto fields, text cells sanitized as
-// every other --axi payload's are.
-func debtItemAXIRows(items []localdebt.Record, fields report.Fields) ([]toon.Object, error) {
+// every other --axi payload's are. problem and fix are previews (Exception 5):
+// report.AXICell cuts one over 500 characters and names its full size, as the
+// findings cells are cut; full (--full) prints them whole.
+func debtItemAXIRows(items []localdebt.Record, fields report.Fields, full bool) ([]toon.Object, error) {
 	names, err := fields.Select(debtItemFieldsDefault, debtItemFieldsAll, debtItemFieldsValid)
 	if err != nil {
 		return nil, err
@@ -300,9 +313,25 @@ func debtItemAXIRows(items []localdebt.Record, fields report.Fields) ([]toon.Obj
 			{Key: "file:line", Value: goaxi.SanitizeString(fmt.Sprintf("%s:%d", r.File, r.Line))},
 			{Key: "category", Value: goaxi.SanitizeString(r.Category)},
 			{Key: "est_minutes", Value: r.EstMinutes},
-			{Key: "problem", Value: goaxi.SanitizeString(r.Problem)},
-			{Key: "fix", Value: goaxi.SanitizeString(r.Fix)},
+			{Key: "problem", Value: report.AXICell(r.Problem, full)},
+			{Key: "fix", Value: report.AXICell(r.Fix, full)},
 		}, names)...))
 	}
 	return rows, nil
+}
+
+// addDebtFullFlag registers --full on a debt view whose items carry problem
+// and fix previews.
+func addDebtFullFlag(cmd *cobra.Command) {
+	cmd.Flags().Bool("full", false, "with axi output, print every problem and fix cell whole instead of cutting it at 500 characters")
+}
+
+// debtFullFlag reads --full. It changes only AXI cells, so off AXI it is
+// refused like --fields rather than silently ignored.
+func debtFullFlag(cmd *cobra.Command) (bool, error) {
+	full := boolFlag(cmd, "full")
+	if full && !axiFromContext(cmd.Context()) {
+		return false, usageError(errors.New("--full applies only to axi output, not JSON output"))
+	}
+	return full, nil
 }
