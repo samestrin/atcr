@@ -5,8 +5,6 @@ import (
 	"io"
 
 	"github.com/samestrin/atcr/internal/reconcile"
-
-	toon "github.com/toon-format/toon-go"
 )
 
 // AXIMaxLinesDefault is the default physical-line cap applied to an --axi
@@ -102,14 +100,21 @@ func PaginateAXI(rendered []byte, maxLines int) (out []byte, truncated bool, tot
 // The legacy pipe path keeps the old contract (header N = true total) via
 // RenderPipeAXIPaginated; base Render(FormatAXI) stays the uncapped schema
 // encoder with no total/truncated keys.
-func RenderAXIPaginated(w io.Writer, findings []reconcile.JSONFinding, maxLines int) error {
-	return encodeAXI(w, axiPaginatedDoc(findings, maxLines))
+//
+// fields selects the row columns (Fields{} is the four-field default); a
+// selection error writes nothing.
+func RenderAXIPaginated(w io.Writer, findings []reconcile.JSONFinding, maxLines int, fields Fields) error {
+	doc, err := axiPaginatedDoc(findings, maxLines, fields)
+	if err != nil {
+		return err
+	}
+	return encodeAXI(w, doc)
 }
 
 // axiPaginatedDoc caps findings to maxLines-1 rows (the header is line 1) and
 // builds the paginated document. Split out so tests can run goaxi.Check over the
 // exact value that is emitted.
-func axiPaginatedDoc(findings []reconcile.JSONFinding, maxLines int) axiPaginatedPayload {
+func axiPaginatedDoc(findings []reconcile.JSONFinding, maxLines int, fields Fields) (axiPaginatedPayload, error) {
 	if maxLines < 1 {
 		maxLines = AXIMaxLinesDefault
 	}
@@ -124,14 +129,14 @@ func axiPaginatedDoc(findings []reconcile.JSONFinding, maxLines int) axiPaginate
 	// from the emitted rows would make the wire schema a function of
 	// ATCR_AXI_MAX_LINES — two invocations of the same review dir at different
 	// caps would return different column sets.
-	cols := axiColumnsFor(findings)
-	rows := make([]toon.Object, 0, len(emitted))
-	for _, f := range emitted {
-		rows = append(rows, axiRow(f, cols))
+	// axiRows takes both slices for exactly this reason.
+	rows, err := axiRows(findings, emitted, fields)
+	if err != nil {
+		return axiPaginatedPayload{}, err
 	}
 	return axiPaginatedPayload{
 		Findings:  rows,
 		Total:     total,
 		Truncated: len(emitted) < total,
-	}
+	}, nil
 }

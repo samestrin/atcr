@@ -555,7 +555,7 @@ func TestRenderAXI_EscapesDelimiterColonNewline(t *testing.T) {
 			Problem: "a|b:c\nd", Fix: "x,y"},
 	}
 	var b strings.Builder
-	require.NoError(t, Render(&b, findings, FormatAXI))
+	require.NoError(t, renderAXI(&b, findings, AllFields))
 	out := b.String()
 	// The whole problem value is quoted; the pipe/colon ride inside the quotes and
 	// the newline is the \n TOON escape (a literal backslash-n, not a raw newline).
@@ -573,7 +573,7 @@ func TestRenderAXI_UnicodePreserved(t *testing.T) {
 		{Severity: "HIGH", File: "src/café/main.go", Line: 3, Problem: "naïve façade", Confidence: "MEDIUM"},
 	}
 	var b strings.Builder
-	require.NoError(t, Render(&b, findings, FormatAXI))
+	require.NoError(t, renderAXI(&b, findings, AllFields))
 	out := b.String()
 	assert.Contains(t, out, "src/café/main.go", "unicode file path preserved")
 	assert.Contains(t, out, "naïve façade", "unicode finding text preserved")
@@ -594,7 +594,7 @@ func TestRenderAXI_FixWarningAndFixReviewColumns(t *testing.T) {
 			Reviewers: []string{"rev"}},
 	}
 	var b strings.Builder
-	require.NoError(t, Render(&b, findings, FormatAXI))
+	require.NoError(t, renderAXI(&b, findings, AllFields))
 	out := b.String()
 	header, _, _ := strings.Cut(out, "\n")
 	assert.Contains(t, header, "fix_warning")
@@ -604,7 +604,7 @@ func TestRenderAXI_FixWarningAndFixReviewColumns(t *testing.T) {
 
 	// Absent signals declare no columns — the clean fixture's header must not grow.
 	var clean strings.Builder
-	require.NoError(t, Render(&clean, sample(), FormatAXI))
+	require.NoError(t, renderAXI(&clean, sample(), AllFields))
 	cleanHeader, _, _ := strings.Cut(clean.String(), "\n")
 	assert.NotContains(t, cleanHeader, "fix_warning")
 	assert.NotContains(t, cleanHeader, "fix_review")
@@ -622,7 +622,7 @@ func TestRenderAXI_CapsOversizeCell(t *testing.T) {
 		{Severity: "HIGH", File: "a.go", Line: 1, Confidence: "MEDIUM", Problem: huge},
 	}
 	var b strings.Builder
-	require.NoError(t, Render(&b, findings, FormatAXI))
+	require.NoError(t, renderAXI(&b, findings, AllFields))
 	out := b.String()
 
 	// The full oversize field must never reach stdout, and the single data row must
@@ -648,7 +648,7 @@ func TestRenderAXI_QuotesInvalidUTF8C1Byte(t *testing.T) {
 			Problem: "ab\x9bcd", Fix: "ef\x9dgh"},
 	}
 	var b strings.Builder
-	require.NoError(t, Render(&b, findings, FormatAXI))
+	require.NoError(t, renderAXI(&b, findings, AllFields))
 	out := b.String()
 	assert.NotContains(t, out, "\x9b", "raw 8-bit CSI (0x9b) must not reach axi stdout")
 	assert.NotContains(t, out, "\x9d", "raw 8-bit OSC (0x9d) must not reach axi stdout")
@@ -666,7 +666,7 @@ func TestRenderAXI_NoANSINoMarkdown(t *testing.T) {
 		reconcile.JSONFinding{Severity: "HIGH", File: "x.go", Line: 9, Confidence: "LOW",
 			Problem: "\x1b[31mred\x1b[0m text"})
 	var b strings.Builder
-	require.NoError(t, Render(&b, findings, FormatAXI))
+	require.NoError(t, renderAXI(&b, findings, AllFields))
 	out := b.String()
 	assert.NotContains(t, out, "\x1b[", "no raw ANSI escape sequence may reach axi stdout")
 	assert.NotContains(t, out, "|---|", "no markdown table separator")
@@ -696,7 +696,7 @@ func TestRenderAXI_ReservedAndNumericQuoted(t *testing.T) {
 				{Severity: "HIGH", File: "a.go", Line: 1, Confidence: "MEDIUM", Category: c.val, Fix: c.val},
 			}
 			var b strings.Builder
-			require.NoError(t, Render(&b, findings, FormatAXI))
+			require.NoError(t, renderAXI(&b, findings, AllFields))
 			out := b.String()
 			assert.Contains(t, out, c.wantQuoted, "%s value must be quoted so it round-trips as a string", c.name)
 			// A typed decode must read the value back as the original string, never
@@ -720,7 +720,7 @@ func TestRenderAXI_AllEscapeSequences(t *testing.T) {
 			Problem: "back\\slash \"q\" \r\t\x1b[0m end\u2028sep"},
 	}
 	var b strings.Builder
-	require.NoError(t, Render(&b, findings, FormatAXI))
+	require.NoError(t, renderAXI(&b, findings, AllFields))
 	out := b.String()
 	assert.Contains(t, out, `\\`, "backslash escaped")
 	assert.Contains(t, out, `\"`, "double quote escaped")
@@ -749,7 +749,7 @@ func axiHeaderFields(t *testing.T, out string) []string {
 // (Epic 35.16.11.3).
 func TestRenderAXI_HeaderAndV1FieldSet(t *testing.T) {
 	var b strings.Builder
-	require.NoError(t, Render(&b, sample(), FormatAXI))
+	require.NoError(t, renderAXI(&b, sample(), AllFields))
 	header := strings.SplitN(b.String(), "\n", 2)[0]
 	assert.Equal(t,
 		`findings[2]{severity,"file:line",problem,fix,category,est_minutes,evidence,reviewers,confidence,id}:`,
@@ -769,7 +769,7 @@ func TestRenderAXI_VerificationEvidenceRoundTrip(t *testing.T) {
 			EvidenceExec: &reconcile.EvidenceExec{Command: "go test ./x", ExitCode: 1, OutputExcerpt: "FAIL"}},
 	}
 	var b strings.Builder
-	require.NoError(t, Render(&b, findings, FormatAXI))
+	require.NoError(t, renderAXI(&b, findings, AllFields))
 	out := b.String()
 	header := axiHeaderFields(t, out)
 	for _, want := range []string{
@@ -797,7 +797,7 @@ func TestRenderAXI_DisagreementAndChallengeSurvived(t *testing.T) {
 			Verification: &reclib.Verification{Verdict: "confirmed", Skeptic: "judge", ChallengeSurvived: true}},
 	}
 	var b strings.Builder
-	require.NoError(t, Render(&b, findings, FormatAXI))
+	require.NoError(t, renderAXI(&b, findings, AllFields))
 	out := b.String()
 	header := axiHeaderFields(t, out)
 	assert.Contains(t, header, "disagreement", "a severity disagreement must surface as an additive column")
@@ -807,7 +807,7 @@ func TestRenderAXI_DisagreementAndChallengeSurvived(t *testing.T) {
 	assert.Contains(t, out, ",true\n", "challenge_survived=true emitted as a bare boolean at row end")
 	// A no-disagreement payload must NOT declare the column (omitempty discipline).
 	var b2 strings.Builder
-	require.NoError(t, Render(&b2, sample(), FormatAXI))
+	require.NoError(t, renderAXI(&b2, sample(), AllFields))
 	assert.NotContains(t, axiHeaderFields(t, b2.String()), "disagreement",
 		"a payload with no disagreement must not declare the column")
 }
@@ -824,7 +824,7 @@ func TestRenderAXI_FieldCountInvariant(t *testing.T) {
 			EvidenceExec: &reconcile.EvidenceExec{Command: "cmd", ExitCode: 2, OutputExcerpt: "out"}},
 	}
 	var b strings.Builder
-	require.NoError(t, Render(&b, findings, FormatAXI))
+	require.NoError(t, renderAXI(&b, findings, AllFields))
 	out := b.String()
 	doc, err := goaxi.DecodeTabular(strings.NewReader(out))
 	require.NoError(t, err, "the stock decoder rejects any row whose width differs from the header")

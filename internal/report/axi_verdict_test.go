@@ -66,7 +66,9 @@ func TestAXIPayloads_GoaxiCheck(t *testing.T) {
 	for i := range many {
 		many[i] = reconcile.JSONFinding{Severity: "LOW", File: "a.go", Line: i, Problem: "p", Confidence: "LOW"}
 	}
-	summary, err := reviewSummaryAXIDoc(ReviewSummaryAXI{ID: "2026-06-10_x", Dir: "/tmp/r", AgentsSucceeded: 3, AgentsTotal: 4, FindingsTotal: 7, FindingsHigh: 2})
+	summary, err := reviewSummaryAXIDoc(ReviewSummaryAXI{ID: "2026-06-10_x", Dir: "/tmp/r", AgentsSucceeded: 3, AgentsTotal: 4, FindingsTotal: 7, FindingsHigh: 2}, AllFields)
+	require.NoError(t, err)
+	summaryDefault, err := reviewSummaryAXIDoc(ReviewSummaryAXI{ID: "2026-06-10_x", Dir: "/tmp/r", AgentsSucceeded: 3, FindingsTotal: 7}, Fields{})
 	require.NoError(t, err)
 	home, err := homeViewAXIDoc(HomeViewAXI{ExecPath: "~/go/bin/atcr", Description: "Agent Team Code Review — a review panel, not a reviewer", ReviewStatus: "none", Telemetry: "on"})
 	require.NoError(t, err)
@@ -76,13 +78,16 @@ func TestAXIPayloads_GoaxiCheck(t *testing.T) {
 		doc   any
 		empty bool
 	}{
-		{"findings_plain", axiFindingsDoc(sample()), false},
-		{"findings_edge", axiFindingsDoc(legacyPipeEdgeFindings()), false},
-		{"findings_empty", axiFindingsDoc(nil), true},
-		{"paginated_under", axiPaginatedDoc(sample(), AXIMaxLinesDefault), false},
-		{"paginated_truncated", axiPaginatedDoc(many, AXIMaxLinesDefault), false},
-		{"paginated_empty", axiPaginatedDoc(nil, AXIMaxLinesDefault), true},
+		{"findings_plain", mustDoc(axiFindingsDoc(sample(), AllFields)), false},
+		{"findings_edge", mustDoc(axiFindingsDoc(legacyPipeEdgeFindings(), AllFields)), false},
+		{"findings_empty", mustDoc(axiFindingsDoc(nil, AllFields)), true},
+		{"paginated_under", mustDoc(axiPaginatedDoc(sample(), AXIMaxLinesDefault, AllFields)), false},
+		{"paginated_truncated", mustDoc(axiPaginatedDoc(many, AXIMaxLinesDefault, AllFields)), false},
+		{"paginated_empty", mustDoc(axiPaginatedDoc(nil, AXIMaxLinesDefault, AllFields)), true},
+		{"findings_default", mustDoc(axiFindingsDoc(sample(), Fields{})), false},
+		{"paginated_default", mustDoc(axiPaginatedDoc(many, AXIMaxLinesDefault, Fields{})), false},
 		{"review_summary", summary, false},
+		{"review_summary_default", summaryDefault, false},
 		{"home", home, false},
 	}
 	for _, c := range cases {

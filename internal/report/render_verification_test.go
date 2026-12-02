@@ -335,7 +335,7 @@ func TestRenderers_MarkerOnlyNotesIsIntendedOutput(t *testing.T) {
 			})
 			t.Run("renderAXI", func(t *testing.T) {
 				var b bytes.Buffer
-				require.NoError(t, renderAXI(&b, findings))
+				require.NoError(t, renderAXI(&b, findings, AllFields))
 				assert.Equal(t, `findings[2]{severity,"file:line",problem,fix,category,est_minutes,evidence,reviewers,confidence,id,verification.verdict,verification.skeptic,verification.notes,verification.challenge_survived}:`+"\n"+
 					`  HIGH,"a.go:1",p1,"","",0,"","",VERIFIED,"",confirmed,otto,"`+marker+`",false`+"\n"+
 					`  LOW,"b.go:2",p2,"","",0,"","",LOW,"",refuted,greta,"`+marker+`",false`+"\n", b.String())

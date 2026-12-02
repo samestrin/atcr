@@ -37,6 +37,7 @@ func newReportCmd() *cobra.Command {
 	cmd.Flags().String("format", "md", "output format: "+formatHelp())
 	addJSONFlag(cmd)
 	cmd.Flags().String("output", "", "write to a file instead of stdout")
+	cmd.Flags().String("fields", "", "with axi output, the comma-separated findings columns to emit, in your order (default "+strings.Join(report.FindingsFieldsDefault, ",")+"); "+report.FieldsAllKeyword+" restores every column")
 	cmd.Flags().Bool("disagreements", false, "render the disagreement radar: a ranked view of the highest-tension spots (severity splits, solo findings, gray-zone clusters) instead of the standard report")
 	return cmd
 }
@@ -80,6 +81,10 @@ func runReport(cmd *cobra.Command, args []string) error {
 	}
 	if !report.ValidFormat(format) {
 		return usageError(fmt.Errorf("unknown format %q: supported formats are %s", format, report.Formats()))
+	}
+	fields, err := fieldsFlag(cmd, report.FindingsFields, format == report.FormatAXI && !legacyPipeFromContext(cmd.Context()))
+	if err != nil {
+		return err
 	}
 
 	// Validate --output (when set) before any rendering: resolve it to an
@@ -178,7 +183,7 @@ func runReport(cmd *cobra.Command, args []string) error {
 		// neither command reimplements truncation. The line cap resolves once from
 		// ATCR_AXI_MAX_LINES (AC 03-03); RenderAXIPaginated caps the rows, and emits
 		// the total and truncated keys (AC 03-01/03-02, as amended by Epic 35.16.11.1).
-		if err := report.RenderAXIPaginated(&buf, findings, axiMaxLinesFromEnv(cmd.ErrOrStderr())); err != nil {
+		if err := report.RenderAXIPaginated(&buf, findings, axiMaxLinesFromEnv(cmd.ErrOrStderr()), fields); err != nil {
 			// An AXI serialization fault is an internal, non-operator-fixable rendering
 			// fault → exit 1 (generic failure), left unwrapped so it defaults to
 			// exitFailure (AC 02-02 Error Scenario 3, which names `atcr report --axi`).

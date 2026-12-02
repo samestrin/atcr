@@ -109,8 +109,11 @@ func writeReviewSummary(w io.Writer, m summarySnapshot, elapsed time.Duration) {
 // cov carries the run's chunk coverage (Epic 35.16.13 T5) as scalars; an
 // unmeasured cov adds no columns, so a bulk or diff run's payload is unchanged.
 // The legacy pipe encoder never adds them: its column set is frozen.
-func writeReviewSummaryAXI(w io.Writer, legacyPipe bool, id, dir string, m summarySnapshot, cov runCoverage) error {
-	render := report.RenderReviewSummaryAXI
+//
+// fields is the resolved --fields selection (fieldsFlag); the legacy pipe
+// encoder ignores it, since fieldsFlag refuses --fields there.
+func writeReviewSummaryAXI(w io.Writer, legacyPipe bool, fields report.Fields, id, dir string, m summarySnapshot, cov runCoverage) error {
+	render := func(w io.Writer, s report.ReviewSummaryAXI) error { return report.RenderReviewSummaryAXI(w, s, fields) }
 	if legacyPipe {
 		render = report.RenderReviewSummaryPipe
 	}

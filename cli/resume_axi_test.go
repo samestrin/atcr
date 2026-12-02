@@ -168,10 +168,11 @@ func TestResume_AXIAllCompleteSeverityColumnsSum(t *testing.T) {
 	require.Equal(t, 0, execCmd(t, "review", "--base", "HEAD^"))
 
 	// The fresh run's own payload reports the truth we compare against.
-	_, freshOut, _ := execCmdSplit(t, "review", "--axi", "--base", "HEAD^")
+	// --fields all: the severity columns are outside the four-field default.
+	_, freshOut, _ := execCmdSplit(t, "review", "--axi", "--base", "HEAD^", "--fields", "all")
 	// (the resume path re-reconciles the same dir)
 
-	code, stdout, _ := execCmdSplit(t, "review", "--resume", "latest", "--axi", "--base", "HEAD^")
+	code, stdout, _ := execCmdSplit(t, "review", "--resume", "latest", "--axi", "--base", "HEAD^", "--fields", "all")
 	require.Equal(t, 0, code, "AllComplete resume exits 0")
 	total, bySeverity := parseReviewSummaryRow(t, stdout)
 	freshTotal, freshBy := parseReviewSummaryRow(t, freshOut)

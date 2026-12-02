@@ -11,8 +11,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	reclib "github.com/samestrin/atcr/reconcile"
-
-	"github.com/samestrin/atcr/internal/reconcile"
 )
 
 // fieldsSummary is a review summary with every count distinct, so a column
@@ -204,4 +202,12 @@ func TestAXIFields_JSONUnchanged(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, string(want)+"\n", b.String())
 	assert.True(t, strings.Contains(b.String(), `"fix"`) && strings.Contains(b.String(), `"reviewers"`))
+}
+
+// mustDoc unwraps a doc builder's result for table-driven tests.
+func mustDoc[T any](v T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return v
 }
