@@ -239,7 +239,7 @@ func runSetup(opts setupOptions) (setupReport, error) {
 		}
 		p, err := planSetupTarget(t, scope, opts.uninstall)
 		if err != nil {
-			return setupReport{}, err
+			return setupReport{}, setupTargetHint(err, name, opts.targets)
 		}
 		plans = append(plans, p)
 		rep.targets = append(rep.targets, name)
@@ -265,6 +265,26 @@ func runSetup(opts setupOptions) (setupReport, error) {
 	_, lookErr := exec.LookPath("atcr")
 	rep.hookOnPath = lookErr == nil
 	return rep, nil
+}
+
+// setupTargetHint adds, to a plan error from one target of a run that named
+// no --target, how to set up the other harnesses without it: every target is
+// planned before any is written, so one harness's unmergeable file stops the
+// whole run, and a user of another harness may not know the file is there.
+func setupTargetHint(err error, failed string, named []string) error {
+	if len(named) > 0 {
+		return err
+	}
+	var others []string
+	for _, name := range setupTargetNames() {
+		if name != failed {
+			others = append(others, name)
+		}
+	}
+	if len(others) == 0 {
+		return err
+	}
+	return fmt.Errorf("%w; nothing was written; to set up only the other harnesses, run with --target %s", err, strings.Join(others, ","))
 }
 
 // resolveSetupScope picks the scope root. The home directory as the working
@@ -625,7 +645,10 @@ func newSetupCmd() *cobra.Command {
 			"and a session-start hook that runs `atcr --axi`, so every agent session starts\n" +
 			"with the repository's review state (the AXI home view).\n\n" +
 			"  claude   a SessionStart hook merged into .claude/settings.json and the\n" +
-			"           skill at .claude/skills/atcr/\n\n" +
+			"           skill at .claude/skills/atcr/\n" +
+			"  codex    a SessionStart hook merged into .codex/hooks.json, [features]\n" +
+			"           hooks = true in .codex/config.toml (lines marked \"# added by\n" +
+			"           atcr setup\"), and the skill at .codex/skills/atcr/\n\n" +
 			"By default setup writes the user-level files (~/.claude); --project writes\n" +
 			"them in the repository root instead. Settings files are merged: other keys and\n" +
 			"hooks are kept, and a file that is not valid JSON, or whose hooks.SessionStart\n" +
