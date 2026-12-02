@@ -28,7 +28,7 @@ import (
 // refuse what cannot be merged safely.
 //
 // This file is the core: the target interface, the registry each target adds
-// itself to from its own file (setup_claude.go, ...), the path-safety checks,
+// itself to from its own file (setup_claude.go, setup_opencode.go, ...), the path-safety checks,
 // the manifest of what setup created, and the one apply every target shares.
 
 // setupHookCommand is the command every target's session-start hook runs. Its
@@ -111,6 +111,7 @@ func setupTargetNames() []string {
 // the manifest of what an earlier run created there.
 type setupEnv struct {
 	scope    setupScope
+	rel      string // agent dir, relative to the scope root
 	dir      string // absolute agent dir
 	manifest setupManifest
 }
@@ -139,10 +140,13 @@ func (e *setupEnv) created(rel string) bool {
 	return e.manifest.hasFile(filepath.ToSlash(rel))
 }
 
-// setupManifest is the content of setupManifestName.
+// setupManifest is the content of setupManifestName. Parents are the agent
+// dir's own parents setup created (~/.config for ~/.config/opencode),
+// relative to the scope root rather than to the agent dir.
 type setupManifest struct {
-	Files []string `json:"created_files"`
-	Dirs  []string `json:"created_dirs"`
+	Files   []string `json:"created_files"`
+	Dirs    []string `json:"created_dirs"`
+	Parents []string `json:"created_parent_dirs,omitempty"`
 }
 
 func (m setupManifest) hasFile(rel string) bool {
@@ -154,11 +158,19 @@ func (m setupManifest) hasFile(rel string) bool {
 	return false
 }
 
-func (m setupManifest) empty() bool { return len(m.Files) == 0 && len(m.Dirs) == 0 }
+func (m setupManifest) empty() bool {
+	return len(m.Files) == 0 && len(m.Dirs) == 0 && len(m.Parents) == 0
+}
 
-// merge returns m with files and dirs added, each list sorted and unique.
-func (m setupManifest) merge(files, dirs []string) setupManifest {
-	return setupManifest{Files: sortedUnion(m.Files, files), Dirs: sortedUnion(m.Dirs, dirs)}
+// merge returns m with files, dirs and parents added, each list sorted and
+// unique. Parents stays nil when there are none, so a manifest without them
+// encodes as before.
+func (m setupManifest) merge(files, dirs, parents []string) setupManifest {
+	out := setupManifest{Files: sortedUnion(m.Files, files), Dirs: sortedUnion(m.Dirs, dirs)}
+	if len(m.Parents)+len(parents) > 0 {
+		out.Parents = sortedUnion(m.Parents, parents)
+	}
+	return out
 }
 
 func (m setupManifest) encode() []byte {
@@ -375,7 +387,7 @@ func checkSetupPath(dir, rel string) error {
 // own changes: the manifest and, on uninstall, the directories setup created.
 // Every change's path is checked here, before anything is written.
 func planSetupTarget(t setupTarget, scope setupScope, uninstall bool) ([]plannedSetupChange, error) {
-	env := &setupEnv{scope: scope, dir: filepath.Join(scope.root, t.agentDir(scope))}
+	env := &setupEnv{scope: scope, rel: t.agentDir(scope), dir: filepath.Join(scope.root, t.agentDir(scope))}
 	if err := checkSetupPath(scope.root, t.agentDir(scope)); err != nil {
 		return nil, err
 	}
@@ -414,7 +426,10 @@ func planSetupTarget(t setupTarget, scope setupScope, uninstall bool) ([]planned
 // list so apply writes it first.
 func planSetupInstall(env *setupEnv, manifestRaw []byte, changes []setupChange) ([]plannedSetupChange, error) {
 	var out []plannedSetupChange
-	var newFiles, newDirs []string
+	var newFiles, newDirs, newParents []string
+	if _, err := os.Lstat(env.dir); errors.Is(err, os.ErrNotExist) {
+		newParents = missingSetupDirs(env.scope.root, filepath.Dir(env.rel))
+	}
 	for _, c := range changes {
 		pc, err := planSetupWrite(env, c)
 		if err != nil {
@@ -426,7 +441,10 @@ func planSetupInstall(env *setupEnv, manifestRaw []byte, changes []setupChange) 
 		}
 		out = append(out, pc)
 	}
-	m := env.manifest.merge(newFiles, newDirs)
+	if len(newFiles) == 0 {
+		newParents = nil // nothing is created, so neither is the agent dir
+	}
+	m := env.manifest.merge(newFiles, newDirs, newParents)
 	if m.empty() && manifestRaw == nil {
 		return out, nil
 	}
@@ -547,6 +565,42 @@ func planSetupRemoval(env *setupEnv, manifestRaw []byte, changes []setupChange) 
 			out = append(out, plannedSetupChange{setupChange: setupChange{rel: d, remove: true, dir: true}, path: p, action: "removed"})
 		}
 	}
+	return planSetupParentRemoval(env, out, gone)
+}
+
+// planSetupParentRemoval adds the agent dir's parents setup created, deepest
+// first, each once it would be empty. A parent that is not one of the agent
+// dir's own is refused: the manifest is not trusted to name any other dir.
+func planSetupParentRemoval(env *setupEnv, out []plannedSetupChange, gone map[string]bool) ([]plannedSetupChange, error) {
+	parents := append([]string{}, env.manifest.Parents...)
+	for _, d := range parents {
+		rel := filepath.Clean(filepath.FromSlash(d))
+		if !strings.HasPrefix(filepath.Clean(env.rel), rel+string(filepath.Separator)) {
+			return nil, fmt.Errorf("%s names %s, which is not a parent of the agent dir %s; refusing to guess what setup created; delete it and run setup again", env.path(setupManifestName), d, env.dir)
+		}
+		if err := checkSetupPath(env.scope.root, rel); err != nil {
+			return nil, err
+		}
+	}
+	sort.Slice(parents, func(i, j int) bool { return setupDepth(parents[i]) > setupDepth(parents[j]) })
+	for _, d := range parents {
+		p := filepath.Join(env.scope.root, filepath.FromSlash(d))
+		entries, err := os.ReadDir(p)
+		if err != nil {
+			continue
+		}
+		empty := true
+		for _, e := range entries {
+			if !gone[filepath.Join(p, e.Name())] {
+				empty = false
+				break
+			}
+		}
+		if empty {
+			gone[p] = true
+			out = append(out, plannedSetupChange{setupChange: setupChange{rel: d, remove: true, dir: true}, path: p, action: "removed"})
+		}
+	}
 	return out, nil
 }
 
@@ -648,15 +702,19 @@ func newSetupCmd() *cobra.Command {
 			"           skill at .claude/skills/atcr/\n" +
 			"  codex    a SessionStart hook merged into .codex/hooks.json, [features]\n" +
 			"           hooks = true in .codex/config.toml (lines marked \"# added by\n" +
-			"           atcr setup\"), and the skill at .codex/skills/atcr/\n\n" +
-			"By default setup writes the user-level files (~/.claude); --project writes\n" +
-			"them in the repository root instead. Settings files are merged: other keys and\n" +
-			"hooks are kept, and a file that is not valid JSON, or whose hooks.SessionStart\n" +
-			"is not a list, is refused and left untouched. A symlinked agent dir or file is\n" +
-			"refused, nothing outside the agent dirs is written, and running from the home\n" +
-			"directory is refused.\n\n" +
+			"           atcr setup\"), and the skill at .codex/skills/atcr/\n" +
+			"  opencode a plugin at .opencode/plugins/atcr.js that adds the home view to\n" +
+			"           the session's system context, and the skill at .opencode/skills/atcr/\n\n" +
+			"By default setup writes the user-level files (~/.claude, ~/.codex,\n" +
+			"~/.config/opencode); --project writes them in the repository root instead.\n" +
+			"Settings files are merged: other keys and hooks are kept, and a file that is\n" +
+			"not valid JSON, or whose hooks.SessionStart is not a list, is refused and left\n" +
+			"untouched. The OpenCode plugin is setup's own file and is rewritten whole; a\n" +
+			"file at its path that setup did not write is refused and left untouched. A\n" +
+			"symlinked agent dir or file is refused, nothing outside the agent dirs is\n" +
+			"written, and running from the home directory is refused.\n\n" +
 			"--dry-run lists every file setup would write and writes nothing. A second run\n" +
-			"changes nothing. --uninstall removes the hook entry and the files setup wrote;\n" +
+			"changes nothing. --uninstall removes the hook entries and the files setup wrote;\n" +
 			"a settings file that existed before setup stays. Setup records what it created\n" +
 			"in atcr-setup.json inside each agent dir.",
 		Example: "  atcr setup --dry-run\n  atcr setup\n  atcr setup --project\n  atcr setup --uninstall",

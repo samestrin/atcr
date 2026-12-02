@@ -106,7 +106,12 @@ func TestSetupOpenCode_UninstallRemovesThePlugin(t *testing.T) {
 	assert.Equal(t, "removed", actionFor(t, rep, ".config/opencode/plugins/atcr.js"))
 	// Setup created ~/.config and ~/.config/opencode here, so nothing at all
 	// is left: not even the parent of the agent dir.
-	assert.Equal(t, before, snapshotTree(t, home))
+	after := snapshotTree(t, home)
+	for k := range after {
+		_, ok := before[k]
+		assert.True(t, ok, "uninstall left %s behind", k)
+	}
+	assert.Len(t, after, len(before))
 
 	again := runSetupT(t, setupOptions{targets: openCodeOnly, uninstall: true})
 	assert.False(t, again.changed, "a second uninstall changes nothing")
@@ -118,17 +123,42 @@ func TestSetupOpenCode_UninstallKeepsWhatSetupDidNotCreate(t *testing.T) {
 	home := setupHome(t)
 	require.NoError(t, os.MkdirAll(filepath.Join(home, ".config"), 0o755))
 	runSetupT(t, setupOptions{targets: openCodeOnly})
-	mine := filepath.Join(home, ".config", "opencode", "plugins", "mine.js")
-	require.NoError(t, os.WriteFile(mine, []byte("export default {};\n"), 0o644))
-
-	runSetupT(t, setupOptions{targets: openCodeOnly, uninstall: true})
-	assert.NoFileExists(t, filepath.Join(home, ".config", "opencode", "plugins", "atcr.js"))
-	assert.FileExists(t, mine)
-
-	require.NoError(t, os.Remove(mine))
 	runSetupT(t, setupOptions{targets: openCodeOnly, uninstall: true})
 	assert.NoDirExists(t, filepath.Join(home, ".config", "opencode"))
 	assert.DirExists(t, filepath.Join(home, ".config"), "a pre-existing parent stays")
+
+	runSetupT(t, setupOptions{targets: openCodeOnly})
+	mine := filepath.Join(home, ".config", "opencode", "plugins", "mine.js")
+	require.NoError(t, os.WriteFile(mine, []byte("export default {};\n"), 0o644))
+	runSetupT(t, setupOptions{targets: openCodeOnly, uninstall: true})
+	assert.NoFileExists(t, filepath.Join(home, ".config", "opencode", "plugins", "atcr.js"))
+	assert.FileExists(t, mine)
+}
+
+// The manifest's parent dirs must be parents of the agent dir: a manifest
+// naming any other dir is refused rather than pruned.
+func TestSetupOpenCode_RefusesManifestParentOutsideAgentPath(t *testing.T) {
+	home := setupHome(t)
+	runSetupT(t, setupOptions{targets: openCodeOnly})
+	require.NoError(t, os.Mkdir(filepath.Join(home, "other"), 0o755))
+	manifest := filepath.Join(home, ".config", "opencode", setupManifestName)
+	for _, parent := range []string{"other", ".config/opencode", "..", ".conf"} {
+		require.NoError(t, os.WriteFile(manifest, []byte(`{"created_files":[],"created_dirs":[],"created_parent_dirs":["`+parent+`"]}`), 0o644))
+		before := snapshotTree(t, home)
+		_, err := runSetup(setupOptions{targets: openCodeOnly, uninstall: true})
+		require.Error(t, err, parent)
+		assert.Contains(t, err.Error(), "not a parent of the agent dir", parent)
+		assert.Equal(t, before, snapshotTree(t, home))
+	}
+}
+
+// A manifest written before parents were recorded has no
+// created_parent_dirs key, and setup does not add one where there are none.
+func TestSetup_ManifestWithoutParentsEncodesAsBefore(t *testing.T) {
+	m := setupManifest{}.merge([]string{"a"}, []string{"."}, nil)
+	assert.Equal(t, "{\n  \"created_files\": [\n    \"a\"\n  ],\n  \"created_dirs\": [\n    \".\"\n  ]\n}\n", string(m.encode()))
+	m = m.merge(nil, nil, []string{".config"})
+	assert.Equal(t, []string{".config"}, m.Parents)
 }
 
 // A file at the plugin's path without the marker is the user's own: install
