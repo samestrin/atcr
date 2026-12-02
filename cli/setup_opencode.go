@@ -1,0 +1,144 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"path/filepath"
+	"strings"
+)
+
+// The OpenCode target of `atcr setup` (epic 165.1 T3): a plugin under the
+// plugins dir that adds the AXI home view to the session's system context,
+// and the atcr skill under skills/. It follows llm-data-axi's planOpenCode.
+// OpenCode has no settings file to merge into: the plugin is setup's own
+// file, so a repair is a rewrite and an uninstall a removal.
+
+func init() { registerSetupTarget(openCodeSetupTarget{}) }
+
+// openCodePluginMarker opens every plugin file setup writes. A file at the
+// plugin's path without it is the user's own, and is never overwritten.
+const openCodePluginMarker = "// Managed by `atcr setup`"
+
+const openCodePluginRel = "plugins/atcr.js"
+
+// openCodePluginTemplate is the plugin, with the two %s standing for the
+// command and its arguments as JSON literals. Its shape is llm-data-axi's
+// (after kunchenguid/axi packages/axi-sdk-js/src/hooks.ts): one default export
+// that OpenCode 2 loads through id and setup(ctx), adding to the session's
+// "context" hook, and OpenCode 1 through server(input), adding to
+// experimental.chat.system.transform. Either way the home view goes into the
+// system context once per session, and no tool is added. It runs the command
+// without a shell. A failed run adds an error line naming the failure, not
+// nothing: an empty context would read as a home view with nothing in it.
+const openCodePluginTemplate = openCodePluginMarker + `; a later run rewrites this file.
+// Adds the atcr home view (atcr --axi) to OpenCode's system context. No tool.
+import { execFile } from "node:child_process";
+
+const command = %s;
+const args = %s;
+
+function homeView(directory) {
+  return new Promise((resolve) => {
+    execFile(command, args, { cwd: directory || process.cwd(), timeout: 10000 }, (err, stdout, stderr) => {
+      if (err) {
+        const reason = String(stderr || stdout || err.message).trim() || err.message;
+        resolve("error: atcr home view failed: " + reason);
+        return;
+      }
+      resolve(String(stdout).trim());
+    });
+  });
+}
+
+function contextFor(directory) {
+  const sessions = new Map();
+  return async (sessionID) => {
+    const key = sessionID ?? "";
+    if (!sessions.has(key)) sessions.set(key, homeView(directory));
+    return sessions.get(key);
+  };
+}
+
+export default {
+  id: "atcr",
+  // OpenCode 2.
+  async setup(ctx) {
+    const context = contextFor(ctx.location.directory);
+    await ctx.session.hook("context", async (event) => {
+      const text = await context(event.sessionID);
+      if (text) event.system.push({ type: "text", text });
+    });
+  },
+  // OpenCode 1.
+  async server({ directory }) {
+    const context = contextFor(directory);
+    return {
+      "experimental.chat.system.transform": async (input, output) => {
+        const text = await context(input.sessionID);
+        if (text) output.system.push(text);
+      },
+    };
+  },
+};
+`
+
+// openCodePlugin is the plugin's whole content: setupHookCommand split into
+// the program and its arguments, since the plugin runs it without a shell.
+func openCodePlugin() []byte {
+	fields := strings.Fields(setupHookCommand)
+	command, _ := json.Marshal(fields[0]) // strings always marshal
+	args, _ := json.Marshal(fields[1:])
+	return []byte(fmt.Sprintf(openCodePluginTemplate, command, args))
+}
+
+type openCodeSetupTarget struct{}
+
+func (openCodeSetupTarget) name() string { return "opencode" }
+
+// agentDir is OpenCode's config dir: .opencode in a repository, and
+// ~/.config/opencode (not ~/.opencode) for the user, as skillHarnesses has it.
+func (openCodeSetupTarget) agentDir(s setupScope) string {
+	if s.project {
+		return ".opencode"
+	}
+	return filepath.Join(".config", "opencode")
+}
+
+// plan writes the plugin whole: a marked plugin whose bytes differ is
+// replaced. A file without the marker is refused and left as it is.
+func (t openCodeSetupTarget) plan(env *setupEnv) ([]setupChange, error) {
+	rel := filepath.FromSlash(openCodePluginRel)
+	existing, err := env.read(rel)
+	if err != nil {
+		return nil, err
+	}
+	if existing != nil && !bytes.HasPrefix(existing, []byte(openCodePluginMarker)) {
+		return nil, fmt.Errorf("%s was not written by atcr setup; refusing to overwrite it; move it aside and run setup again", env.path(rel))
+	}
+	skill, err := setupSkillWrites(setupSkillRel(t.name(), t.agentDir(env.scope), env.scope))
+	if err != nil {
+		return nil, err
+	}
+	return append([]setupChange{{rel: rel, content: openCodePlugin()}}, skill...), nil
+}
+
+// uninstall removes the plugin when it carries the marker; a file without it
+// is the user's and stays. The plugins dir goes only if setup created it and
+// nothing else is in it.
+func (t openCodeSetupTarget) uninstall(env *setupEnv) ([]setupChange, error) {
+	var out []setupChange
+	rel := filepath.FromSlash(openCodePluginRel)
+	existing, err := env.read(rel)
+	if err != nil {
+		return nil, err
+	}
+	if bytes.HasPrefix(existing, []byte(openCodePluginMarker)) {
+		out = append(out, setupChange{rel: rel, remove: true})
+	}
+	skill, err := setupSkillRemovals(setupSkillRel(t.name(), t.agentDir(env.scope), env.scope))
+	if err != nil {
+		return nil, err
+	}
+	return append(out, skill...), nil
+}

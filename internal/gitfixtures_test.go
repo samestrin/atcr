@@ -225,6 +225,7 @@ func isOSArgs0(expr ast.Expr) bool {
 var indirectExecTests = map[string]int{
 	"cli/install_script_source_test.go":                          2, // bash from exec.LookPath("bash")
 	"cli/install_script_test.go":                                 2, // bash from exec.LookPath, and the built atcr binary
+	"cli/setup_opencode_test.go":                                 1, // node from exec.LookPath("node")
 	"internal/sandbox/docker_test.go":                            1, // bb from exec.LookPath("busybox")
 	"internal/sandbox/oslevel_profile_linux_integration_test.go": 1, // goBin from exec.LookPath("go")
 	"internal/sandbox/oslevel_test.go":                           1, // probe, a script written to t.TempDir()
