@@ -375,12 +375,13 @@ var debtFilterSelectionFlags = []string{"status", "mode", "severity", "confidenc
 
 // debtFilterMaxZeroStep is the help[] step a debt filter whose --max cap hid
 // matched items leads with (Exception 10, axi.md principles 3 and 9): the same
-// selection rerun with no cap, so it returns every matched item. --full rides
-// along when this run used it. A store named with --store or --dir renders as
+// selection rerun with no cap, so it returns every matched item. It names
+// --axi, since help[] exists only under AXI and --full and --fields are usage
+// errors off it. --full rides along when this run used it. A store named with --store or --dir renders as
 // the --store <store> placeholder: a store path is free text and not on
 // carryAllowlist, as with every other debt step.
 func debtFilterMaxZeroStep(inv invocation) string {
-	parts := []string{"atcr", "debt filter", "--max", "0"}
+	parts := []string{"atcr", "debt filter", "--axi", "--max", "0"}
 	if _, ok := inv.Flags["store"]; ok {
 		parts = append(parts, "--store", "<store>")
 	} else if _, ok := inv.Flags["dir"]; ok {

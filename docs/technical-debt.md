@@ -718,7 +718,7 @@ and `atcr debt resolve <id>`; `debt clean`: `atcr debt filter` and
 `atcr debt group`; `debt group`: `atcr debt filter` and
 `atcr debt resolve <id>`). When `--max` hid matched items, `debt filter` leads
 the block with the same selection rerun with no cap, for example
-`atcr debt filter --max 0 --mode=all --severity=HIGH`; a store you named shows
+`atcr debt filter --axi --max 0 --mode=all --severity=HIGH`; a store you named shows
 as `--store <store>`, to fill in.
 
 `atcr debt clean` is a **view, not a cleanup**. `td-clean` deleted `[x]` rows from
