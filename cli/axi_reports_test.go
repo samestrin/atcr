@@ -501,10 +501,3 @@ func TestLeaderboard_AXICraftedIdentityStaysOneValue(t *testing.T) {
 	assert.Equal(t, goaxi.SanitizeString(crafted), rows[0]["reviewer"])
 	assert.Equal(t, []any{"atcr scorecard <id>", "atcr history"}, m["help"], "the identity cannot forge a help line")
 }
-
-// TestAXIReports_OffTheGapList: T4 deletes its own axiPending entry; the
-// coverage guard (TestAXICoverage_EveryCommandHasAModeOrIsListed) fails if a
-// reports command is still listed while it has an AXI mode.
-func TestAXIReports_OffTheGapList(t *testing.T) {
-	assert.NotContains(t, axiPending, "reports")
-}

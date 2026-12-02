@@ -4,7 +4,7 @@ A hand audit of `atcr` against the ten principles in [`kunchenguid/axi` `.agents
 
 - **Audited:** 2026-11-20 on `main` at `2e957227c2c9e8f33428865302d3e3a0ff264c23` (the epic 113.1 F1 fix, #900), then re-checked 2026-11-25 on the v1.3.0 release commit `27104003cd0ee30111f3aa9cf0cb651136a59927` (tag `v1.3.0`, #922), which every claim below now describes; the PRs for this audit change documentation only. The AXI source was pinned at `f338c0849fadb457c4ce69ad7b55d78470403c41`. Every `file:line` below was checked against the v1.3.0 tree and sits beside the relevant symbol where that makes a moved line recoverable. One legacy-pipe branch is cited by symbol rather than line, `writeReviewHelp`'s `legacyPipeFromContext` branch in `cli/review.go`, because a change after v1.3.0 moved it on `main` and the citation guard checks `main`; at v1.3.0 it is lines 1284-1286 of that file.
 - **Method:** built `./cmd/atcr` with `GOWORK=off` (re-built at v1.3.0 for the re-check, which repeated every probe below with the same results), then ran real-binary probes in isolated temporary HOME and review directories: bare `--axi`, default and AXI empty reports, an empty AXI debt filter, `--version`/`-v`/`-V`, AXI unknown flags, `status --help`, and `--help` on all 71 visible command paths (the root plus 70 subcommand paths, six of them `help` and `completion`; 64 without those). Provider-backed success paths were checked through their fake-endpoint tests, not a paid live review.
-- **Scope:** the AXI surfaces are every command with an AXI rendering: bare `atcr --axi`, `review --axi` (including resume), `report --format axi`, `reconcile --axi`, `verify --axi`, `debate --axi`, `status --axi`, `debt clean|filter|group|validate --axi`, and the commands that take the agent-path default with no flag of their own — `config set`, `config reset-install-id`, `doctor`, `models`, `models check`, `models refresh`, `trust`, `init`, `quickstart`, `skill`, `skill export`, `history`, `scorecard`, `audit-report`, `quality-report`, `leaderboard`, `debt list|add|resolve|lock|unlock|locks` and `ignore`; human-only commands are also considered where a principle governs defaults, prompting, help, or version discovery, while the MCP protocol is outside this CLI audit. The commands that stay text, JSON or a protocol are listed under [TOON coverage exceptions](#toon-coverage-exceptions); that section also names the commands that are still text only because epic 165.2 part 2 has not migrated them yet.
+- **Scope:** the AXI surfaces are every command with an AXI rendering: bare `atcr --axi`, `review --axi` (including resume), `report --format axi`, `reconcile --axi`, `verify --axi`, `debate --axi`, `status --axi`, `debt clean|filter|group|validate --axi`, and the commands that take the agent-path default with no flag of their own — `config set`, `config reset-install-id`, `doctor`, `models`, `models check`, `models refresh`, `trust`, `init`, `quickstart`, `skill`, `skill export`, `history`, `scorecard`, `audit-report`, `quality-report`, `leaderboard`, `debt list|add|resolve|lock|unlock|locks` and `ignore`, plus the commands epic 165.2.1 gave a TOON rendering after v1.3.0 — `personas list|search|install|remove|test|submit|upgrade`, `benchmark verify|run|fit|export`, `leaderboard export`, `github`, `diff-smell` and `debt import|sync-outcomes|compact|convert|backfill-justifications|recluster|report|dashboard`; human-only commands are also considered where a principle governs defaults, prompting, help, or version discovery, while the MCP protocol is outside this CLI audit. The commands that stay text, JSON or a protocol are listed under [TOON coverage exceptions](#toon-coverage-exceptions); every other visible command has a TOON rendering.
 - **Exceptions:** fourteen one-sentence exceptions appear below, numbered in the order they were added rather than by principle (Exception 14, principle 6, came after 11-13), each explicitly justified or unjustified; “justified” records a deliberate compatibility or scope tradeoff, not conformance with the literal principle.
 
 ## Exceptions
@@ -41,33 +41,21 @@ A hand audit of `atcr` against the ten principles in [`kunchenguid/axi` `.agents
 
 ## TOON coverage exceptions
 
-Epic 165.2 part 1 gave the commands it covered (setup, diagnostics, reports and debt capture) their own TOON rendering, so the exception set for those is now the commands whose output is not a result document. This table is the same list the coverage guard enforces (`axiExceptions` in `cli/axi_coverage_test.go`) and the same list the README and [agentic-consumption.md](agentic-consumption.md#written-exceptions) carry.
-
-The commands epic 165.2 part 2 (epic 165.2.1) still owns are not exceptions and not in this table: they keep their text output when piped until that task lands. The coverage guard's gap list, `axiPending` in `cli/axi_pending_test.go`, is the source of truth for that set.
+Epics 165.2 and 165.2.1 gave every command whose output is a result its own TOON rendering, so the exception set is the commands whose output is not a result document. This table is the same list the coverage guard enforces (`axiExceptions` in `cli/axi_coverage_test.go`, which `TestAXICoverage_AuditTableMatchesExceptions` checks against this table both ways) and the same list the README and [agentic-consumption.md](agentic-consumption.md#written-exceptions) carry. The guard has no gap list: a visible command with no TOON rendering fails it unless it is a row here.
 
 | Command | Reason it stays text, JSON or a protocol |
 |---------|------------------------------------------|
 | `atcr completion` | Cobra's shell-script generator; the script is the output. |
 | `atcr help`, `--help` | Cobra help text; the AXI answer to "what can I do" is the no-argument home view and each command's `help[]`. |
 | `atcr quickstart` interactive path | The wizard prompts on a terminal; a piped or `ATCR_FORMAT=axi` call gets the TOON receipt and never prompts (Exception 14). |
+| `atcr debt add` interactive path | The wizard prompts on a terminal for missing values; off a terminal it never prompts, a missing value fails at once as a usage error, and a complete piped call gets the TOON receipt (Exception 14). |
 | `atcr serve` | MCP JSON-RPC over stdio; the protocol is the output. |
 | `atcr webhook` | A long-running daemon; its stdout is log lines, not a result. |
 | `atcr range` | Always prints the resolution JSON the `skills/atcr` pre-flight reads; it has no human form to migrate. |
 | `atcr version` | Prints the bare version string in both modes. |
-| `atcr report --format md`, `--format sarif`, `--format checklist`, `atcr debt report`, `atcr debt dashboard`, `atcr leaderboard export`, `atcr benchmark export` | The document is the product and has its own schema (SARIF, Markdown, the public submission JSON); a TOON wrapper would break its consumers. |
+| `atcr dedupe` | Its `{merged, summary}` JSON is the protocol (`--json` defaults to true), so it gets no TOON mode. |
+| `atcr report --format md`, `--format sarif`, `--format checklist` | The document is the product and has its own schema (SARIF, Markdown); a TOON wrapper would break its consumers. `atcr debt report`, `atcr debt dashboard`, `atcr leaderboard export` and `atcr benchmark export` are not here: their document stays byte-identical on stdout, and `--output` prints a TOON receipt. |
 | `atcr benchmark`, `atcr config`, `atcr debt`, `atcr personas` | Group commands with no output of their own; they print cobra help when run bare. |
-
-### Not yet TOON (epic 165.2.1)
-
-These commands still print text when piped and have no TOON rendering yet. They
-are not exceptions; `axiPending` in `cli/axi_pending_test.go` tracks them for
-epic 165.2.1, which removes them from that gap list and moves them into the
-invocation list above:
-
-- `atcr personas list|search|install|remove|test|submit|upgrade`
-- `atcr benchmark verify|run|fit`
-- `atcr github`, `atcr diff-smell`, `atcr dedupe`
-- `atcr debt import|sync-outcomes|compact|convert|backfill-justifications|recluster`
 
 ## Telemetry disclosure
 

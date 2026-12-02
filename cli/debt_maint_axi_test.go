@@ -76,11 +76,9 @@ func TestDebtMaintAXI_ModeMatrix(t *testing.T) {
 	}
 }
 
-// TestDebtMaintAXI_OffTheGapList: T4 deleted the last axiPending entry, and
-// debt report and debt dashboard left the written exceptions.
-func TestDebtMaintAXI_OffTheGapList(t *testing.T) {
-	assert.NotContains(t, axiPending, "debt maintenance")
-	assert.Empty(t, axiPending)
+// TestDebtMaintAXI_OffTheExceptions: debt report and debt dashboard left the
+// written exceptions in T4.
+func TestDebtMaintAXI_OffTheExceptions(t *testing.T) {
 	assert.NotContains(t, axiExceptions, "atcr debt report")
 	assert.NotContains(t, axiExceptions, "atcr debt dashboard")
 }
