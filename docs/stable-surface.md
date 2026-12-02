@@ -486,6 +486,7 @@ No flags.
 | `--disagreements` | bool | `false` |  |
 | `--fields` | string | `` |  |
 | `--format` | string | `md` |  |
+| `--full` | bool | `false` |  |
 | `--json` | bool | `false` |  |
 | `--output` | string | `` |  |
 

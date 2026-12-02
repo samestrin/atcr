@@ -156,7 +156,7 @@ func TestEncodeAXI_SanitizeErrorsSurfaceViaErrorsAs(t *testing.T) {
 // so the header line is never the only thing emitted.
 func TestRenderAXIPaginated_NonPositiveMaxLinesClampsToDefault(t *testing.T) {
 	for _, maxLines := range []int{0, -3} {
-		doc := mustDoc(axiPaginatedDoc(sample(), maxLines, AllFields))
+		doc := mustDoc(axiPaginatedDoc(sample(), maxLines, AllFields, false))
 		assert.Len(t, doc.Findings, 2, "maxLines=%d must clamp to the default cap", maxLines)
 		assert.False(t, doc.Truncated)
 		assert.Equal(t, 2, doc.Total)
@@ -329,13 +329,16 @@ func TestRenderAXI_MixedPayloadDecodesWithTypedPointers(t *testing.T) {
 func TestAXIText_SanitizesBeforeTruncating(t *testing.T) {
 	// Over-cap field with an invalid byte: the byte is stripped, no U+FFFD.
 	over := strings.Repeat("a", 501) + "\xff"
-	got := axiText(over)
+	got := AXICell(over, false)
 	assert.NotContains(t, got, "\uFFFD", "invalid UTF-8 must be stripped, not replaced, on over-cap fields too")
-	assert.Equal(t, strings.Repeat("a", 497)+"...", got, "cap applies to the sanitized text (497 runes + ellipsis = 500)")
+	// The cut keeps 497 runes + ellipsis (500), then the Exception 3 size hint,
+	// whose size is the sanitized length (501, the invalid byte stripped).
+	assert.Equal(t, strings.Repeat("a", 497)+"... (truncated: true, full size: 501 chars; --full prints it whole)", got,
+		"cap applies to the sanitized text (497 runes + ellipsis = 500)")
 
 	// 450 clean runes padded with 60 ESC bytes: sanitized length fits, no cut.
 	padded := strings.Repeat("b", 450) + strings.Repeat("\x1b", 60)
-	got2 := axiText(padded)
+	got2 := AXICell(padded, false)
 	assert.Equal(t, strings.Repeat("b", 450), got2, "control bytes must not count toward the cap")
 	assert.NotContains(t, got2, "...", "a field whose sanitized text fits must not be truncated")
 }

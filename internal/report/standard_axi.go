@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"unicode/utf8"
 
 	goaxi "github.com/samestrin/go-axi"
 	toon "github.com/toon-format/toon-go"
@@ -90,7 +91,7 @@ func renderAXI(w io.Writer, findings []reconcile.JSONFinding, fields Fields) err
 // axiFindingsDoc builds the unpaginated findings document renderAXI encodes.
 // Split out so tests can run goaxi.Check over the exact value that is emitted.
 func axiFindingsDoc(findings []reconcile.JSONFinding, fields Fields) (axiFindingsPayload, error) {
-	rows, err := axiRows(findings, findings, fields)
+	rows, err := axiRows(findings, findings, fields, false)
 	if err != nil {
 		return axiFindingsPayload{}, err
 	}
@@ -101,8 +102,9 @@ func axiFindingsDoc(findings []reconcile.JSONFinding, fields Fields) (axiFinding
 // fields. The optional columns AllFields declares come from all, the full
 // findings list, so the schema never depends on a row cap. A named selection
 // declares exactly the columns it names, carried or not. The slice is never
-// nil, so an empty list encodes as findings[0]: rather than a null value.
-func axiRows(all, emitted []reconcile.JSONFinding, fields Fields) ([]toon.Object, error) {
+// nil, so an empty list encodes as findings[0]: rather than a null value. full
+// prints every free-text cell whole (--full) instead of cutting it (AXICell).
+func axiRows(all, emitted []reconcile.JSONFinding, fields Fields, full bool) ([]toon.Object, error) {
 	names, err := fields.resolve(FindingsFieldsDefault, FindingsFields)
 	if err != nil {
 		return nil, err
@@ -115,7 +117,7 @@ func axiRows(all, emitted []reconcile.JSONFinding, fields Fields) ([]toon.Object
 	}
 	rows := make([]toon.Object, 0, len(emitted))
 	for _, f := range emitted {
-		row := axiRow(f, cols)
+		row := axiRow(f, cols, full)
 		if names != nil {
 			row = project(row, names)
 		}
@@ -129,27 +131,28 @@ func axiRows(all, emitted []reconcile.JSONFinding, fields Fields) ([]toon.Object
 // declared, and a finding with no ID (a findings.json written before the field
 // existed) encodes it as "". The legacy pipe encoder's header() deliberately
 // omits it, since those bytes are frozen. est_minutes, exit_code and challenge_survived are
-// typed numbers/booleans; every free-text field is capped by axiText. In a mixed
+// typed numbers/booleans; every free-text field goes through AXICell. In a mixed
 // payload (only some findings carry a declared block) an absent block encodes
 // as null — TOON's absence form — so a stock typed decoder with pointer fields
 // accepts the whole document; "" in a typed column would make toon.Unmarshal
 // reject the payload ("cannot assign string to int"). The legacy pipe path
 // keeps its quoted empty-string cells, which are frozen bytes.
-func axiRow(f reconcile.JSONFinding, cols axiColumns) []toon.Field {
+func axiRow(f reconcile.JSONFinding, cols axiColumns, full bool) []toon.Field {
+	cell := func(s string) string { return AXICell(s, full) }
 	fields := []toon.Field{
-		{Key: "severity", Value: axiText(f.Severity)},
-		{Key: "file:line", Value: axiText(fmt.Sprintf("%s:%d", f.File, f.Line))},
-		{Key: "problem", Value: axiText(f.Problem)},
-		{Key: "fix", Value: axiText(f.Fix)},
-		{Key: "category", Value: axiText(f.Category)},
+		{Key: "severity", Value: cell(f.Severity)},
+		{Key: "file:line", Value: cell(fmt.Sprintf("%s:%d", f.File, f.Line))},
+		{Key: "problem", Value: cell(f.Problem)},
+		{Key: "fix", Value: cell(f.Fix)},
+		{Key: "category", Value: cell(f.Category)},
 		{Key: "est_minutes", Value: f.EstMinutes},
-		{Key: "evidence", Value: axiText(f.Evidence)},
-		{Key: "reviewers", Value: axiText(strings.Join(f.Reviewers, ","))},
-		{Key: "confidence", Value: axiText(f.Confidence)},
-		{Key: "id", Value: axiText(f.ID)},
+		{Key: "evidence", Value: cell(f.Evidence)},
+		{Key: "reviewers", Value: cell(strings.Join(f.Reviewers, ","))},
+		{Key: "confidence", Value: cell(f.Confidence)},
+		{Key: "id", Value: cell(f.ID)},
 	}
 	if cols.disagreement {
-		fields = append(fields, toon.Field{Key: "disagreement", Value: axiText(f.Disagreement)})
+		fields = append(fields, toon.Field{Key: "disagreement", Value: cell(f.Disagreement)})
 	}
 	if cols.verification {
 		var verdict, skeptic, notes string
@@ -158,9 +161,9 @@ func axiRow(f reconcile.JSONFinding, cols axiColumns) []toon.Field {
 			verdict, skeptic, notes, survived = v.Verdict, v.Skeptic, v.Notes, v.ChallengeSurvived
 		}
 		fields = append(fields,
-			toon.Field{Key: "verification.verdict", Value: axiText(verdict)},
-			toon.Field{Key: "verification.skeptic", Value: axiText(skeptic)},
-			toon.Field{Key: "verification.notes", Value: axiText(notes)},
+			toon.Field{Key: "verification.verdict", Value: cell(verdict)},
+			toon.Field{Key: "verification.skeptic", Value: cell(skeptic)},
+			toon.Field{Key: "verification.notes", Value: cell(notes)},
 			toon.Field{Key: "verification.challenge_survived", Value: survived})
 	}
 	if cols.evidence {
@@ -170,29 +173,43 @@ func axiRow(f reconcile.JSONFinding, cols axiColumns) []toon.Field {
 			command, excerpt, exitCode = e.Command, e.OutputExcerpt, e.ExitCode
 		}
 		fields = append(fields,
-			toon.Field{Key: "evidence_exec.command", Value: axiText(command)},
+			toon.Field{Key: "evidence_exec.command", Value: cell(command)},
 			toon.Field{Key: "evidence_exec.exit_code", Value: exitCode},
-			toon.Field{Key: "evidence_exec.output_excerpt", Value: axiText(excerpt)})
+			toon.Field{Key: "evidence_exec.output_excerpt", Value: cell(excerpt)})
 	}
 	if cols.fixWarning {
-		fields = append(fields, toon.Field{Key: "fix_warning", Value: axiText(f.FixWarning)})
+		fields = append(fields, toon.Field{Key: "fix_warning", Value: cell(f.FixWarning)})
 	}
 	if cols.fixReview {
-		fields = append(fields, toon.Field{Key: "fix_review", Value: axiText(f.FixReview)})
+		fields = append(fields, toon.Field{Key: "fix_review", Value: cell(f.FixReview)})
 	}
 	return fields
 }
 
-// axiText caps a free-text cell at maxTextLen runes (the same bound the
-// md/checklist views apply). A findings row is one physical line, so without a
-// per-cell cap one reviewer-controlled field could render as a multi-megabyte
-// line and blow an agent consumer's context budget. Over-cap fields are
-// intentionally not length-faithful; fields of at most maxTextLen runes pass
-// through verbatim (AC2). The go-axi sanitizer runs BEFORE the cap so the bound
-// applies to the emitted text: invalid UTF-8 is stripped (never turned into
-// U+FFFD by the []rune conversion an over-cap field would hit) and control
-// bytes do not eat the cap (a field whose sanitized text fits is not cut).
-func axiText(s string) string { return truncate(goaxi.SanitizeString(s), maxTextLen) }
+// AXICell prepares one free-text AXI cell. It caps the cell at maxTextLen runes
+// (the same bound the md/checklist views apply). A findings row is one physical
+// line, so without a per-cell cap one reviewer-controlled field could render as a
+// multi-megabyte line and blow an agent consumer's context budget. Fields of at
+// most maxTextLen runes pass through verbatim (AC2). The go-axi sanitizer runs
+// BEFORE the cap so the bound applies to the emitted text: invalid UTF-8 is
+// stripped (never turned into U+FFFD by the []rune conversion an over-cap field
+// would hit) and control bytes do not eat the cap (a field whose sanitized text
+// fits is not cut).
+//
+// A cut cell says so in place (Exception 3, axi.md principle 3): after the
+// ellipsis comes "(truncated: true, full size: N chars; --full prints it
+// whole)", N counting the runes of the sanitized text, so an agent knows how
+// much it did not see and how to get it. full is that route: the cell is
+// sanitized but never cut. The debt renderers share this helper so every AXI
+// cell is cut, and restored, the same way.
+func AXICell(s string, full bool) string {
+	s = goaxi.SanitizeString(s)
+	n := utf8.RuneCountInString(s)
+	if full || n <= maxTextLen {
+		return s
+	}
+	return truncate(s, maxTextLen) + fmt.Sprintf(" (truncated: true, full size: %d chars; --full prints it whole)", n)
+}
 
 // singleRowAXI builds a one-row standard TOON array named name. header is the
 // single source of the column order, so a header/value width mismatch is an
