@@ -126,7 +126,7 @@ func TestDebtFilterAXIHelp_CappedLeadsWithMaxZero(t *testing.T) {
 	help := helpLines(t, doc)
 	require.NotEmpty(t, help)
 	assert.Equal(t, []string{
-		"atcr debt filter --max 0 --store <store> --mode=all --severity=HIGH,LOW --full",
+		"atcr debt filter --axi --max 0 --store <store> --mode=all --severity=HIGH,LOW --full",
 		"atcr debt validate",
 		"atcr debt resolve <id>",
 	}, help)
@@ -143,11 +143,11 @@ func TestDebtFilterAXIHelp_CappedLeadsWithMaxZero(t *testing.T) {
 // a fixed order, sanitized and quoted by carryValue; a store named by --store or
 // the deprecated --dir is a placeholder, and --full=false is not carried.
 func TestDebtFilterMaxZeroStep(t *testing.T) {
-	assert.Equal(t, "atcr debt filter --max 0", debtFilterMaxZeroStep(invocation{Flags: map[string]string{"max": "3"}}))
-	assert.Equal(t, "atcr debt filter --max 0 --store <store> --status=deferred --fields='id, problem'",
+	assert.Equal(t, "atcr debt filter --axi --max 0", debtFilterMaxZeroStep(invocation{Flags: map[string]string{"max": "3"}}))
+	assert.Equal(t, "atcr debt filter --axi --max 0 --store <store> --status=deferred --fields='id, problem'",
 		debtFilterMaxZeroStep(invocation{Flags: map[string]string{
 			"dir": "/s/x y", "fields": "id, problem", "status": "deferred", "full": "false",
 		}}))
-	assert.Equal(t, "atcr debt filter --max 0 --store <store> --confidence=high",
+	assert.Equal(t, "atcr debt filter --axi --max 0 --store <store> --confidence=high",
 		debtFilterMaxZeroStep(invocation{Flags: map[string]string{"store": "/s", "dir": "/t", "confidence": "high"}}))
 }
