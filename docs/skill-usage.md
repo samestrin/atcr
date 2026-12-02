@@ -60,6 +60,28 @@ Standard skill resolution applies: a project-local copy wins over a globally ins
 
 `skills/atcr/SKILL.md` is generated: do not edit it by hand. `go run ./skills/gen` writes it from the template `skills/gen/SKILL.md.tmpl` plus what the binary already owns, taken from the root command the no-argument home view renders: the home view's description, the home row's TOON header, and the routing table (each top-level command's own help line, plus a routing note kept beside the generator). Edit the template or the notes, then regenerate. `go run ./skills/gen --check` exits 1 when the committed file differs from what would be generated, and the same check runs as a test, so CI fails on a hand edit or a command change that was not regenerated.
 
+### Session integration (`atcr setup`)
+
+`atcr skill export` installs the skill into a harness's skills directory. `atcr setup` goes one step further: it also registers a session-start hook that runs `atcr --axi` and joins the AXI home view to the session's context, so an agent session starts with the repository's review state. It writes the same embedded skill tree export writes — into the harness's own skills directory — plus, per harness:
+
+| Target | What `atcr setup` writes |
+|--------|--------------------------|
+| `claude` | A SessionStart hook merged into `.claude/settings.json` (key order and every other value kept) and the skill under `.claude/skills/atcr/` |
+| `codex` | A SessionStart hook merged into `.codex/hooks.json`, `hooks = true` under `[features]` in `.codex/config.toml` — every line setup writes is marked `# added by atcr setup` — and the skill under `.codex/skills/atcr/` |
+| `opencode` | A plugin at `.opencode/plugins/atcr.js` that adds the home view to the session's system context — setup's own file, rewritten whole each run — and the skill under `.opencode/skills/atcr/` |
+
+By default setup writes the user-level agent dirs (`~/.claude`, `~/.codex`, `~/.config/opencode` — OpenCode's is `~/.config/opencode`, not `~/.opencode`); `--project` writes them in the repository root instead (`.claude`, `.codex`, `.opencode`). The skill it writes is byte-identical to what `atcr skill export` writes at the same level, so the two installs do not drift apart, and a second run of `atcr setup` rewrites nothing except to restore the hook entries and plugin if you removed or mangled them.
+
+```bash
+atcr setup --dry-run                  # list every file setup would write; writes nothing
+atcr setup                            # the skill plus the session-start hook, user level
+atcr setup --project                  # the same, in the repository root
+atcr setup --target claude,codex      # only these harnesses (default: every one)
+atcr setup --uninstall                # remove the hook entries and the files setup wrote
+```
+
+Settings files are merged, never replaced: other keys and hooks are kept, and a file that is not valid JSON (or TOML, for Codex) — or whose `hooks.SessionStart` is not a list — is refused and left untouched. Codex's `config.toml` is edited line by line, and `--uninstall` removes only its `# added by atcr setup` lines, so a `hooks = true` you set yourself stays; a `features` table set any other way (dotted keys, inline tables, or only subtables) is refused. A symlinked agent dir or file is refused, nothing outside the agent dirs is written, and running from the home directory is refused. Each agent dir gets an `atcr-setup.json` manifest of what setup created there (written first), which is what lets `--uninstall` remove a settings file setup created while keeping one you had; a directory goes only once it is empty. If `atcr` is not on `PATH`, setup warns that the hook runs `atcr --axi` and will fail until it is — `go install github.com/samestrin/atcr/cmd/atcr@latest`.
+
 ## Usage
 
 Invoke the skill from within a git repository and give it one of:
