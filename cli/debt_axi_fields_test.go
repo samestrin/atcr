@@ -228,25 +228,25 @@ func TestDebtFields_RendererRejectsForeignSelection(t *testing.T) {
 		render func(w *bytes.Buffer) error
 	}{
 		{"filter items", func(w *bytes.Buffer) error {
-			return renderDebtFilterAXI(w, debtFilterDoc{Items: item}, validateSel)
+			return renderDebtFilterAXI(w, debtFilterDoc{Items: item}, validateSel, false, nil)
 		}},
 		{"clean items", func(w *bytes.Buffer) error {
-			return renderDebtCleanAXI(w, debtCleanDoc{Items: item}, validateSel)
+			return renderDebtCleanAXI(w, debtCleanDoc{Items: item}, validateSel, false, nil)
 		}},
 		{"clean by_severity", func(w *bytes.Buffer) error {
-			return renderDebtCleanAXI(w, debtCleanDoc{Items: item}, parse("by_severity.problem", scopedItems("by_severity")))
+			return renderDebtCleanAXI(w, debtCleanDoc{Items: item}, parse("by_severity.problem", scopedItems("by_severity")), false, nil)
 		}},
 		{"group rows", func(w *bytes.Buffer) error {
-			return renderDebtGroupAXI(w, debtGroupDoc{}, parse("groups.problem", scopedItems("groups")))
+			return renderDebtGroupAXI(w, debtGroupDoc{}, parse("groups.problem", scopedItems("groups")), false, nil)
 		}},
 		{"group items", func(w *bytes.Buffer) error {
-			return renderDebtGroupAXI(w, debtGroupDoc{Groups: []debtGroup{{Theme: "t", Items: item}}}, validateSel)
+			return renderDebtGroupAXI(w, debtGroupDoc{Groups: []debtGroup{{Theme: "t", Items: item}}}, validateSel, false, nil)
 		}},
 		{"group ungrouped", func(w *bytes.Buffer) error {
-			return renderDebtGroupAXI(w, debtGroupDoc{Ungrouped: item}, validateSel)
+			return renderDebtGroupAXI(w, debtGroupDoc{Ungrouped: item}, validateSel, false, nil)
 		}},
 		{"validate items", func(w *bytes.Buffer) error {
-			return renderDebtValidateAXI(w, debtValidateDoc{}, itemSel)
+			return renderDebtValidateAXI(w, debtValidateDoc{}, itemSel, nil)
 		}},
 	}
 	for _, tc := range cases {

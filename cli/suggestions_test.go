@@ -85,6 +85,11 @@ func TestSuggestions_RenderEveryRegistryTemplate(t *testing.T) {
 		suggestDebtUnlock:      {"atcr debt locks"},
 		suggestDebtLocks:       {"atcr debt unlock --holder <holder> <id>"},
 		suggestIgnore:          {"atcr reconcile <id>", "atcr review"},
+		// debt views: epic 165.1.1 T4 (cli/axi_help_debt.go).
+		suggestDebtFilter:   {"atcr debt validate", "atcr debt resolve <id>"},
+		suggestDebtClean:    {"atcr debt filter", "atcr debt group"},
+		suggestDebtGroup:    {"atcr debt filter", "atcr debt resolve <id>"},
+		suggestDebtValidate: {"atcr debt resolve <id> --status unreproducible --reason <reason>", "atcr debt filter"},
 		// personas: epic 165.2.1 T1 (cli/axi_help_personas.go).
 		suggestPersonasList:    {"atcr personas search <keyword>", "atcr personas test <name>"},
 		suggestPersonasSearch:  {"atcr personas install <namespace/name>"},
@@ -354,6 +359,11 @@ var suggestionSources = map[suggestionKey][]string{
 	suggestModelsCheckDrift:     {"models", "check"},
 	suggestModelsRefresh:        {"models", "refresh"},
 	suggestTrust:                {"trust"},
+	// The debt views (epic 165.1.1 T4), registered in cli/axi_help_debt.go.
+	suggestDebtFilter:   {"debt", "filter"},
+	suggestDebtClean:    {"debt", "clean"},
+	suggestDebtGroup:    {"debt", "group"},
+	suggestDebtValidate: {"debt", "validate"},
 }
 
 // findCommand resolves path against a fresh tree and fails unless it lands on

@@ -366,3 +366,33 @@ func axiMaxLinesStep(total int, full bool) string {
 	}
 	return line
 }
+
+// debtFilterSelectionFlags are the debt filter flags that pick its selection
+// and its columns, in the order the --max 0 rerun repeats them. Each value was
+// validated against its fixed vocabulary before the selection ran, so it is
+// carried (sanitized by carryValue) rather than replaced by a placeholder.
+var debtFilterSelectionFlags = []string{"status", "mode", "severity", "confidence", "fields"}
+
+// debtFilterMaxZeroStep is the help[] step a debt filter whose --max cap hid
+// matched items leads with (Exception 10, axi.md principles 3 and 9): the same
+// selection rerun with no cap, so it returns every matched item. --full rides
+// along when this run used it. A store named with --store or --dir renders as
+// the --store <store> placeholder: a store path is free text and not on
+// carryAllowlist, as with every other debt step.
+func debtFilterMaxZeroStep(inv invocation) string {
+	parts := []string{"atcr", "debt filter", "--max", "0"}
+	if _, ok := inv.Flags["store"]; ok {
+		parts = append(parts, "--store", "<store>")
+	} else if _, ok := inv.Flags["dir"]; ok {
+		parts = append(parts, "--store", "<store>")
+	}
+	for _, name := range debtFilterSelectionFlags {
+		if v, ok := inv.Flags[name]; ok {
+			parts = append(parts, "--"+name+"="+carryValue(v))
+		}
+	}
+	if inv.Flags["full"] == "true" {
+		parts = append(parts, "--full")
+	}
+	return strings.Join(parts, " ")
+}

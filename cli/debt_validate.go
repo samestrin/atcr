@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"math"
 	"os"
@@ -164,7 +165,7 @@ func runDebtValidate(cmd *cobra.Command, _ []string) error {
 	}
 	out := cmd.OutOrStdout()
 	if axiFromContext(cmd.Context()) {
-		return renderDebtValidateAXI(out, doc, fields)
+		return renderDebtValidateAXI(out, doc, fields, renderSuggestions(suggestDebtValidate, debtAXIInvocation(cmd)))
 	}
 	return renderDebtDocJSON(out, doc)
 }
@@ -283,8 +284,8 @@ func containsIdent(data []byte, sym string) bool {
 
 // renderDebtValidateAXI emits {items, coherence} as standard TOON, the items
 // projected onto fields; the coherence block is not a list row and is never
-// projected.
-func renderDebtValidateAXI(w interface{ Write([]byte) (int, error) }, doc debtValidateDoc, fields report.Fields) error {
+// projected. help follows as the help[] next steps.
+func renderDebtValidateAXI(w io.Writer, doc debtValidateDoc, fields report.Fields, help []string) error {
 	names, err := fields.Select(debtValidateFieldsDefault, debtValidateFieldsAll, debtValidateFieldsValid)
 	if err != nil {
 		return err
@@ -305,10 +306,7 @@ func renderDebtValidateAXI(w interface{ Write([]byte) (int, error) }, doc debtVa
 		toon.Field{Key: "items", Value: rows},
 		toon.Field{Key: "coherence", Value: coherenceAXI(doc.Coherence)},
 	)
-	if _, err := goaxi.EncodeChecked(w, payload); err != nil {
-		return fmt.Errorf("axi encoder: %w", err)
-	}
-	return nil
+	return writeAXIHelp(w, payload, help)
 }
 
 func coherenceAXI(c debtValidateCoherence) toon.Object {

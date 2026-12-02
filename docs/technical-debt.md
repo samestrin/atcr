@@ -709,6 +709,18 @@ the list does not name keeps its default. `--fields all` restores every column.
 An unknown name is a usage error listing the valid ones, and `--fields` is
 refused outside AXI output: the JSON document always carries every field.
 
+With `--axi`, a `problem` or `fix` cell over 500 characters is cut the way
+`atcr report` cuts a findings cell: its first 497 characters, an ellipsis, then
+`(truncated: true, full size: N chars; --full prints it whole)`. `--full` prints
+every cell whole and, like `--fields`, is refused outside AXI output. Each view
+ends with a `help[]` block of next steps (`debt filter`: `atcr debt validate`
+and `atcr debt resolve <id>`; `debt clean`: `atcr debt filter` and
+`atcr debt group`; `debt group`: `atcr debt filter` and
+`atcr debt resolve <id>`). When `--max` hid matched items, `debt filter` leads
+the block with the same selection rerun with no cap, for example
+`atcr debt filter --max 0 --mode=all --severity=HIGH`; a store you named shows
+as `--store <store>`, to fill in.
+
 `atcr debt clean` is a **view, not a cleanup**. `td-clean` deleted `[x]` rows from
 the README; here the items it would leave are listed (open, deferred and
 unreproducible, with regenerated counts and the per-severity Stats table), and
@@ -1124,7 +1136,10 @@ rows' file paths are relative to; default the repository root), `--coherence`,
 `--coherence-percentile` (default `20`, 1–100), `--json`, `--axi`, `--fields`.
 With `--axi` an item row defaults to `id`, `file:line`, `status` and `reason`;
 `--fields` selects columns as it does for [`debt filter`](#atcr-debt-filter-clean-and-group),
-and `--fields all` restores `id,file,line,symbol,status,reason`.
+and `--fields all` restores `id,file,line,symbol,status,reason`. The AXI
+payload ends with a `help[]` block: `atcr debt resolve <id> --status
+unreproducible --reason <reason>` for a row that no longer grounds, then
+`atcr debt filter`.
 
 **Grounding** reports one of four statuses per row: `valid` (the file exists
 and the line is inside it), `file_missing` (the file does not exist, or the

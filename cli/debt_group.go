@@ -88,6 +88,7 @@ func newDebtGroupCmd() *cobra.Command {
 	cmd.Flags().Bool("json", false, "emit {groups, ungrouped, summary} as JSON (the default output)")
 	cmd.Flags().Bool("axi", false, "emit {groups, ungrouped, summary} as a token-dense TOON payload for agent consumption")
 	addDebtFieldsFlag(cmd, debtItemFieldsDefault, debtFieldsScope{"groups", debtGroupFieldsDefault})
+	addDebtFullFlag(cmd)
 	// Registered and rejected for the reason debt filter gives.
 	cmd.Flags().Bool("legacy-pipe", false, "not supported by this command; rejected")
 	_ = cmd.Flags().MarkHidden("legacy-pipe")
@@ -117,6 +118,10 @@ func runDebtGroup(cmd *cobra.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
+	full, err := debtFullFlag(cmd)
+	if err != nil {
+		return err
+	}
 
 	// group-td groups the rows it is handed, in their order; the store has no
 	// order, so the open items are read in file:line order.
@@ -128,7 +133,7 @@ func runDebtGroup(cmd *cobra.Command, _ []string) error {
 
 	out := cmd.OutOrStdout()
 	if axiFromContext(cmd.Context()) {
-		return renderDebtGroupAXI(out, doc, fields)
+		return renderDebtGroupAXI(out, doc, fields, full, renderSuggestions(suggestDebtGroup, debtAXIInvocation(cmd)))
 	}
 	return renderDebtDocJSON(out, doc)
 }
@@ -291,9 +296,10 @@ func debtGroupFrontend(r localdebt.Record) bool {
 
 // renderDebtGroupAXI emits {groups, ungrouped, summary} as standard TOON: each
 // group an object whose items are the tabular array debt filter uses, ungrouped
-// the same array, summary an object. The group columns and the item columns
-// are each projected onto their part of fields.
-func renderDebtGroupAXI(w io.Writer, doc debtGroupDoc, fields report.Fields) error {
+// the same array, summary an object, then help as the help[] next steps. The
+// group columns and the item columns are each projected onto their part of
+// fields; full prints problem and fix whole.
+func renderDebtGroupAXI(w io.Writer, doc debtGroupDoc, fields report.Fields, full bool, help []string) error {
 	itemFields := fields.Unscoped("groups")
 	groupNames, err := fields.Scope("groups").Select(debtGroupFieldsDefault, debtGroupFieldsAll, debtGroupFieldsAll)
 	if err != nil {
@@ -301,7 +307,7 @@ func renderDebtGroupAXI(w io.Writer, doc debtGroupDoc, fields report.Fields) err
 	}
 	groups := make([]toon.Object, 0, len(doc.Groups))
 	for _, g := range doc.Groups {
-		items, err := debtItemAXIRows(g.Items, itemFields)
+		items, err := debtItemAXIRows(g.Items, itemFields, full)
 		if err != nil {
 			return err
 		}
@@ -314,7 +320,7 @@ func renderDebtGroupAXI(w io.Writer, doc debtGroupDoc, fields report.Fields) err
 		}, groupNames)
 		groups = append(groups, toon.NewObject(append(row, toon.Field{Key: "items", Value: items})...))
 	}
-	ungrouped, err := debtItemAXIRows(doc.Ungrouped, itemFields)
+	ungrouped, err := debtItemAXIRows(doc.Ungrouped, itemFields, full)
 	if err != nil {
 		return err
 	}
@@ -329,8 +335,5 @@ func renderDebtGroupAXI(w io.Writer, doc debtGroupDoc, fields report.Fields) err
 			toon.Field{Key: "group_count", Value: s.GroupCount},
 		)},
 	)
-	if _, err := goaxi.EncodeChecked(w, payload); err != nil {
-		return fmt.Errorf("axi encoder: %w", err)
-	}
-	return nil
+	return writeAXIHelp(w, payload, help)
 }

@@ -19,6 +19,11 @@ const (
 	suggestDebtUnlock      suggestionKey = "debt:unlock"
 	suggestDebtLocks       suggestionKey = "debt:locks"
 	suggestIgnore          suggestionKey = "ignore"
+	// The debt views (epic 165.1.1 T4, Exception 10).
+	suggestDebtFilter   suggestionKey = "debt:filter"
+	suggestDebtClean    suggestionKey = "debt:clean"
+	suggestDebtGroup    suggestionKey = "debt:group"
+	suggestDebtValidate suggestionKey = "debt:validate"
 )
 
 func init() {
@@ -50,6 +55,26 @@ func init() {
 	registerSuggestions(suggestIgnore,
 		nextStep{Command: "reconcile", Args: []string{idPlaceholder}},
 		nextStep{Command: "review"},
+	)
+	// The debt views: a selection is grounded, then worked and resolved; the
+	// whole-store views narrow to a selection; a row validate finds ungrounded
+	// is recorded unreproducible, with the reason validate gave. A capped
+	// filter leads its steps with the --max 0 rerun (debtFilterMaxZeroStep).
+	registerSuggestions(suggestDebtFilter,
+		nextStep{Command: "debt validate"},
+		nextStep{Command: "debt resolve", Args: []string{idPlaceholder}},
+	)
+	registerSuggestions(suggestDebtClean,
+		nextStep{Command: "debt filter"},
+		nextStep{Command: "debt group"},
+	)
+	registerSuggestions(suggestDebtGroup,
+		nextStep{Command: "debt filter"},
+		nextStep{Command: "debt resolve", Args: []string{idPlaceholder}},
+	)
+	registerSuggestions(suggestDebtValidate,
+		nextStep{Command: "debt resolve", Args: []string{idPlaceholder, "--status", "unreproducible", "--reason", "<reason>"}},
+		nextStep{Command: "debt filter"},
 	)
 }
 

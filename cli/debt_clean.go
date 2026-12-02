@@ -76,6 +76,7 @@ func newDebtCleanCmd() *cobra.Command {
 	cmd.Flags().Bool("json", false, "emit {items, summary} as JSON (the default output)")
 	cmd.Flags().Bool("axi", false, "emit {items, summary} as a token-dense TOON payload for agent consumption")
 	addDebtFieldsFlag(cmd, debtItemFieldsDefault, debtFieldsScope{"by_severity", debtCleanSeverityFieldsDefault})
+	addDebtFullFlag(cmd)
 	// Registered and rejected for the reason debt filter gives.
 	cmd.Flags().Bool("legacy-pipe", false, "not supported by this command; rejected")
 	_ = cmd.Flags().MarkHidden("legacy-pipe")
@@ -88,6 +89,10 @@ func runDebtClean(cmd *cobra.Command, _ []string) error {
 		return usageError(fmt.Errorf("--legacy-pipe is not supported by debt clean; --axi emits standard TOON"))
 	}
 	fields, err := fieldsFlag(cmd, debtCleanFieldsValid, axiFromContext(cmd.Context()))
+	if err != nil {
+		return err
+	}
+	full, err := debtFullFlag(cmd)
 	if err != nil {
 		return err
 	}
@@ -125,7 +130,7 @@ func runDebtClean(cmd *cobra.Command, _ []string) error {
 
 	out := cmd.OutOrStdout()
 	if axiFromContext(cmd.Context()) {
-		return renderDebtCleanAXI(out, doc, fields)
+		return renderDebtCleanAXI(out, doc, fields, full, renderSuggestions(suggestDebtClean, debtAXIInvocation(cmd)))
 	}
 	return renderDebtDocJSON(out, doc)
 }
@@ -185,9 +190,9 @@ func summarizeDebtClean(folded []localdebt.Summary) (debtCleanSummary, []localde
 
 // renderDebtCleanAXI emits {items, summary} as standard TOON, items in the same
 // tabular shape debt filter uses and the Stats table as a tabular array, each
-// projected onto its part of fields.
-func renderDebtCleanAXI(w io.Writer, doc debtCleanDoc, fields report.Fields) error {
-	rows, err := debtItemAXIRows(doc.Items, fields.Unscoped("by_severity"))
+// projected onto its part of fields, then help as the help[] next steps.
+func renderDebtCleanAXI(w io.Writer, doc debtCleanDoc, fields report.Fields, full bool, help []string) error {
+	rows, err := debtItemAXIRows(doc.Items, fields.Unscoped("by_severity"), full)
 	if err != nil {
 		return err
 	}
@@ -221,8 +226,5 @@ func renderDebtCleanAXI(w io.Writer, doc debtCleanDoc, fields report.Fields) err
 		toon.Field{Key: "items", Value: rows},
 		toon.Field{Key: "summary", Value: summary},
 	)
-	if _, err := goaxi.EncodeChecked(w, payload); err != nil {
-		return fmt.Errorf("axi encoder: %w", err)
-	}
-	return nil
+	return writeAXIHelp(w, payload, help)
 }

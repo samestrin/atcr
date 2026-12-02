@@ -77,6 +77,9 @@ func TestDebtPreviews_FullRefusedOffAXI(t *testing.T) {
 	}
 }
 
+// TestDebtAXIHelp_EachRendererEndsWithHelp: each debt view ends with its next
+// steps. The steps are bare commands, as every debt step is: a store path is
+// free text, not on carryAllowlist.
 func TestDebtAXIHelp_EachRendererEndsWithHelp(t *testing.T) {
 	filterDir := debtFilterStore(t)
 	cleanDir := debtCleanStore(t)
@@ -85,37 +88,32 @@ func TestDebtAXIHelp_EachRendererEndsWithHelp(t *testing.T) {
 	cases := []struct {
 		name string
 		args []string
-		want []string
+		want string
 	}{
 		{"filter", []string{"debt", "filter", "--dir", filterDir, "--mode", "all"},
-			[]string{"atcr debt validate --store=" + filterDir, "atcr debt resolve <id> --store=" + filterDir}},
+			"help[2]: atcr debt validate,atcr debt resolve <id>\n"},
 		{"clean", []string{"debt", "clean", "--dir", cleanDir},
-			[]string{"atcr debt filter --store=" + cleanDir, "atcr debt group --store=" + cleanDir}},
+			"help[2]: atcr debt filter,atcr debt group\n"},
 		{"group", []string{"debt", "group", "--dir", groupDir},
-			[]string{"atcr debt filter --store=" + groupDir, "atcr debt resolve <id> --store=" + groupDir}},
+			"help[2]: atcr debt filter,atcr debt resolve <id>\n"},
 		{"validate", []string{"debt", "validate", "--dir", validateDir, "--root", root},
-			[]string{"atcr debt resolve <id> --status unreproducible --reason <reason> --store=" + validateDir, "atcr debt filter --store=" + validateDir}},
+			"help[2]: atcr debt resolve <id> --status unreproducible --reason <reason>,atcr debt filter\n"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			code, out, _ := execCmdSplit(t, append(c.args, "--axi")...)
 			require.Equal(t, 0, code, out)
-			assert.Equal(t, c.want, helpLines(t, decodeAXI(t, out)))
+			// Matched as text: goaxi.Decode cannot read debt group's nested
+			// item tables (a decoder gap logged as tech debt), so the suffix
+			// is the check every case shares.
+			assert.True(t, strings.HasSuffix(out, c.want), "%q", out)
+			assert.Equal(t, 1, strings.Count(out, "help["), "one help[] block")
 			// Off AXI the JSON document stays one value with no help.
 			code, out, _ = execCmdSplit(t, append(c.args, "--json")...)
 			require.Equal(t, 0, code, out)
 			assert.NotContains(t, out, "help")
 		})
 	}
-}
-
-// TestDebtAXIHelp_DefaultStoreCarriesNoStore: with no --store the next command
-// resolves the same store itself, so none is named.
-func TestDebtAXIHelp_DefaultStoreCarriesNoStore(t *testing.T) {
-	isolate(t)
-	code, out, _ := execCmdSplit(t, "debt", "clean", "--axi")
-	require.Equal(t, 0, code, out)
-	assert.Equal(t, []string{"atcr debt filter", "atcr debt group"}, helpLines(t, decodeAXI(t, out)))
 }
 
 // TestDebtFilterAXIHelp_CappedLeadsWithMaxZero: a filter whose --max cap hides
@@ -127,8 +125,11 @@ func TestDebtFilterAXIHelp_CappedLeadsWithMaxZero(t *testing.T) {
 	doc := decodeAXI(t, out)
 	help := helpLines(t, doc)
 	require.NotEmpty(t, help)
-	assert.Equal(t, "atcr debt filter --max 0 --store="+dir+" --mode all --severity HIGH,LOW --full", help[0])
-	assert.Contains(t, help[1:], "atcr debt validate --store="+dir)
+	assert.Equal(t, []string{
+		"atcr debt filter --max 0 --store <store> --mode=all --severity=HIGH,LOW --full",
+		"atcr debt validate",
+		"atcr debt resolve <id>",
+	}, help)
 
 	// Uncapped (--max 0, or a cap the matches fit): no rerun hint.
 	for _, max := range []string{"0", "10"} {
@@ -136,4 +137,17 @@ func TestDebtFilterAXIHelp_CappedLeadsWithMaxZero(t *testing.T) {
 		require.Equal(t, 0, code, out)
 		assert.NotContains(t, out, "--max 0", "--max %s", max)
 	}
+}
+
+// TestDebtFilterMaxZeroStep: the rerun repeats the validated selection flags in
+// a fixed order, sanitized and quoted by carryValue; a store named by --store or
+// the deprecated --dir is a placeholder, and --full=false is not carried.
+func TestDebtFilterMaxZeroStep(t *testing.T) {
+	assert.Equal(t, "atcr debt filter --max 0", debtFilterMaxZeroStep(invocation{Flags: map[string]string{"max": "3"}}))
+	assert.Equal(t, "atcr debt filter --max 0 --store <store> --status=deferred --fields='id, problem'",
+		debtFilterMaxZeroStep(invocation{Flags: map[string]string{
+			"dir": "/s/x y", "fields": "id, problem", "status": "deferred", "full": "false",
+		}}))
+	assert.Equal(t, "atcr debt filter --max 0 --store <store> --confidence=high",
+		debtFilterMaxZeroStep(invocation{Flags: map[string]string{"store": "/s", "dir": "/t", "confidence": "high"}}))
 }
