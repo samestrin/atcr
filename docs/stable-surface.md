@@ -480,6 +480,7 @@ No flags.
 | Flag | Type | Default | Status |
 |---|---|---|---|
 | `--disagreements` | bool | `false` |  |
+| `--fields` | string | `` |  |
 | `--format` | string | `md` |  |
 | `--json` | bool | `false` |  |
 | `--output` | string | `` |  |
@@ -504,6 +505,7 @@ No flags.
 | `--dry-run` | bool | `false` |  |
 | `--exec` | bool | `false` |  |
 | `--fail-on` | string | `` |  |
+| `--fields` | string | `` |  |
 | `--force` | bool | `false` |  |
 | `--fresh` | bool | `false` | deprecated alias |
 | `--head` | string | `` |  |
