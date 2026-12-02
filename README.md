@@ -112,7 +112,7 @@ Prefer to wire a provider by hand? `atcr init` scaffolds the project config, the
 | `atcr benchmark` | Standard benchmark-suite tooling for the public leaderboard |
 | `atcr personas` | Manage community reviewer personas; `submit` contributes a locally-tuned persona back upstream as a PR — see [docs/personas-authoring.md](docs/personas-authoring.md) |
 | `atcr models` | Inspect model bindings, drift, and the catalog snapshot |
-| `atcr setup` | Install the atcr skill and a session-start hook (for OpenCode, a plugin) that prints the AXI home view (`atcr --axi`) for your agent harnesses (Claude Code, Codex, OpenCode); user level by default, `--project` for the repository, `--dry-run` to list the files, `--uninstall` to remove them |
+| `atcr setup` | Install the atcr skill and a session-start hook (for OpenCode, a plugin) that prints the AXI home view (`atcr --axi`) for your agent harnesses (Claude Code, Codex, OpenCode); user level by default, `--project` for the repository, `--dry-run` to list the files, `--uninstall` to remove them — see [Agent session integration](#agent-session-integration-atcr-setup) |
 | `atcr skill` | Install the embedded Agent Skill; `atcr skill export [--harness <name>] [--user] [--dest <path>] [--force]` writes it to your agent harness's skills directory |
 | `atcr version` | Print the atcr version |
 
@@ -354,6 +354,26 @@ atcr assists code review; it does not prove code correct, replace tests or human
 - **The doctor warning.** `atcr doctor` compares each resolved built-in copy against the embedded content and the stamp, and warns on stderr (exit code unchanged; `--json` carries the same list as `stale_personas`) when one has fallen behind — naming the file, the agents it serves (the selected agents under `--agents`, the roster agents otherwise), and whether it was hand edited (so a refresh would overwrite the edit) or carries no stamp (a pre-stamp workspace, where whether it was edited is unknown). A copy an agent reaches only through an explicit `persona:` ref to a built-in name is checked under that built-in's file too. With no stamp entry the check falls back to the predicate-rule gap detection, and a damaged stamp (one that does not parse or has no `files` object) takes that fallback too — doctor prints one note naming `.atcr/personas/.stamp.json` and `atcr init --refresh-personas` so the fallback is not silent, and `--json` carries it as `persona_stamp_damaged`.
 - **The refresh command.** `atcr init --refresh-personas` lists every built-in copy under `.atcr/personas/` that differs from the embedded one — marking hand-edited files as edited — then overwrites them and updates the stamp. `--dry-run` prints the list and writes nothing. A refresh touches only persona files: `config.yaml`, `.gitignore` and the community fetch are skipped, combining it with `--force` or `--offline` is a usage error, and a missing `.atcr/personas` is an error (run plain `atcr init` first). `personas/` stays tracked by git, so `git diff` reviews what a refresh changed and git is the undo; a symlinked persona is replaced by a regular file without being read, and its target is untouched; a copy over 1 MiB is treated as differing.
 
+## Agent session integration (`atcr setup`)
+
+`atcr setup` registers atcr with each agent harness it knows — Claude Code, Codex, and OpenCode — so that every agent session starts with the repository's review state. It installs the atcr skill (the same embedded tree `atcr skill export` writes) and, for each harness, a session-start hook that runs `atcr --axi` and joins the AXI home view to the session's context; for OpenCode, which has no settings file to merge into, the hook is a plugin.
+
+Each target writes only inside its own agent dir:
+
+| Target | What it writes |
+|--------|----------------|
+| `claude` | A SessionStart hook merged into `.claude/settings.json` (key order and every other value kept, later duplicate entries dropped) and the skill under `.claude/skills/atcr/` |
+| `codex` | A SessionStart hook merged into `.codex/hooks.json`, `hooks = true` under `[features]` in `.codex/config.toml` — every line setup writes is marked `# added by atcr setup` — and the skill under `.codex/skills/atcr/` |
+| `opencode` | A plugin at `.opencode/plugins/atcr.js` that adds the home view to the session's system context — setup's own file, opened with the ``// Managed by `atcr setup` `` marker — and the skill under `.opencode/skills/atcr/` |
+
+**Scope.** By default setup writes the user-level agent dirs (`~/.claude`, `~/.codex`, `~/.config/opencode`); `--project` writes them in the repository root instead (`.opencode` there, not `~/.config/opencode`). Running from the home directory is refused for both scopes: there the repository's agent dirs are the user-wide ones.
+
+**Merged, never replaced.** Settings files are merged: other keys and hooks are kept, and a file that is not valid JSON — or whose `hooks.SessionStart` is not a list — is refused and left untouched; Codex's `config.toml` is edited line by line, so comments, key order and the user's own `hooks` key survive, and a `features` table set any other way (dotted keys, inline tables, or only subtables) is refused. The OpenCode plugin is rewritten whole on every run, and a file at its path that setup did not write is refused and left untouched. Symlinked agent dirs or files are refused, nothing outside the agent dirs is written, and a second run rewrites nothing except to restore setup's own entries if you removed or mangled them.
+
+**What it records.** Each agent dir gets an `atcr-setup.json` manifest of the files and directories setup created there, written before anything else so a killed run still leaves a record covering what it got to. `--uninstall` reads it: setup's hook entries and files are removed — a settings file setup created is removed once it is empty; one that existed before setup stays, and a directory goes only once it is empty — while the user's content stays.
+
+**Flags.** `--dry-run` lists every file setup would create, update or remove (`would-create`, `would-update`, `would-remove`) and writes nothing; `--project` installs in the repository root instead of the user-level dirs; `--uninstall` removes what setup wrote; `--target <a,b>` limits the run to named harnesses (default every one: `claude`, `codex`, `opencode`), and every target is planned before any is written, so one harness's unmergeable file stops the whole run without writing. If `atcr` is not on `PATH`, setup warns that the session-start hook runs `atcr --axi` and fails until it is — `go install github.com/samestrin/atcr/cmd/atcr@latest`.
+
 ## Payload modes
 
 `atcr` ships three payload modes that control what each reviewer agent sees. The default is `blocks`; set per-agent overrides in `~/.config/atcr/registry.yaml` when a model handles a different format better.
@@ -444,7 +464,7 @@ atcr speaks to any OpenAI-compatible `/chat/completions` endpoint directly — n
 - [docs/disagreement-radar.md](docs/disagreement-radar.md) — the disagreement radar, `--disagreements` view, and `disagreements.json` handoff schema
 - [docs/ci-integration.md](docs/ci-integration.md) — exit codes and PR gates
 - [docs/github-action.md](docs/github-action.md) — the composite PR-review GitHub Action
-- [docs/skill-usage.md](docs/skill-usage.md) — installing and running the Agent Skill
+- [docs/skill-usage.md](docs/skill-usage.md) — installing and running the Agent Skill, and the `atcr setup` session integration (targets, `--project`, `--dry-run`, `--uninstall`, what it writes)
 - [docs/metrics.md](docs/metrics.md) — metric catalog, end-of-review CLI summary, and the `atcr_metrics` MCP tool
 - [docs/scorecard.md](docs/scorecard.md) — per-reviewer scorecards, trust priors, and the leaderboard
 - [docs/history.md](docs/history.md) — the per-package finding-history ledger: storage layout, record schema, windowed reads, and `--prune` retention
