@@ -154,6 +154,16 @@ var axiDefaultModeCommands = []string{
 	"personas test",
 	"personas submit",
 	"personas upgrade",
+	// debt maintenance, and the debt report and dashboard receipts: epic
+	// 165.2.1 T4.
+	"debt import",
+	"debt sync-outcomes",
+	"debt compact",
+	"debt convert",
+	"debt backfill-justifications",
+	"debt recluster",
+	"debt report",
+	"debt dashboard",
 }
 
 func TestOutputMode_EachAXICommand(t *testing.T) {
@@ -243,10 +253,11 @@ func TestOutputMode_AXIAndHumanAreExclusive(t *testing.T) {
 // TestOutputMode_CommandsWithoutAXIModeKeepText: a command with no AXI mode is
 // never flipped, on a pipe or under an agent marker, and accepts --human.
 func TestOutputMode_CommandsWithoutAXIModeKeepText(t *testing.T) {
-	// doctor left this list in epic 165.2 T2, history in T4, debt list in T5
-	// and personas list in 165.2.1 T1: all four now have an AXI mode and are in
-	// axiModeCommands or axiDefaultModeCommands above.
-	for _, path := range []string{"debt report"} {
+	// doctor left this list in epic 165.2 T2, history in T4, debt list in T5,
+	// personas list in 165.2.1 T1 and debt report in 165.2.1 T4: all five now
+	// have an AXI mode and are in axiModeCommands or axiDefaultModeCommands
+	// above. version and dedupe are written exceptions (axiExceptions).
+	for _, path := range []string{"version", "dedupe"} {
 		t.Run(path, func(t *testing.T) {
 			isolate(t)
 			clearOutputModeEnv(t)

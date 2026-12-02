@@ -221,7 +221,7 @@ A command with an AXI view picks it per invocation, first matching rule below:
 4. An agent harness marker (`CLAUDECODE`, `CODEX` or `OPENCODE`) is set: AXI, even on a terminal.
 5. stdout is not a terminal (a pipe, a redirect, a captured subprocess): AXI.
 
-An explicit `--axi` is therefore no longer needed in a script or agent, but it remains supported. `--human` or `ATCR_FORMAT=text` brings back the human output anywhere, and `report` also accepts `--format text` as an alias of `md` for one invocation. Commands without an AXI rendering keep their text, JSON or protocol output. Two groups do not default to TOON yet: the deliberate [Written exceptions](#written-exceptions), and the commands still waiting on epic 165.2.1 under [Not yet TOON](#not-yet-toon-epic-16521).
+An explicit `--axi` is therefore no longer needed in a script or agent, but it remains supported. `--human` or `ATCR_FORMAT=text` brings back the human output anywhere, and `report` also accepts `--format text` as an alias of `md` for one invocation. Commands without an AXI rendering keep their text, JSON or protocol output. The commands that do not default to TOON are the deliberate [Written exceptions](#written-exceptions).
 
 Explicit AXI spelling on:
 
@@ -247,10 +247,18 @@ Every other command with an AXI rendering takes it from the agent-path default a
 - `atcr config reset-install-id`
 - `atcr config set`
 - `atcr debt add`
+- `atcr debt backfill-justifications`
+- `atcr debt compact`
+- `atcr debt convert`
+- `atcr debt dashboard`
+- `atcr debt import`
 - `atcr debt list`
 - `atcr debt lock`
 - `atcr debt locks`
+- `atcr debt recluster`
+- `atcr debt report`
 - `atcr debt resolve`
+- `atcr debt sync-outcomes`
 - `atcr debt unlock`
 - `atcr diff-smell`
 - `atcr doctor`
@@ -281,9 +289,11 @@ Every other command with an AXI rendering takes it from the agent-path default a
 
 Three of these print a JSON document rather than a result: `atcr benchmark run` (the run-result), `atcr benchmark export` and `atcr leaderboard export` (the public submission). On the agent path their stdout is that document, byte-identical to the human output, because `benchmark fit`, `benchmark export` and the leaderboard read it. With `--output` the document goes to the file and stdout gets a TOON receipt (the file, the suite or envelope it holds, and `help[]`) instead of nothing.
 
+`atcr debt report` and `atcr debt dashboard` work the same way with their Markdown (and the dashboard's `--json`): stdout is the document, byte-identical in every mode. With `--output` the agent path prints a TOON receipt (`output`, `bytes`, the report's `records`, and `help[]`), and a passing `--check` prints the same receipt with `up_to_date: true`; drift is still exit 4.
+
 ### Written exceptions
 
-A command here has no TOON rendering and none is planned. Each exception has a reason, and the same list (with the same reasons) is in [docs/agentic-consumption.md](docs/agentic-consumption.md#written-exceptions). This is not the whole set of commands that print text when piped: the part-2 commands below are not migrated yet either.
+A command here has no TOON rendering and none is planned. Each exception has a reason, and the same list (with the same reasons) is in [docs/agentic-consumption.md](docs/agentic-consumption.md#written-exceptions).
 
 - `atcr completion` — cobra's shell-script generator; the script is the output.
 - `atcr help` and `--help` — cobra help text; the AXI answer to "what can I do" is the no-argument home view and each command's `help[]`.
@@ -293,21 +303,8 @@ A command here has no TOON rendering and none is planned. Each exception has a r
 - `atcr range` — always prints the resolution JSON that the `skills/atcr` pre-flight reads; it has no human form to migrate.
 - `atcr version` — prints the bare version string in both modes.
 - `atcr dedupe` — its `{merged, summary}` JSON is the protocol (`--json` defaults to true), so it gets no TOON mode.
-- Document-producing output — `atcr report --format md|sarif|checklist`, `atcr debt report` and `atcr debt dashboard`: the document is the product and has its own schema (SARIF, Markdown); a TOON wrapper would break its consumers.
+- Document-producing output — `atcr report --format md|sarif|checklist`: the document is the product and has its own schema (SARIF, Markdown); a TOON wrapper would break its consumers.
 - Group commands with no output of their own — `atcr benchmark`, `atcr config`, `atcr debt` and `atcr personas` print cobra help when run bare.
-
-### Not yet TOON (epic 165.2.1)
-
-These commands still print their text output when piped, exactly as they did before epic 165.2, because part 2 (epic 165.2.1) covers them. They are not written exceptions — they are scheduled work, tracked by the gap list `axiPending` in `cli/axi_pending_test.go` — so an agent that needs structured output from one of them must parse the text until that part lands:
-
-- `atcr debt import`
-- `atcr debt sync-outcomes`
-- `atcr debt compact`
-- `atcr debt convert`
-- `atcr debt backfill-justifications`
-- `atcr debt recluster`
-
-Epic 165.2.1 removes this section and moves each command into the list above.
 
 ### Errors in AXI mode
 

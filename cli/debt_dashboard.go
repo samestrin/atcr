@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	toon "github.com/toon-format/toon-go"
 
 	"github.com/samestrin/atcr/internal/localdebt"
 	"github.com/samestrin/atcr/internal/validation"
@@ -37,7 +38,10 @@ func newDebtDashboardCmd() *cobra.Command {
 	cmd.Flags().Int("top", 10, "ranked-display cutoff: how many top-priority items the dashboard's list section shows (0 suppresses the list; every other section still aggregates ALL items). Distinct from debt resolve --max, which caps how many items are selected to act on — and where 0 means no cap, not suppression")
 	cmd.Flags().Bool("check", false, "assert the file at --output matches freshly generated output, exiting non-zero on drift (an assertion against drift, not a --dry-run-style preview)")
 	addJSONFlag(cmd)
-	return cmd
+	// AXI-capable (epic 165.2.1 T4): the Markdown (or --json's JSON) stays
+	// byte-identical on stdout in every mode; only --output (and --check) print
+	// a TOON receipt.
+	return markAXIDefault(cmd)
 }
 
 // dashboardHydrateFn is the dashboard's pass-2 read. It is a variable only so a
@@ -152,9 +156,10 @@ func runDebtDashboard(cmd *cobra.Command, _ []string) error {
 		if err := writeDashboardFile(outputPath, content); err != nil {
 			return usageError(fmt.Errorf("failed to write dashboard to %q: %w", out, localdebt.RedactPathErr(err)))
 		}
-		// Nothing on stdout: report writes no "wrote it" line either, and a status
-		// line is noise to a caller that redirected the payload to a file.
-		return nil
+		// Nothing on stdout for a human: report writes no "wrote it" line either,
+		// and a status line is noise to a caller that redirected the payload to a
+		// file. The agent path gets the TOON receipt instead of an empty stdout.
+		return writeDebtFileReceipt(cmd, suggestDebtDashboard, out, content)
 	}
 }
 
@@ -304,6 +309,13 @@ func checkGeneratedFile(cmd *cobra.Command, resolved, display, content, noun str
 	}
 	if string(existing) != content {
 		return &codedError{code: exitDrift, err: fmt.Errorf("%s %s is out of date; regenerate with `atcr debt %s --output %s`", noun, display, noun, display)}
+	}
+	if axiFromContext(cmd.Context()) {
+		key := suggestDebtDashboardCheck
+		if noun == "report" {
+			key = suggestDebtReportCheck
+		}
+		return writeDebtFileReceipt(cmd, key, display, content, toon.Field{Key: "up_to_date", Value: true})
 	}
 	_, err = fmt.Fprintf(cmd.OutOrStdout(), "%s%s %s is up to date.\n", strings.ToUpper(noun[:1]), noun[1:], display)
 	return err

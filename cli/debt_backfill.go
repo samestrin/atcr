@@ -9,6 +9,7 @@ import (
 	"unicode"
 
 	"github.com/spf13/cobra"
+	toon "github.com/toon-format/toon-go"
 	"golang.org/x/text/unicode/norm"
 
 	"github.com/samestrin/atcr/internal/localdebt"
@@ -59,7 +60,9 @@ func newDebtBackfillCmd() *cobra.Command {
 	addDebtStoreFlag(cmd)
 	cmd.Flags().String("review-root", "", "directory to search for source review.md files; unset resolves to the repo root")
 	cmd.Flags().Bool("dry-run", false, "report what would be rewritten without touching the store")
-	return cmd
+	// AXI-capable (epic 165.2.1 T4): the agent path prints every counter and one
+	// row per line written (or, on a dry run, that would be) as TOON.
+	return markAXIDefault(cmd)
 }
 
 func runDebtBackfill(cmd *cobra.Command, _ []string) error {
@@ -81,6 +84,9 @@ func runDebtBackfill(cmd *cobra.Command, _ []string) error {
 	if err != nil {
 		reportPartialBackfill(cmd, res)
 		return fmt.Errorf("backfill-justifications: %w", err)
+	}
+	if axiFromContext(cmd.Context()) {
+		return writeDebtBackfillAXI(cmd, res, dryRun)
 	}
 
 	prefix := ""
@@ -179,6 +185,53 @@ func runDebtBackfill(cmd *cobra.Command, _ []string) error {
 		}
 	}
 	return nil
+}
+
+// writeDebtBackfillAXI is the agent-path result: every counter the human line
+// prints, zeros included, under the same split (unresolved_pruned is what is
+// left of unresolved after both policy counts), then one row per shard line the
+// pass wrote, or on a dry run would write, with the before and after text a dry
+// run exists to show. A pass that touched no line is the definitive empty state.
+//
+// The locator and id are untrusted store text and get the treatment the human
+// listing gives them (locatorNames, stripTerminalDrivers). The collision legend
+// is a note for a reader of the locators, so it goes to stderr: stdout stays one
+// TOON document.
+func writeDebtBackfillAXI(cmd *cobra.Command, res localdebt.BackfillResult, dryRun bool) error {
+	summary := []toon.Field{
+		{Key: "scanned", Value: res.Scanned},
+		{Key: "rewritten", Value: res.Rewritten},
+		{Key: "rewritten_lines", Value: res.RewrittenLines},
+		{Key: "unchanged", Value: res.Unchanged},
+		{Key: "unresolved", Value: res.Unresolved},
+		{Key: "unresolved_pruned", Value: res.Unresolved - res.PolicyUnrepairable - res.PolicyUnattributed},
+		{Key: "policy_unrepairable", Value: res.PolicyUnrepairable},
+		{Key: "policy_unattributed", Value: res.PolicyUnattributed},
+		{Key: "ambiguous", Value: res.Ambiguous},
+		{Key: "skipped_rationale", Value: res.SkippedRationaleBearing},
+		{Key: "skipped_event_files", Value: res.SkippedEventFiles},
+		{Key: "oversized_summaries", Value: res.OversizedSummaries},
+	}
+	if dryRun {
+		summary = append(summary, toon.Field{Key: "dry_run", Value: true})
+	}
+	locators := locatorNames(res.ShardNames, res.Changes)
+	writeLocatorLegend(cmd.ErrOrStderr(), locators, res.Changes)
+	items := make([]toon.Object, 0, len(res.Changes))
+	for _, c := range res.Changes {
+		fields := []toon.Field{
+			{Key: "locator", Value: fmt.Sprintf("%s:%d", locators[c.Shard], c.Line)},
+			{Key: "id", Value: stripTerminalDrivers(c.ID)},
+		}
+		if dryRun {
+			fields = append(fields,
+				toon.Field{Key: "before", Value: c.Before},
+				toon.Field{Key: "after", Value: c.After})
+		}
+		items = append(items, toon.NewObject(fields...))
+	}
+	return writeDebtMaintResult(cmd, debtDryRunKey(dryRun, suggestDebtBackfill, suggestDebtBackfillDryRun),
+		axiResult{Summary: summary, List: true, Items: items})
 }
 
 // stripTerminalDrivers removes exactly the rune categories that can drive a terminal:

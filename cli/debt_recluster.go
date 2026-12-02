@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	toon "github.com/toon-format/toon-go"
 
 	"github.com/samestrin/atcr/internal/localdebt"
 )
@@ -43,7 +44,9 @@ func newDebtReclusterCmd() *cobra.Command {
 	cmd.Flags().String("with", "", "the partner finding's id; only with --kind "+localdebt.FeedbackWrongSplit)
 	cmd.Flags().String("reason", "", "why the grouping is wrong (required)")
 	cmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usageError(err) })
-	return cmd
+	// AXI-capable (epic 165.2.1 T4): the agent path prints the recorded
+	// feedback's kind and id (and --with when given) as TOON.
+	return markAXIDefault(cmd)
 }
 
 func runDebtRecluster(cmd *cobra.Command, args []string) error {
@@ -132,6 +135,13 @@ func runDebtRecluster(cmd *cobra.Command, args []string) error {
 	}
 	if err := localdebt.Append(dir, rec); err != nil {
 		return fmt.Errorf("atcr debt recluster: failed to record feedback: %w", err)
+	}
+	if axiFromContext(cmd.Context()) {
+		summary := []toon.Field{{Key: "kind", Value: kind}, {Key: "id", Value: id}}
+		if with != "" {
+			summary = append(summary, toon.Field{Key: "with", Value: with})
+		}
+		return writeDebtMaintResult(cmd, suggestDebtRecluster, axiResult{Summary: summary})
 	}
 	_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Recorded %s feedback on %s.\n", kind, id)
 	return nil
