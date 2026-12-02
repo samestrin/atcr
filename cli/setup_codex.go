@@ -167,11 +167,15 @@ func codexTopLevelLines(lines []string, from, to int) []bool {
 // addCodexHooksFlag returns config.toml with features.hooks = true. A config
 // that already has it comes back byte-for-byte unchanged. Otherwise it edits
 // lines rather than re-encoding, so comments, key order and formatting
-// survive: an existing hooks key in [features] is replaced, a [features]
-// table without one gets the key under its header, and a file with no
-// features at all gets the table appended (features set any other way, as
-// dotted keys, an inline table or only [features.x] subtables, is refused); every line setup writes carries codexFlagMarker.
-// The result is decoded and refused unless the only change is features.hooks.
+// survive: an existing hooks key in [features] has its whole line replaced
+// (its indentation and line ending kept, any trailing comment not), a
+// [features] table without one gets the key under its header, and a file
+// with no features at all gets the table appended (features set any other
+// way, as dotted keys, an inline table or only [features.x] subtables, is
+// refused). Every line setup writes carries codexFlagMarker. The result is
+// decoded and refused unless the only change is features.hooks: that check,
+// not the line scanner, is what keeps a misread file (a "[features]" line
+// inside another table's multi-line string, say) from being rewritten.
 func addCodexHooksFlag(path string, raw []byte) ([]byte, error) {
 	before, err := decodeCodexConfig(path, raw)
 	if err != nil {

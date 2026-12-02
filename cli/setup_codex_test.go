@@ -320,3 +320,104 @@ func TestTOMLBracketDepth_FourQuoteCloser(t *testing.T) {
 		assert.Equal(t, tc.after, after, tc.line)
 	}
 }
+
+// The line scanner finds a "[features]" header with a plain match, so one
+// inside another table's multi-line string is misread. The decode-and-compare
+// check after each edit is what refuses it; these configs reach that check
+// and nothing else, so deleting either refusal turns this test red.
+func TestSetupCodex_RefusesAnEditThatChangesOtherKeys(t *testing.T) {
+	cases := map[string]struct {
+		content      string
+		installErr   string
+		uninstallErr string // "" when uninstall finds nothing of setup's
+	}{
+		"features header inside a string": {
+			content:    "[tui]\nnote = \"\"\"\n[features]\n\"\"\"\n",
+			installErr: "cannot add [features] hooks = true without changing other keys",
+		},
+		"setup's lines inside a string": {
+			content:      "[tui]\nnote = \"\"\"\n[features] " + codexFlagMarker + "\n" + codexFlagLine + "\n\"\"\"\n",
+			installErr:   "cannot add [features] hooks = true without changing other keys",
+			uninstallErr: "cannot remove setup's [features] hooks = true without changing other keys",
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			home := setupHome(t)
+			writeCodexFile(t, home, "config.toml", tc.content)
+			before := snapshotTree(t, home)
+
+			for _, opts := range []setupOptions{{targets: codexOnly}, {targets: codexOnly, dryRun: true}} {
+				_, err := runSetup(opts)
+				require.Error(t, err, "%+v", opts)
+				assert.Contains(t, err.Error(), tc.installErr)
+				assert.Equal(t, before, snapshotTree(t, home), "%+v", opts)
+			}
+			for _, opts := range []setupOptions{{targets: codexOnly, uninstall: true}, {targets: codexOnly, uninstall: true, dryRun: true}} {
+				rep, err := runSetup(opts)
+				if tc.uninstallErr == "" {
+					require.NoError(t, err)
+					assert.False(t, rep.changed)
+				} else {
+					require.Error(t, err)
+					assert.Contains(t, err.Error(), tc.uninstallErr)
+				}
+				assert.Equal(t, before, snapshotTree(t, home), "%+v", opts)
+			}
+		})
+	}
+}
+
+func TestCodexOnlyHooksDiffers(t *testing.T) {
+	m := func(kv ...any) map[string]any {
+		out := map[string]any{}
+		for i := 0; i < len(kv); i += 2 {
+			out[kv[i].(string)] = kv[i+1]
+		}
+		return out
+	}
+	cases := []struct {
+		name          string
+		without, with map[string]any
+		wantTrue      bool
+		want          bool
+	}{
+		{"table added", m("a", int64(1)), m("a", int64(1), "features", m("hooks", true)), true, true},
+		{"key added to table", m("features", m("x", true)), m("features", m("x", true, "hooks", true)), true, true},
+		{"removal, any value", m("features", m("x", true)), m("features", m("x", true, "hooks", false)), false, true},
+		{"no features in with", m("a", int64(1)), m("a", int64(1)), true, false},
+		{"hooks not true", m(), m("features", m("hooks", false)), true, false},
+		{"hooks missing", m(), m("features", m("x", true)), true, false},
+		{"other key differs", m("a", int64(1)), m("a", int64(2), "features", m("hooks", true)), true, false},
+		{"other feature differs", m("features", m("x", true)), m("features", m("x", false, "hooks", true)), true, false},
+		{"other keys in a new table", m(), m("features", m("x", true, "hooks", true)), true, false},
+	}
+	for _, tc := range cases {
+		assert.Equal(t, tc.want, codexOnlyHooksDiffers(tc.without, tc.with, tc.wantTrue), tc.name)
+	}
+}
+
+// A plain run plans every harness first, so an unmergeable Codex config stops
+// the Claude Code setup too; the error says how to set up the others alone.
+func TestSetupCodex_RefusalNamesTargetWorkaround(t *testing.T) {
+	home := setupHome(t)
+	writeCodexFile(t, home, "config.toml", "features = { web_search = true }\n")
+
+	for _, opts := range []setupOptions{{}, {uninstall: true}} {
+		_, err := runSetup(opts)
+		if opts.uninstall {
+			require.NoError(t, err, "nothing of setup's to remove there")
+			continue
+		}
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "--target claude")
+		assert.NoDirExists(t, filepath.Join(home, ".claude"), "nothing was written")
+	}
+
+	_, err := runSetup(setupOptions{targets: codexOnly})
+	require.Error(t, err)
+	assert.NotContains(t, err.Error(), "--target", "a run that named its targets gets no hint")
+
+	runSetupT(t, setupOptions{targets: []string{"claude"}})
+	assert.FileExists(t, filepath.Join(home, ".claude", "settings.json"))
+}
