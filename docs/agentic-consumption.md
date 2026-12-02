@@ -150,7 +150,7 @@ reason, and the full command list that does default to TOON is the table above.
 - `atcr webhook` — a long-running daemon; its stdout is log lines, not a result.
 - `atcr range` — always prints the resolution JSON the `skills/atcr` pre-flight
   reads; it has no human form to migrate.
-- `atcr version` — prints the bare version string in both modes.
+- `atcr version` — prints the version after the words `atcr version`, the same in both modes; `--version`, `-v` and `-V` print the bare version.
 - `atcr dedupe` — its `{merged, summary}` JSON is the protocol (`--json`
   defaults to true), so it gets no TOON mode.
 - Document-producing output — `atcr report --format md|sarif|checklist`: the
@@ -463,6 +463,44 @@ The epic's original proposal to repurpose exit `2` as "internal/syntax error"
 was considered and **rejected**: `2` is already reserved for usage/configuration
 errors that CI scripts depend on. AXI introduces no new exit code and repurposes
 none.
+
+## Default fields, `--fields` and `--full`
+
+The two list views an agent reads most, the reconciled findings and the
+technical-debt items, default to four fields per row so a long list stays cheap.
+Ask for more only when the next decision needs it:
+
+| View | Default row fields |
+|------|--------------------|
+| `atcr report` findings | `id`, `severity`, `file:line`, `problem` |
+| `atcr review` (and `--resume`) summary | `id`, `dir`, `agents_succeeded`, `findings_total` |
+| `atcr debt filter`, `clean` and `group` items, and `group`'s `ungrouped` | `id`, `severity`, `file:line`, `problem` |
+| `atcr debt group` group rows | `theme`, `path_pattern`, `count`, `total_minutes` |
+| `atcr debt clean` `by_severity` rows | `severity`, `open`, `deferred`, `unreproducible` |
+| `atcr debt validate` items | `id`, `file:line`, `status`, `reason` |
+
+- **`--fields a,b,c`** prints exactly those fields, in your order; `--fields all`
+  restores every column the view had before the four-field default. An unknown
+  name is a usage error (exit 2) whose message lists the valid fields. The flag
+  changes AXI output only: the JSON document (`--format json`, `--json`) always
+  carries every field, and `--fields` is refused with human, JSON or legacy pipe
+  output rather than silently ignored. The per-view details are in
+  [the review summary](#the-review---axi-run-summary-payload), [the report
+  payload](#the-report---format-axi-findings-payload) and
+  [technical-debt](technical-debt.md#atcr-debt-filter-clean-and-group).
+- **`--full`** stops the 500-character cut on free-text cells: a cut cell
+  otherwise ends with `(truncated: true, full size: N chars; --full prints it
+  whole)`, so you know how much is missing before you ask for it. It applies to
+  findings cells on `atcr report` and to `problem` and `fix` on `atcr debt filter`,
+  `clean` and `group`, and it is refused outside AXI output. `--full` lifts the
+  cell cut only; the findings row cap below still applies.
+- Only a cut cell carries the marker, and only a row-capped report leads its
+  `help[]` with the higher-cap command, so an uncut payload carries neither
+  hint.
+
+Other AXI lists keep their fixed rows, documented per command in
+[Invocation](#invocation); some still carry five or more fields (the
+[AXI audit](axi-audit.md) records them as Exception 2).
 
 ## Pagination and truncation
 

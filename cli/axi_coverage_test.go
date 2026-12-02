@@ -40,7 +40,7 @@ var axiExceptions = map[string]string{
 	// document stays byte-identical on stdout and --output prints a receipt.
 	"atcr dedupe":  "its {merged, summary} JSON is the protocol (--json defaults to true); no TOON mode (epic 165.2.1 T3)",
 	"atcr range":   "7: always prints the resolution JSON the skill pre-flight reads",
-	"atcr version": "prints the bare version string, the same in both modes (epic 165 T3)",
+	"atcr version": "prints the version after the words `atcr version`, the same in both modes; the version flags print the bare version (epic 165 T3)",
 }
 
 // axiCoverageViolations returns one message per command in root's tree that
