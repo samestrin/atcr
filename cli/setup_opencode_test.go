@@ -1,8 +1,11 @@
 package cli
 
 import (
+	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -135,6 +138,24 @@ func TestSetupOpenCode_UninstallKeepsWhatSetupDidNotCreate(t *testing.T) {
 	assert.FileExists(t, mine)
 }
 
+// A parent setup created (~/.config) that has since gained another tool's
+// files is kept on uninstall: only the agent dir inside it goes.
+func TestSetupOpenCode_UninstallKeepsCreatedParentHoldingOtherFiles(t *testing.T) {
+	home := setupHome(t)
+	runSetupT(t, setupOptions{targets: openCodeOnly})
+	other := filepath.Join(home, ".config", "other", "config")
+	require.NoError(t, os.MkdirAll(filepath.Dir(other), 0o755))
+	require.NoError(t, os.WriteFile(other, []byte("mine"), 0o644))
+
+	rep := runSetupT(t, setupOptions{targets: openCodeOnly, uninstall: true})
+	assert.NoDirExists(t, filepath.Join(home, ".config", "opencode"))
+	assert.DirExists(t, filepath.Join(home, ".config"))
+	assert.FileExists(t, other)
+	for _, f := range rep.files {
+		assert.NotEqual(t, filepath.Join(home, ".config"), f.path, "~/.config is not listed as removed")
+	}
+}
+
 // The manifest's parent dirs must be parents of the agent dir: a manifest
 // naming any other dir is refused rather than pruned.
 func TestSetupOpenCode_RefusesManifestParentOutsideAgentPath(t *testing.T) {
@@ -211,13 +232,79 @@ func TestSetupOpenCode_SkillPathFollowsSkillHarnesses(t *testing.T) {
 	assert.Equal(t, filepath.FromSlash("skills/atcr"), setupSkillRel("opencode", tgt.agentDir(s), s))
 }
 
+// openCodePluginDriver loads the plugin the way both OpenCode versions do and
+// prints, as JSON, its id and what each hook pushed into the system context.
+const openCodePluginDriver = `
+const plugin = (await import(process.argv[1])).default;
+const out = { id: plugin.id, setup: typeof plugin.setup, server: typeof plugin.server };
+const hooks = await plugin.server({ directory: process.argv[2] });
+const oc1 = { system: [] };
+await hooks["experimental.chat.system.transform"]({ sessionID: "s1" }, oc1);
+out.oc1 = oc1.system;
+let hook;
+await plugin.setup({
+  location: { directory: process.argv[2] },
+  session: { hook: async (name, fn) => { out.hookName = name; hook = fn; } },
+});
+const oc2 = { sessionID: "s2", system: [] };
+await hook(oc2);
+out.oc2 = oc2.system;
+console.log(JSON.stringify(out));
+`
+
+// runOpenCodePlugin writes the plugin and a stub atcr (the script body), puts
+// the stub first on PATH, and runs the plugin under node.
+func runOpenCodePlugin(t *testing.T, stub string) map[string]any {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("the stub atcr is a shell script")
+	}
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is not on PATH")
+	}
+	dir := t.TempDir()
+	plugin := filepath.Join(dir, "atcr.mjs")
+	require.NoError(t, os.WriteFile(plugin, openCodePlugin(), 0o644))
+	bin := filepath.Join(dir, "bin")
+	require.NoError(t, os.Mkdir(bin, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(bin, "atcr"), []byte("#!/bin/sh\n"+stub), 0o755))
+	work := filepath.Join(dir, "work")
+	require.NoError(t, os.Mkdir(work, 0o755))
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	cmd := exec.Command(node, "--input-type=module", "-e", openCodePluginDriver, plugin, work)
+	cmd.Dir = dir
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	raw, err := cmd.Output()
+	require.NoError(t, err, "node: %s%s", raw, stderr.String())
+	var out map[string]any
+	require.NoError(t, json.Unmarshal(raw, &out), "%s", raw)
+	return out
+}
+
+// The plugin is executed, not grepped: under node, with a stub atcr, both the
+// OpenCode 1 transform and the OpenCode 2 context hook push the stub's stdout
+// for `atcr --axi`, run in the session's directory.
 func TestSetupOpenCode_PluginRunsTheHomeView(t *testing.T) {
-	p := string(openCodePlugin())
-	assert.True(t, strings.HasPrefix(p, openCodePluginMarker+";"))
-	assert.Equal(t, "atcr --axi", setupHookCommand, "the plugin's command and args split this")
-	assert.Contains(t, p, `execFile(command, args,`)
-	assert.Contains(t, p, `id: "atcr"`)
-	assert.NotContains(t, p, "%!", "every template verb is filled")
+	assert.True(t, strings.HasPrefix(string(openCodePlugin()), openCodePluginMarker+";"))
+	out := runOpenCodePlugin(t, `printf 'home view %s in %s\n' "$*" "$(basename "$PWD")"`+"\n")
+	assert.Equal(t, "atcr", out["id"])
+	assert.Equal(t, "function", out["setup"])
+	assert.Equal(t, "function", out["server"])
+	assert.Equal(t, "context", out["hookName"])
+	assert.Equal(t, []any{"home view --axi in work"}, out["oc1"])
+	assert.Equal(t, []any{map[string]any{"type": "text", "text": "home view --axi in work"}}, out["oc2"])
+}
+
+// A failing atcr yields an error line naming the failure, never an empty
+// context that would read as a home view with nothing in it.
+func TestSetupOpenCode_PluginReportsAFailedHomeView(t *testing.T) {
+	out := runOpenCodePlugin(t, "echo 'not a repository' >&2\nexit 3\n")
+	want := "error: atcr home view failed: not a repository"
+	assert.Equal(t, []any{want}, out["oc1"])
+	assert.Equal(t, []any{map[string]any{"type": "text", "text": want}}, out["oc2"])
 }
 
 func TestSetupOpenCode_DefaultRunSetsUpEveryTarget(t *testing.T) {
