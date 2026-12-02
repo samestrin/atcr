@@ -697,6 +697,18 @@ the resolved store, `<repo root>/.atcr/debt` unless `debt.store` sets another).
 Items are ordered most severe first. `--mode quick-wins` keeps estimates under
 30 minutes and `backlog` keeps 30 up to 2880; `all` keeps both.
 
+With `--axi`, each item row (in `items`, a group's `items` and `ungrouped`)
+carries four fields by default: `id`, `severity`, `file:line` and `problem`.
+A `debt group` row defaults to `theme`, `path_pattern`, `count` and
+`total_minutes` (its `items` always follow), and a `debt clean` `by_severity`
+row to `severity`, `open`, `deferred` and `unreproducible`. `--fields` names the
+columns you want, in your order (`--fields id,est_minutes,fix`); the group and
+by_severity columns are named with their key (`--fields
+groups.theme,groups.frontend`, `--fields by_severity.resolved`), and a row kind
+the list does not name keeps its default. `--fields all` restores every column.
+An unknown name is a usage error listing the valid ones, and `--fields` is
+refused outside AXI output: the JSON document always carries every field.
+
 `atcr debt clean` is a **view, not a cleanup**. `td-clean` deleted `[x]` rows from
 the README; here the items it would leave are listed (open, deferred and
 unreproducible, with regenerated counts and the per-severity Stats table), and
@@ -1104,11 +1116,15 @@ atcr debt validate --status deferred        # another status selection
 atcr debt validate --coherence              # also score Fix against Problem
 atcr debt validate --coherence --coherence-percentile 10
 atcr debt validate --axi                    # TOON for agents (JSON is default)
+atcr debt validate --axi --fields all       # every item column
 ```
 
 Flags: `--store`, `--status` (exact, default `open`), `--root` (directory the
 rows' file paths are relative to; default the repository root), `--coherence`,
-`--coherence-percentile` (default `20`, 1–100), `--json`, `--axi`.
+`--coherence-percentile` (default `20`, 1–100), `--json`, `--axi`, `--fields`.
+With `--axi` an item row defaults to `id`, `file:line`, `status` and `reason`;
+`--fields` selects columns as it does for [`debt filter`](#atcr-debt-filter-clean-and-group),
+and `--fields all` restores `id,file,line,symbol,status,reason`.
 
 **Grounding** reports one of four statuses per row: `valid` (the file exists
 and the line is inside it), `file_missing` (the file does not exist, or the

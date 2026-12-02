@@ -284,5 +284,5 @@ func TestAXIFields_SelectRejectsForeignNames(t *testing.T) {
 func TestAXIFields_ProjectOrdersCells(t *testing.T) {
 	row := []toon.Field{{Key: "a", Value: 1}, {Key: "b", Value: "x"}, {Key: "c", Value: true}}
 	got := Project(row, []string{"c", "a"})
-	assert.Equal(t, toon.NewObject(toon.Field{Key: "c", Value: true}, toon.Field{Key: "a", Value: 1}), got)
+	assert.Equal(t, []toon.Field{{Key: "c", Value: true}, {Key: "a", Value: 1}}, got)
 }

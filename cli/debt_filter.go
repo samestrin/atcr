@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	goaxi "github.com/samestrin/go-axi"
@@ -11,6 +12,7 @@ import (
 	toon "github.com/toon-format/toon-go"
 
 	"github.com/samestrin/atcr/internal/localdebt"
+	"github.com/samestrin/atcr/internal/report"
 )
 
 // Mode thresholds, in est_minutes, as `llm-support td-filter` defines them:
@@ -63,6 +65,7 @@ func newDebtFilterCmd() *cobra.Command {
 	// The root PersistentPreRunE propagates this into the command context, as it
 	// does for `atcr review`; there is no legacy pipe encoder for this command.
 	cmd.Flags().Bool("axi", false, "emit {items, summary} as a token-dense TOON payload for agent consumption")
+	addDebtFieldsFlag(cmd, debtItemFieldsDefault)
 	// Registered because every --axi command must carry it (TestAxiImpliesLegacyPipeFlag),
 	// but rejected: the pipe encoder is frozen and deprecated, and this command is new.
 	cmd.Flags().Bool("legacy-pipe", false, "not supported by this command; rejected")
@@ -106,6 +109,10 @@ func runDebtFilter(cmd *cobra.Command, _ []string) error {
 	limit, _ := cmd.Flags().GetInt("max")
 	if limit < 0 {
 		return usageError(fmt.Errorf("invalid --max %d: expected a non-negative number", limit))
+	}
+	fields, err := fieldsFlag(cmd, debtItemFieldsValid, axiFromContext(cmd.Context()))
+	if err != nil {
+		return err
 	}
 
 	f := debtFilter{
@@ -151,7 +158,7 @@ func runDebtFilter(cmd *cobra.Command, _ []string) error {
 
 	out := cmd.OutOrStdout()
 	if axiFromContext(cmd.Context()) {
-		return renderDebtFilterAXI(out, doc)
+		return renderDebtFilterAXI(out, doc, fields)
 	}
 	return renderDebtDocJSON(out, doc)
 }
@@ -208,10 +215,13 @@ func renderDebtDocJSON(w io.Writer, doc any) error {
 }
 
 // renderDebtFilterAXI emits the same {items, summary} as standard TOON: items as
-// a tabular array of the selection fields, summary as an object. Text cells are
-// sanitized as every other --axi payload's are.
-func renderDebtFilterAXI(w io.Writer, doc debtFilterDoc) error {
-	rows := debtItemAXIRows(doc.Items)
+// a tabular array of the selection fields, projected onto fields, summary as an
+// object. Text cells are sanitized as every other --axi payload's are.
+func renderDebtFilterAXI(w io.Writer, doc debtFilterDoc, fields report.Fields) error {
+	rows, err := debtItemAXIRows(doc.Items, fields)
+	if err != nil {
+		return err
+	}
 	s := doc.Summary
 	summary := toon.NewObject(
 		toon.Field{Key: "total", Value: s.Total},
@@ -231,23 +241,68 @@ func renderDebtFilterAXI(w io.Writer, doc debtFilterDoc) error {
 	return nil
 }
 
-// debtItemAXIRows is the items tabular array debt filter and debt clean share:
-// the selection fields, text cells sanitized as every other --axi payload's are.
-func debtItemAXIRows(items []localdebt.Record) []toon.Object {
+// Field selection for the debt rows (epic 165.1.1 T2, owner decision
+// 2026-11-27, EST-9320 Q3), on T1's report.Fields. An item row defaults to four
+// fields; file:line is a composite of file and line that only a selection
+// emits; all restores the ten columns the rows carried before the default. A
+// payload with a second row kind (clean's by_severity, group's groups) names
+// its columns as <key>.<name> in the same --fields list.
+var (
+	debtItemFieldsAll     = []string{"id", "severity", "confidence", "status", "file", "line", "category", "est_minutes", "problem", "fix"}
+	debtItemFieldsDefault = []string{"id", "severity", "file:line", "problem"}
+	debtItemFieldsValid   = append(slices.Clone(debtItemFieldsAll), "file:line")
+)
+
+// addDebtFieldsFlag registers --fields on a debt AXI command: defaults is the
+// item row default, and each scoped entry is a secondary row kind's key and
+// default.
+func addDebtFieldsFlag(cmd *cobra.Command, defaults []string, scoped ...debtFieldsScope) {
+	usage := "with axi output, the comma-separated item columns to emit, in your order (default " + strings.Join(defaults, ",") + ")"
+	for _, sc := range scoped {
+		usage += "; name the " + sc.key + " columns " + sc.key + ".<column> (default " + strings.Join(sc.defaults, ",") + ")"
+	}
+	cmd.Flags().String("fields", "", usage+"; "+report.FieldsAllKeyword+" restores every column")
+}
+
+// debtFieldsScope is a secondary row kind --fields selects as <key>.<column>.
+type debtFieldsScope struct {
+	key      string
+	defaults []string
+}
+
+// scopedFields returns cols written as key.<col>, the --fields names of a
+// secondary row kind.
+func scopedFields(key string, cols []string) []string {
+	out := make([]string, len(cols))
+	for i, c := range cols {
+		out[i] = key + "." + c
+	}
+	return out
+}
+
+// debtItemAXIRows is the items tabular array debt filter, clean and group
+// share: the selection fields projected onto fields, text cells sanitized as
+// every other --axi payload's are.
+func debtItemAXIRows(items []localdebt.Record, fields report.Fields) ([]toon.Object, error) {
+	names, err := fields.Select(debtItemFieldsDefault, debtItemFieldsAll, debtItemFieldsValid)
+	if err != nil {
+		return nil, err
+	}
 	rows := make([]toon.Object, 0, len(items))
 	for _, r := range items {
-		rows = append(rows, toon.NewObject(
-			toon.Field{Key: "id", Value: goaxi.SanitizeString(r.ID)},
-			toon.Field{Key: "severity", Value: goaxi.SanitizeString(r.Severity)},
-			toon.Field{Key: "confidence", Value: goaxi.SanitizeString(r.Confidence)},
-			toon.Field{Key: "status", Value: debtStatusBucket(r.Status)},
-			toon.Field{Key: "file", Value: goaxi.SanitizeString(r.File)},
-			toon.Field{Key: "line", Value: r.Line},
-			toon.Field{Key: "category", Value: goaxi.SanitizeString(r.Category)},
-			toon.Field{Key: "est_minutes", Value: r.EstMinutes},
-			toon.Field{Key: "problem", Value: goaxi.SanitizeString(r.Problem)},
-			toon.Field{Key: "fix", Value: goaxi.SanitizeString(r.Fix)},
-		))
+		rows = append(rows, toon.NewObject(report.Project([]toon.Field{
+			{Key: "id", Value: goaxi.SanitizeString(r.ID)},
+			{Key: "severity", Value: goaxi.SanitizeString(r.Severity)},
+			{Key: "confidence", Value: goaxi.SanitizeString(r.Confidence)},
+			{Key: "status", Value: debtStatusBucket(r.Status)},
+			{Key: "file", Value: goaxi.SanitizeString(r.File)},
+			{Key: "line", Value: r.Line},
+			{Key: "file:line", Value: goaxi.SanitizeString(fmt.Sprintf("%s:%d", r.File, r.Line))},
+			{Key: "category", Value: goaxi.SanitizeString(r.Category)},
+			{Key: "est_minutes", Value: r.EstMinutes},
+			{Key: "problem", Value: goaxi.SanitizeString(r.Problem)},
+			{Key: "fix", Value: goaxi.SanitizeString(r.Fix)},
+		}, names)...))
 	}
-	return rows
+	return rows, nil
 }

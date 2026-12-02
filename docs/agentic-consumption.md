@@ -56,10 +56,10 @@ Every command whose output is a result has an AXI rendering:
 | `atcr status` | default on the agent path; `--axi` forces it | a TOON object of the review status (the `ReviewStatus` fields of the JSON document) |
 | `atcr debate` | default on the agent path; `--axi` forces it | a TOON object of the run values and next steps |
 | `atcr diff-smell` | default on the agent path; no `--axi` flag | `{ok, verdict, hard, soft, count, items[severity,type,file,line,evidence]}`; a clean scan has `count: 0`, and the hidden `verify diff` alias behaves the same |
-| `atcr debt clean` | default on the agent path; `--axi` forces it | a token-dense TOON `{items, summary}` payload |
-| `atcr debt filter` | default on the agent path; `--axi` forces it | a token-dense TOON `{items, summary}` payload |
-| `atcr debt group` | default on the agent path; `--axi` forces it | a token-dense TOON `{groups, ungrouped, summary}` payload |
-| `atcr debt validate` | default on the agent path; `--axi` forces it | a token-dense TOON `{items, coherence}` payload |
+| `atcr debt clean` | default on the agent path; `--axi` forces it | a token-dense TOON `{items, summary}` payload; item rows default to four fields, and `--fields` selects or restores columns ([technical-debt](technical-debt.md#atcr-debt-filter-clean-and-group)) |
+| `atcr debt filter` | default on the agent path; `--axi` forces it | a token-dense TOON `{items, summary}` payload; item rows default to four fields, and `--fields` selects or restores columns ([technical-debt](technical-debt.md#atcr-debt-filter-clean-and-group)) |
+| `atcr debt group` | default on the agent path; `--axi` forces it | a token-dense TOON `{groups, ungrouped, summary}` payload; item rows default to four fields, and `--fields` selects or restores columns ([technical-debt](technical-debt.md#atcr-debt-filter-clean-and-group)) |
+| `atcr debt validate` | default on the agent path; `--axi` forces it | a token-dense TOON `{items, coherence}` payload; item rows default to four fields, and `--fields` selects or restores columns ([technical-debt](technical-debt.md#atcr-debt-filter-clean-and-group)) |
 | `atcr audit-report` | default on the agent path; no `--axi` flag | `{ok, pr, count, items[...]}`: one row per review run for the PR |
 | `atcr benchmark verify` | default on the agent path; no `--axi` flag | `{ok, suite, suite_version, cases, valid, reproducibility_hash}`; a repo-state-v1 suite reports explicitly that the hash is not defined |
 | `atcr benchmark run` | JSON run-result on stdout in every mode | with `--output` or `--out`, a receipt `{ok, output, suite, suite_version, cases, reviewers, case_failures}`; a tripped strict gate keeps it with `ok: false` |

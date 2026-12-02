@@ -120,6 +120,7 @@ No flags.
 |---|---|---|---|
 | `--axi` | bool | `false` |  |
 | `--dir` | string | `` | deprecated alias |
+| `--fields` | string | `` |  |
 | `--json` | bool | `false` |  |
 | `--legacy-pipe` | bool | `false` | deprecated alias |
 | `--store` | string | `` |  |
@@ -158,6 +159,7 @@ No flags.
 | `--axi` | bool | `false` |  |
 | `--confidence` | string | `` |  |
 | `--dir` | string | `` | deprecated alias |
+| `--fields` | string | `` |  |
 | `--json` | bool | `false` |  |
 | `--legacy-pipe` | bool | `false` | deprecated alias |
 | `--max` | int | `10` |  |
@@ -172,6 +174,7 @@ No flags.
 |---|---|---|---|
 | `--axi` | bool | `false` |  |
 | `--dir` | string | `` | deprecated alias |
+| `--fields` | string | `` |  |
 | `--group-by` | string | `path` |  |
 | `--json` | bool | `false` |  |
 | `--legacy-pipe` | bool | `false` | deprecated alias |
@@ -276,6 +279,7 @@ No flags.
 | `--coherence-percentile` | int | `20` |  |
 | `--coherence` | bool | `false` |  |
 | `--dir` | string | `` | deprecated alias |
+| `--fields` | string | `` |  |
 | `--json` | bool | `false` |  |
 | `--legacy-pipe` | bool | `false` | deprecated alias |
 | `--root` | string | `` |  |
