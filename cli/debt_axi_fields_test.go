@@ -1,11 +1,16 @@
 package cli
 
 import (
+	"bytes"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/samestrin/atcr/internal/localdebt"
+	"github.com/samestrin/atcr/internal/report"
 )
 
 // --fields on the debt renderers (epic 165.1.1 T2, owner decision 2026-11-27,
@@ -199,4 +204,57 @@ func TestDebtValidateFields_UnknownAndOffAXI(t *testing.T) {
 	dir, root := debtValidateStore(t)
 	assertUnknownDebtField(t, debtValidateFieldsValid, "debt", "validate", "--dir", dir, "--root", root)
 	assertDebtFieldsRefusedOffAXI(t, "debt", "validate", "--dir", dir, "--root", root)
+}
+
+// TestDebtFields_RendererRejectsForeignSelection pins each renderer's own
+// guard, as TestAXIFields_RendererRejectsForeignSelection does for the
+// findings renderer: a selection parsed for another row kind is an
+// *UnknownFieldError, and nothing is written.
+func TestDebtFields_RendererRejectsForeignSelection(t *testing.T) {
+	parse := func(spec string, valid []string) report.Fields {
+		f, err := report.ParseFields(spec, valid)
+		require.NoError(t, err)
+		return f
+	}
+	validateSel := parse("symbol", debtValidateFieldsValid)
+	itemSel := parse("severity", debtItemFieldsValid)
+	scopedItems := func(key string) []string {
+		return append(slices.Clone(debtItemFieldsValid), scopedFields(key, debtItemFieldsAll)...)
+	}
+	item := []localdebt.Record{{ID: "TD-1", File: "a.go", Line: 1}}
+
+	cases := []struct {
+		name   string
+		render func(w *bytes.Buffer) error
+	}{
+		{"filter items", func(w *bytes.Buffer) error {
+			return renderDebtFilterAXI(w, debtFilterDoc{Items: item}, validateSel)
+		}},
+		{"clean items", func(w *bytes.Buffer) error {
+			return renderDebtCleanAXI(w, debtCleanDoc{Items: item}, validateSel)
+		}},
+		{"clean by_severity", func(w *bytes.Buffer) error {
+			return renderDebtCleanAXI(w, debtCleanDoc{Items: item}, parse("by_severity.problem", scopedItems("by_severity")))
+		}},
+		{"group rows", func(w *bytes.Buffer) error {
+			return renderDebtGroupAXI(w, debtGroupDoc{}, parse("groups.problem", scopedItems("groups")))
+		}},
+		{"group items", func(w *bytes.Buffer) error {
+			return renderDebtGroupAXI(w, debtGroupDoc{Groups: []debtGroup{{Theme: "t", Items: item}}}, validateSel)
+		}},
+		{"group ungrouped", func(w *bytes.Buffer) error {
+			return renderDebtGroupAXI(w, debtGroupDoc{Ungrouped: item}, validateSel)
+		}},
+		{"validate items", func(w *bytes.Buffer) error {
+			return renderDebtValidateAXI(w, debtValidateDoc{}, itemSel)
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var b bytes.Buffer
+			var uf *report.UnknownFieldError
+			require.ErrorAs(t, tc.render(&b), &uf)
+			assert.Empty(t, b.String(), "nothing is written on a selection error")
+		})
+	}
 }
