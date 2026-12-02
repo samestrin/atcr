@@ -109,6 +109,59 @@ func (f Fields) resolve(defaults, valid []string) ([]string, error) {
 	return f.names, nil
 }
 
+// Select returns the columns f selects for one row kind (epic 165.1.1 T2):
+// defaults for the zero value, all for AllFields, the caller's names otherwise.
+// A name outside valid is an *UnknownFieldError.
+func (f Fields) Select(defaults, all, valid []string) ([]string, error) {
+	names, err := f.resolve(defaults, valid)
+	if err != nil {
+		return nil, err
+	}
+	if names == nil {
+		return all, nil
+	}
+	return names, nil
+}
+
+// Scope returns the part of f that selects the rows under key, in a payload
+// with more than one row kind: the names written key.<name>, with the prefix
+// removed. A selection that names none of them is the zero value, so those
+// rows keep their default; AllFields stays AllFields.
+func (f Fields) Scope(key string) Fields {
+	if f.all {
+		return f
+	}
+	var names []string
+	for _, n := range f.names {
+		if rest, ok := strings.CutPrefix(n, key+"."); ok {
+			names = append(names, rest)
+		}
+	}
+	return Fields{names: names}
+}
+
+// Unscoped returns the part of f that selects the primary rows: the names
+// written under none of keys' prefixes. Like Scope, a selection that names
+// none of them is the zero value.
+func (f Fields) Unscoped(keys ...string) Fields {
+	if f.all {
+		return f
+	}
+	var names []string
+	for _, n := range f.names {
+		if !slices.ContainsFunc(keys, func(k string) bool { return strings.HasPrefix(n, k+".") }) {
+			names = append(names, n)
+		}
+	}
+	return Fields{names: names}
+}
+
+// Project returns the fields of row named by names, in that order. Every name
+// must be a key of row (Select checked it against the row's valid list).
+func Project(row []toon.Field, names []string) []toon.Field {
+	return project(row, names)
+}
+
 // project returns the fields of row named by names, in that order. Every name
 // must be a key of row (resolve checked it against the same valid list).
 func project(row []toon.Field, names []string) []toon.Field {

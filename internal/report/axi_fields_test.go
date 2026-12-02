@@ -10,6 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	toon "github.com/toon-format/toon-go"
+
 	reclib "github.com/samestrin/atcr/reconcile"
 )
 
@@ -230,4 +232,57 @@ func mustDoc[T any](v T, err error) T {
 		panic(err)
 	}
 	return v
+}
+
+// TestAXIFields_ScopeSplitsRowKinds pins the per-row-kind split a payload with
+// two row kinds uses (epic 165.1.1 T2): a key.<name> entry selects that row
+// kind, an unprefixed entry the primary rows, and a row kind the selection does
+// not name keeps its default.
+func TestAXIFields_ScopeSplitsRowKinds(t *testing.T) {
+	valid := []string{"id", "problem", "by_severity.severity", "by_severity.open"}
+	f, err := ParseFields("by_severity.open,problem,id", valid)
+	require.NoError(t, err)
+
+	rows, err := f.Unscoped("by_severity").Select([]string{"id"}, []string{"id", "problem"}, []string{"id", "problem"})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"problem", "id"}, rows, "caller order, prefixed names excluded")
+	sev, err := f.Scope("by_severity").Select([]string{"severity"}, []string{"severity", "open"}, []string{"severity", "open"})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"open"}, sev, "the prefix is removed")
+
+	only, err := ParseFields("problem", valid)
+	require.NoError(t, err)
+	sev, err = only.Scope("by_severity").Select([]string{"severity"}, []string{"severity", "open"}, []string{"severity", "open"})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"severity"}, sev, "an unnamed row kind keeps its default")
+
+	sev, err = AllFields.Scope("by_severity").Select([]string{"severity"}, []string{"severity", "open"}, []string{"severity", "open"})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"severity", "open"}, sev, "all restores every row kind")
+	rows, err = AllFields.Unscoped("by_severity").Select([]string{"id"}, []string{"id", "problem"}, []string{"id", "problem"})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"id", "problem"}, rows)
+
+	rows, err = Fields{}.Select([]string{"id"}, []string{"id", "problem"}, []string{"id", "problem"})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"id"}, rows, "the zero value is the default")
+}
+
+// TestAXIFields_SelectRejectsForeignNames pins that Select refuses a name
+// outside the row kind's valid list rather than emitting an empty cell.
+func TestAXIFields_SelectRejectsForeignNames(t *testing.T) {
+	f, err := ParseFields("theme", []string{"theme"})
+	require.NoError(t, err)
+	_, err = f.Select([]string{"id"}, []string{"id"}, []string{"id"})
+	var ue *UnknownFieldError
+	require.True(t, errors.As(err, &ue), "got %v", err)
+	assert.Equal(t, "theme", ue.Field)
+}
+
+// TestAXIFields_ProjectOrdersCells pins Project: the named cells in the given
+// order.
+func TestAXIFields_ProjectOrdersCells(t *testing.T) {
+	row := []toon.Field{{Key: "a", Value: 1}, {Key: "b", Value: "x"}, {Key: "c", Value: true}}
+	got := Project(row, []string{"c", "a"})
+	assert.Equal(t, []toon.Field{{Key: "c", Value: true}, {Key: "a", Value: 1}}, got)
 }

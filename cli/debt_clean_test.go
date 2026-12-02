@@ -221,9 +221,9 @@ func TestDebtClean_AXI(t *testing.T) {
 	dir := debtCleanStore(t)
 	code, stdout, _ := execCmdSplit(t, "debt", "clean", "--dir", dir, "--axi")
 	require.Equal(t, 0, code)
-	assert.Contains(t, stdout, "items[5]{id,severity,confidence,status,file,line,category,est_minutes,problem,fix}:")
+	assert.Contains(t, stdout, `items[5]{id,severity,"file:line",problem}:`)
 	assert.Contains(t, stdout, "excluded_resolved: 3")
-	assert.Contains(t, stdout, "by_severity[4]{severity,open,deferred,resolved,unreproducible}:")
+	assert.Contains(t, stdout, "by_severity[4]{severity,open,deferred,unreproducible}:")
 }
 
 func TestDebtClean_UsageErrors(t *testing.T) {

@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -22,6 +23,7 @@ import (
 	"github.com/samestrin/atcr/internal/localdebt"
 	"github.com/samestrin/atcr/internal/metrics"
 	"github.com/samestrin/atcr/internal/registry"
+	"github.com/samestrin/atcr/internal/report"
 	"github.com/samestrin/atcr/internal/semindex"
 )
 
@@ -32,6 +34,14 @@ const (
 	validateFileMissing    = "file_missing"
 	validateSymbolNotFound = "symbol_not_found"
 	validateNoFile         = "no_file"
+)
+
+// The items columns (epic 165.1.1 T2): the default leads with the grounding
+// result, and file:line is the composite of file and line.
+var (
+	debtValidateFieldsAll     = []string{"id", "file", "line", "symbol", "status", "reason"}
+	debtValidateFieldsDefault = []string{"id", "file:line", "status", "reason"}
+	debtValidateFieldsValid   = append(slices.Clone(debtValidateFieldsAll), "file:line")
 )
 
 type debtValidateItem struct {
@@ -110,6 +120,7 @@ func newDebtValidateCmd() *cobra.Command {
 	cmd.Flags().Int("coherence-percentile", defaultCoherencePercentile, "percent of scored rows, least coherent first, that --coherence flags (1-100)")
 	cmd.Flags().Bool("json", false, "emit {items, coherence} as JSON (the default output)")
 	cmd.Flags().Bool("axi", false, "emit {items, coherence} as a token-dense TOON payload for agent consumption")
+	addDebtFieldsFlag(cmd, debtValidateFieldsDefault)
 	cmd.Flags().Bool("legacy-pipe", false, "not supported by this command; rejected")
 	_ = cmd.Flags().MarkHidden("legacy-pipe")
 	cmd.Annotations = map[string]string{noLegacyPipeAnnotation: "true"}
@@ -127,9 +138,12 @@ func runDebtValidate(cmd *cobra.Command, _ []string) error {
 	if pct < 1 || pct > 100 {
 		return usageError(fmt.Errorf("invalid --coherence-percentile %d: expected 1-100", pct))
 	}
+	fields, err := fieldsFlag(cmd, debtValidateFieldsValid, axiFromContext(cmd.Context()))
+	if err != nil {
+		return err
+	}
 	root := mustFlag(cmd, "root")
 	if root == "" {
-		var err error
 		if root, err = debtRepoRoot(); err != nil {
 			return fmt.Errorf("resolve the repository root: %w", err)
 		}
@@ -150,7 +164,7 @@ func runDebtValidate(cmd *cobra.Command, _ []string) error {
 	}
 	out := cmd.OutOrStdout()
 	if axiFromContext(cmd.Context()) {
-		return renderDebtValidateAXI(out, doc)
+		return renderDebtValidateAXI(out, doc, fields)
 	}
 	return renderDebtDocJSON(out, doc)
 }
@@ -267,17 +281,25 @@ func containsIdent(data []byte, sym string) bool {
 	}
 }
 
-func renderDebtValidateAXI(w interface{ Write([]byte) (int, error) }, doc debtValidateDoc) error {
+// renderDebtValidateAXI emits {items, coherence} as standard TOON, the items
+// projected onto fields; the coherence block is not a list row and is never
+// projected.
+func renderDebtValidateAXI(w interface{ Write([]byte) (int, error) }, doc debtValidateDoc, fields report.Fields) error {
+	names, err := fields.Select(debtValidateFieldsDefault, debtValidateFieldsAll, debtValidateFieldsValid)
+	if err != nil {
+		return err
+	}
 	rows := make([]toon.Object, 0, len(doc.Items))
 	for _, it := range doc.Items {
-		rows = append(rows, toon.NewObject(
-			toon.Field{Key: "id", Value: goaxi.SanitizeString(it.ID)},
-			toon.Field{Key: "file", Value: goaxi.SanitizeString(it.File)},
-			toon.Field{Key: "line", Value: it.Line},
-			toon.Field{Key: "symbol", Value: goaxi.SanitizeString(it.Symbol)},
-			toon.Field{Key: "status", Value: it.Status},
-			toon.Field{Key: "reason", Value: goaxi.SanitizeString(it.Reason)},
-		))
+		rows = append(rows, toon.NewObject(report.Project([]toon.Field{
+			{Key: "id", Value: goaxi.SanitizeString(it.ID)},
+			{Key: "file", Value: goaxi.SanitizeString(it.File)},
+			{Key: "line", Value: it.Line},
+			{Key: "file:line", Value: goaxi.SanitizeString(fmt.Sprintf("%s:%d", it.File, it.Line))},
+			{Key: "symbol", Value: goaxi.SanitizeString(it.Symbol)},
+			{Key: "status", Value: it.Status},
+			{Key: "reason", Value: goaxi.SanitizeString(it.Reason)},
+		}, names)...))
 	}
 	payload := toon.NewObject(
 		toon.Field{Key: "items", Value: rows},

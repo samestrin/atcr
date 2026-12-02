@@ -187,8 +187,8 @@ func TestDebtGroup_AXI(t *testing.T) {
 	assert.Contains(t, stdout, "groups[4]:")
 	assert.Contains(t, stdout, "theme: internal-api")
 	assert.Contains(t, stdout, "path_pattern: internal/api/*")
-	assert.Contains(t, stdout, "items[4]{id,severity,confidence,status,file,line,category,est_minutes,problem,fix}:")
-	assert.Contains(t, stdout, "ungrouped[3]{id,severity,confidence,status,file,line,category,est_minutes,problem,fix}:")
+	assert.Contains(t, stdout, `items[4]{id,severity,"file:line",problem}:`)
+	assert.Contains(t, stdout, `ungrouped[3]{id,severity,"file:line",problem}:`)
 	assert.Contains(t, stdout, "group_count: 4")
 }
 

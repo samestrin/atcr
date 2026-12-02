@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strings"
 
@@ -11,6 +12,7 @@ import (
 	toon "github.com/toon-format/toon-go"
 
 	"github.com/samestrin/atcr/internal/localdebt"
+	"github.com/samestrin/atcr/internal/report"
 )
 
 // debtCleanSeverities is the fixed head of td-clean's Stats table, in its order.
@@ -26,6 +28,15 @@ type debtCleanSeverityRow struct {
 	Resolved       int    `json:"resolved"`
 	Unreproducible int    `json:"unreproducible"`
 }
+
+// The by_severity columns (epic 165.1.1 T2): resolved is always 0 in the view,
+// so the four-field default drops it and --fields by_severity.resolved or all
+// restores it.
+var (
+	debtCleanSeverityFieldsAll     = []string{"severity", "open", "deferred", "resolved", "unreproducible"}
+	debtCleanSeverityFieldsDefault = []string{"severity", "open", "deferred", "unreproducible"}
+	debtCleanFieldsValid           = append(slices.Clone(debtItemFieldsValid), scopedFields("by_severity", debtCleanSeverityFieldsAll)...)
+)
 
 // debtCleanSummary is td-clean's --json counts with the README vocabulary
 // replaced: removed_rows is excluded_resolved, because nothing is removed;
@@ -64,6 +75,7 @@ func newDebtCleanCmd() *cobra.Command {
 	addDebtStoreFlag(cmd)
 	cmd.Flags().Bool("json", false, "emit {items, summary} as JSON (the default output)")
 	cmd.Flags().Bool("axi", false, "emit {items, summary} as a token-dense TOON payload for agent consumption")
+	addDebtFieldsFlag(cmd, debtItemFieldsDefault, debtFieldsScope{"by_severity", debtCleanSeverityFieldsDefault})
 	// Registered and rejected for the reason debt filter gives.
 	cmd.Flags().Bool("legacy-pipe", false, "not supported by this command; rejected")
 	_ = cmd.Flags().MarkHidden("legacy-pipe")
@@ -74,6 +86,10 @@ func newDebtCleanCmd() *cobra.Command {
 func runDebtClean(cmd *cobra.Command, _ []string) error {
 	if legacy, _ := cmd.Flags().GetBool("legacy-pipe"); legacy {
 		return usageError(fmt.Errorf("--legacy-pipe is not supported by debt clean; --axi emits standard TOON"))
+	}
+	fields, err := fieldsFlag(cmd, debtCleanFieldsValid, axiFromContext(cmd.Context()))
+	if err != nil {
+		return err
 	}
 	dir, err := debtStoreDir(cmd)
 	if err != nil {
@@ -109,7 +125,7 @@ func runDebtClean(cmd *cobra.Command, _ []string) error {
 
 	out := cmd.OutOrStdout()
 	if axiFromContext(cmd.Context()) {
-		return renderDebtCleanAXI(out, doc)
+		return renderDebtCleanAXI(out, doc, fields)
 	}
 	return renderDebtDocJSON(out, doc)
 }
@@ -168,19 +184,27 @@ func summarizeDebtClean(folded []localdebt.Summary) (debtCleanSummary, []localde
 }
 
 // renderDebtCleanAXI emits {items, summary} as standard TOON, items in the same
-// tabular shape debt filter uses and the Stats table as a tabular array.
-func renderDebtCleanAXI(w io.Writer, doc debtCleanDoc) error {
-	rows := debtItemAXIRows(doc.Items)
+// tabular shape debt filter uses and the Stats table as a tabular array, each
+// projected onto its part of fields.
+func renderDebtCleanAXI(w io.Writer, doc debtCleanDoc, fields report.Fields) error {
+	rows, err := debtItemAXIRows(doc.Items, fields.Unscoped("by_severity"))
+	if err != nil {
+		return err
+	}
+	sevNames, err := fields.Scope("by_severity").Select(debtCleanSeverityFieldsDefault, debtCleanSeverityFieldsAll, debtCleanSeverityFieldsAll)
+	if err != nil {
+		return err
+	}
 	s := doc.Summary
 	bySev := make([]toon.Object, 0, len(s.BySeverity))
 	for _, r := range s.BySeverity {
-		bySev = append(bySev, toon.NewObject(
-			toon.Field{Key: "severity", Value: goaxi.SanitizeString(r.Severity)},
-			toon.Field{Key: "open", Value: r.Open},
-			toon.Field{Key: "deferred", Value: r.Deferred},
-			toon.Field{Key: "resolved", Value: r.Resolved},
-			toon.Field{Key: "unreproducible", Value: r.Unreproducible},
-		))
+		bySev = append(bySev, toon.NewObject(report.Project([]toon.Field{
+			{Key: "severity", Value: goaxi.SanitizeString(r.Severity)},
+			{Key: "open", Value: r.Open},
+			{Key: "deferred", Value: r.Deferred},
+			{Key: "resolved", Value: r.Resolved},
+			{Key: "unreproducible", Value: r.Unreproducible},
+		}, sevNames)...))
 	}
 	summary := toon.NewObject(
 		toon.Field{Key: "open", Value: s.Open},

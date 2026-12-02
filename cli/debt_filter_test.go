@@ -147,7 +147,7 @@ func TestDebtFilter_AXI(t *testing.T) {
 	// Through the real root, so the test proves a user can select the flag.
 	code, stdout, _ := execCmdSplit(t, "debt", "filter", "--dir", dir, "--axi", "--mode", "all", "--max", "3")
 	require.Equal(t, 0, code)
-	assert.Contains(t, stdout, "items[3]{id,severity,confidence,status,file,line,category,est_minutes,problem,fix}:")
+	assert.Contains(t, stdout, `items[3]{id,severity,"file:line",problem}:`)
 	assert.Contains(t, stdout, "matched: 7")
 }
 

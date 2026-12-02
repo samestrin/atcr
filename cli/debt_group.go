@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -12,6 +13,7 @@ import (
 	toon "github.com/toon-format/toon-go"
 
 	"github.com/samestrin/atcr/internal/localdebt"
+	"github.com/samestrin/atcr/internal/report"
 )
 
 // group-td's strategies, defaults and fixed labels (llm-tools
@@ -31,6 +33,15 @@ var (
 	debtGroupFrontendExts     = []string{".tsx", ".jsx", ".svelte", ".vue", ".html", ".css", ".scss"}
 	debtGroupFrontendKeywords = []string{"accessibility", "ux", "layout", "ui", "responsive", "visual", "css", "touch", "frontend"}
 	debtGroupReflexPyKeywords = []string{"ux", "accessibility", "layout", "ui"}
+)
+
+// The groups[] row columns (epic 165.1.1 T2), before each group's items, which
+// every selection keeps: the four-field default drops frontend, and --fields
+// groups.frontend or all restores it.
+var (
+	debtGroupFieldsAll     = []string{"theme", "path_pattern", "count", "total_minutes", "frontend"}
+	debtGroupFieldsDefault = []string{"theme", "path_pattern", "count", "total_minutes"}
+	debtGroupFieldsValid   = append(slices.Clone(debtItemFieldsValid), scopedFields("groups", debtGroupFieldsAll)...)
 )
 
 // debtGroup is one of group-td's groups with store records for items. It has no
@@ -76,6 +87,7 @@ func newDebtGroupCmd() *cobra.Command {
 	cmd.Flags().Int("min-group-size", 3, "fewest items that form a group; smaller themes are ungrouped (CRITICAL items always form one)")
 	cmd.Flags().Bool("json", false, "emit {groups, ungrouped, summary} as JSON (the default output)")
 	cmd.Flags().Bool("axi", false, "emit {groups, ungrouped, summary} as a token-dense TOON payload for agent consumption")
+	addDebtFieldsFlag(cmd, debtItemFieldsDefault, debtFieldsScope{"groups", debtGroupFieldsDefault})
 	// Registered and rejected for the reason debt filter gives.
 	cmd.Flags().Bool("legacy-pipe", false, "not supported by this command; rejected")
 	_ = cmd.Flags().MarkHidden("legacy-pipe")
@@ -101,6 +113,10 @@ func runDebtGroup(cmd *cobra.Command, _ []string) error {
 	if minSize < 1 {
 		return usageError(fmt.Errorf("invalid --min-group-size %d: expected at least 1", minSize))
 	}
+	fields, err := fieldsFlag(cmd, debtGroupFieldsValid, axiFromContext(cmd.Context()))
+	if err != nil {
+		return err
+	}
 
 	// group-td groups the rows it is handed, in their order; the store has no
 	// order, so the open items are read in file:line order.
@@ -112,7 +128,7 @@ func runDebtGroup(cmd *cobra.Command, _ []string) error {
 
 	out := cmd.OutOrStdout()
 	if axiFromContext(cmd.Context()) {
-		return renderDebtGroupAXI(out, doc)
+		return renderDebtGroupAXI(out, doc, fields)
 	}
 	return renderDebtDocJSON(out, doc)
 }
@@ -275,23 +291,37 @@ func debtGroupFrontend(r localdebt.Record) bool {
 
 // renderDebtGroupAXI emits {groups, ungrouped, summary} as standard TOON: each
 // group an object whose items are the tabular array debt filter uses, ungrouped
-// the same array, summary an object.
-func renderDebtGroupAXI(w io.Writer, doc debtGroupDoc) error {
+// the same array, summary an object. The group columns and the item columns
+// are each projected onto their part of fields.
+func renderDebtGroupAXI(w io.Writer, doc debtGroupDoc, fields report.Fields) error {
+	itemFields := fields.Unscoped("groups")
+	groupNames, err := fields.Scope("groups").Select(debtGroupFieldsDefault, debtGroupFieldsAll, debtGroupFieldsAll)
+	if err != nil {
+		return err
+	}
 	groups := make([]toon.Object, 0, len(doc.Groups))
 	for _, g := range doc.Groups {
-		groups = append(groups, toon.NewObject(
-			toon.Field{Key: "theme", Value: goaxi.SanitizeString(g.Theme)},
-			toon.Field{Key: "path_pattern", Value: goaxi.SanitizeString(g.PathPattern)},
-			toon.Field{Key: "count", Value: g.Count},
-			toon.Field{Key: "total_minutes", Value: g.TotalMinutes},
-			toon.Field{Key: "frontend", Value: g.Frontend},
-			toon.Field{Key: "items", Value: debtItemAXIRows(g.Items)},
-		))
+		items, err := debtItemAXIRows(g.Items, itemFields)
+		if err != nil {
+			return err
+		}
+		row := report.Project([]toon.Field{
+			{Key: "theme", Value: goaxi.SanitizeString(g.Theme)},
+			{Key: "path_pattern", Value: goaxi.SanitizeString(g.PathPattern)},
+			{Key: "count", Value: g.Count},
+			{Key: "total_minutes", Value: g.TotalMinutes},
+			{Key: "frontend", Value: g.Frontend},
+		}, groupNames)
+		groups = append(groups, toon.NewObject(append(row, toon.Field{Key: "items", Value: items})...))
+	}
+	ungrouped, err := debtItemAXIRows(doc.Ungrouped, itemFields)
+	if err != nil {
+		return err
 	}
 	s := doc.Summary
 	payload := toon.NewObject(
 		toon.Field{Key: "groups", Value: groups},
-		toon.Field{Key: "ungrouped", Value: debtItemAXIRows(doc.Ungrouped)},
+		toon.Field{Key: "ungrouped", Value: ungrouped},
 		toon.Field{Key: "summary", Value: toon.NewObject(
 			toon.Field{Key: "total_items", Value: s.TotalItems},
 			toon.Field{Key: "grouped_count", Value: s.GroupedCount},

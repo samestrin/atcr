@@ -204,7 +204,7 @@ func TestDebtValidate_AXI(t *testing.T) {
 	dir, root := debtValidateStore(t)
 	code, stdout, _ := execCmdSplit(t, "debt", "validate", "--dir", dir, "--root", root, "--axi")
 	require.Equal(t, 0, code)
-	assert.Contains(t, stdout, "items[3]{id,file,line,symbol,status,reason}:")
+	assert.Contains(t, stdout, `items[3]{id,"file:line",status,reason}:`)
 	assert.Contains(t, stdout, "coherence:")
 	assert.Contains(t, stdout, "status: skipped")
 	assert.Contains(t, stdout, "reason: not-requested")
