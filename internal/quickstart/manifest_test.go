@@ -208,10 +208,32 @@ func TestRegistryYAML_MovesMiraOffGLMAndKeepsAllThreeFamilies(t *testing.T) {
 	assert.Contains(t, out, agent("mira", "hf:moonshotai/Kimi-K3"))
 	assert.Contains(t, out, agent("bruce", "hf:zai-org/GLM-5.3"))
 	assert.Contains(t, out, agent("penny", "hf:zai-org/GLM-5.3"))
+	// Roster agents: GLM 2, Kimi 4, DeepSeek 3. The two GLM backups add two Kimi
+	// lines; they serve a slot only when GLM fails and are not in the roster.
 	assert.Equal(t, 2, strings.Count(out, "model: hf:zai-org/GLM-5.3"))
-	assert.Equal(t, 4, strings.Count(out, "model: hf:moonshotai/Kimi-K3"))
+	assert.Equal(t, 4+2, strings.Count(out, "model: hf:moonshotai/Kimi-K3"))
 	assert.Equal(t, 3, strings.Count(out, "model: hf:deepseek-ai/DeepSeek-V4.1-Flash"))
-	assert.Equal(t, len(roster), strings.Count(out, "    model: "), "every agent gets a model")
+	assert.Equal(t, len(roster)+2, strings.Count(out, "    model: "), "every agent gets a model")
+}
+
+// GLM-5.3 can still truncate twice on a GLM agent other than mira: in the
+// EST-10463 acceptance rerun bruce did, and the panel had 8 of 9. Every GLM
+// agent keeps GLM as primary, falls back to the same persona on the next
+// non-GLM model, and bounds each GLM call so the backup still has time in the
+// slot's 600 s deadline (the doubled-cap retry is a second call).
+func TestRegistryYAML_GLMAgentsFallBackToANonGLMModel(t *testing.T) {
+	m, err := LoadManifest()
+	require.NoError(t, err)
+	out := RegistryYAML(m, []string{"bruce", "greta", "kai", "mira", "dax", "sasha", "penny", "ingrid", "otto"})
+	for _, p := range []string{"bruce", "penny"} {
+		assert.Contains(t, out, "  "+p+":\n    persona: "+p+"\n    provider: synthetic\n    model: hf:zai-org/GLM-5.3\n"+
+			"    thinking: \"off\"\n    thinking_style: glm\n"+
+			"    timeout_secs: 200\n    fallback: "+p+"-fallback\n")
+		assert.Contains(t, out, "  "+p+"-fallback:\n    persona: "+p+"\n    provider: synthetic\n    model: hf:moonshotai/Kimi-K3\n")
+	}
+	assert.Equal(t, 2, strings.Count(out, "fallback: "), "only the GLM agents carry a fallback")
+	assert.Equal(t, 2, strings.Count(out, "timeout_secs: "), "only the GLM agents bound their calls")
+	assert.LessOrEqual(t, 2*glmTimeoutSecs, 600-200, "two bounded GLM calls leave the backup 200 s of the default slot deadline")
 }
 
 func TestModelFor_MiraSkipsGLMToTheNextNonGLMModel(t *testing.T) {
@@ -233,4 +255,6 @@ func TestRegistryYAML_GLMOnlyManifestKeepsMiraWithThinkingOff(t *testing.T) {
 	assert.Equal(t, 2, strings.Count(out, "thinking: \"off\""))
 	assert.Equal(t, 2, strings.Count(out, "thinking_style: glm"))
 	assert.Less(t, strings.Index(out, "model: hf:zai-org/GLM-5.3"), strings.Index(out, "thinking: \"off\""))
+	assert.NotContains(t, out, "fallback:", "no non-GLM model to fall back to")
+	assert.NotContains(t, out, "timeout_secs:", "without a backup the GLM call keeps the whole slot deadline")
 }

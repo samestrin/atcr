@@ -197,6 +197,14 @@ func RegistryYAML(m *Manifest, roster []string) string {
 	return b.String()
 }
 
+// glmTimeoutSecs bounds each call of a GLM agent that has a backup. The
+// doubled-cap retry is a second call, so the primary can use 2x this, leaving
+// the backup 200 s of the default 600 s slot deadline. In the EST-10463 rerun a
+// truncated GLM-5.3 reply took 410 s across both calls (about 60 tokens/s), so
+// the 8192-token first call fits in 200 s and a GLM agent that answers keeps
+// its answer.
+const glmTimeoutSecs = 200
+
 // glmModelPrefix matches the Synthetic-hosted GLM family (hf:zai-org/GLM-*).
 const glmModelPrefix = "hf:zai-org/glm"
 
