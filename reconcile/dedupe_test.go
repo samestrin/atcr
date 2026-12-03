@@ -118,7 +118,7 @@ func TestDedupeCluster_BothEmptyProblemsMerge(t *testing.T) {
 func TestDedupeCluster_SharedASTKeyMergesDisjointText(t *testing.T) {
 	// Epic 13.2 composite edge weight: two cross-source findings with DISJOINT
 	// problem text (Jaccard 0 → would be distinct) but a shared non-empty AST
-	// GroupKey are matched at distance 0 and merge. This is the 13.1-isomorphism
+	// GroupKey are matched at keyedDistance and merge. This is the 13.1-isomorphism
 	// signal acting as an edge weight, which token-set Jaccard alone cannot do.
 	groups, amb := dedupeCluster([]Finding{
 		fnd("a.go", 1, "alpha beta", "greta"),

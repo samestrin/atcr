@@ -2,13 +2,25 @@ package reconcile
 
 import "testing"
 
-// The composite edge-weight distance (Epic 13.2): 0 when two findings share a
-// non-empty AST GroupKey (13.1 isomorphism), else 1 - token-set Jaccard.
+// The composite edge-weight distance (Epic 13.2): keyedSpan * (1 - Jaccard)
+// when two findings share a non-empty AST GroupKey (13.1 isomorphism), else
+// 1 - token-set Jaccard.
 
-func TestPairDistance_SameASTKeyIsZero(t *testing.T) {
-	// Identical non-empty key dominates even when the problem texts are disjoint.
+func TestPairDistance_SameASTKeyStaysBelowMergeCutoff(t *testing.T) {
+	// A shared non-empty key dominates even when the problem texts are disjoint:
+	// the distance is at most keyedSpan, far below the merge cutoff.
 	d := pairDistance("a.go\x00H", "a.go\x00H", tokenize("alpha beta"), tokenize("gamma delta"))
-	eq(t, d, 0.0, "shared non-empty AST key → distance 0")
+	eq(t, d, keyedSpan, "shared key, disjoint text → keyedSpan")
+	isTrue(t, d < 1-MergeThreshold, "a shared key outranks any text-only match")
+	eq(t, pairDistance("a.go\x00H", "a.go\x00H", tokenize("alpha beta"), tokenize("alpha beta")), 0.0, "shared key, same text → 0")
+}
+
+func TestPairDistance_SameASTKeyOrdersByText(t *testing.T) {
+	// The key names a place, not a problem (issue 10463): within one key, the
+	// finding whose text reads more alike is closer, so the matching has no tie.
+	near := pairDistance("K", "K", tokenize("sql injection in name"), tokenize("sql injection via name"))
+	far := pairDistance("K", "K", tokenize("sql injection in name"), tokenize("rows leak a pooled connection"))
+	isTrue(t, near < far, "the more similar same-key finding is closer")
 }
 
 func TestPairDistance_DifferentASTKeysFallToJaccard(t *testing.T) {
