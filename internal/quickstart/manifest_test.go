@@ -190,3 +190,14 @@ func TestRegistryYAML_SkipsAgentsHeaderWhenRosterEmpty(t *testing.T) {
 	out := RegistryYAML(m, nil)
 	assert.NotContains(t, out, "agents:")
 }
+
+func TestRegistryYAML_GLMAgentsThinkingOff(t *testing.T) {
+	m := &Manifest{
+		Provider: Provider{Name: "synthetic", BaseURL: "https://x/y", APIKeyEnv: "K"},
+		Models:   []string{"hf:zai-org/GLM-5.3", "hf:moonshotai/Kimi-K3"},
+	}
+	out := RegistryYAML(m, []string{"bruce", "greta"})
+	assert.Equal(t, 1, strings.Count(out, "thinking: \"off\""))
+	assert.Equal(t, 1, strings.Count(out, "thinking_style: glm"))
+	assert.Less(t, strings.Index(out, "model: hf:zai-org/GLM-5.3"), strings.Index(out, "thinking: \"off\""))
+}

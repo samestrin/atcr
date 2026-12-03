@@ -112,7 +112,13 @@ jobs:
         env:
           # one entry per api_key_env your registry's providers name
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-        run: atcr review && atcr reconcile && atcr report --format=sarif > results.sarif
+        # review exits 1 when HIGH+ findings survive; write the SARIF anyway, then
+        # fail the job with review's own exit code.
+        run: |
+          rc=0
+          atcr review || rc=$?
+          atcr report --format=sarif > results.sarif
+          exit $rc
 
       - name: Upload SARIF to GitHub Code Scanning
         uses: github/codeql-action/upload-sarif@v3
@@ -138,7 +144,12 @@ atcr-sast:
     # A fresh runner has no user registry: copy your committed one into place,
     # or set ATCR_REGISTRY_URL to a shared one.
     - install -D -m 644 .gitlab/atcr/registry.yaml "$HOME/.config/atcr/registry.yaml"
-    - atcr review && atcr reconcile && atcr report --format=sarif > results.sarif
+    # review exits 1 when HIGH+ findings survive; write the SARIF anyway, then fail.
+    - |
+      rc=0
+      atcr review || rc=$?
+      atcr report --format=sarif > results.sarif
+      exit $rc
   artifacts:
     reports:
       sast: results.sarif

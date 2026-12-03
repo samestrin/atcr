@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"html"
 	"io"
 	"os"
 	"path/filepath"
@@ -951,14 +950,19 @@ func codeSpan(file string, line int) string {
 	return fmt.Sprintf("`%s:%d`", file, line)
 }
 
+// mdEscaper encodes only what the contract needs: "<" (so no raw HTML tag or
+// autolink opens) and a backtick (so no code span opens). Quotes, ">" and "&"
+// cannot start markup inside a bullet, so they read as written.
+var mdEscaper = strings.NewReplacer("<", "&lt;", "`", "&#96;")
+
 // Esc makes a free-text field safe in markdown: newlines are flattened (so a
-// field cannot inject markdown structure), HTML metacharacters are escaped
+// field cannot inject markdown structure), "<" is escaped
 // (so raw HTML never renders), and backticks are escaped so reviewer-controlled
 // fields cannot open an inline code span inside a normal bullet. It is the
 // single source of truth for this escaping contract; report/render.go's esc
 // delegates here so the two packages cannot drift apart.
 func Esc(s string) string {
-	return strings.ReplaceAll(html.EscapeString(newlineFlattener.Replace(s)), "`", "&#96;")
+	return mdEscaper.Replace(newlineFlattener.Replace(s))
 }
 
 // esc is the package-local alias for Esc, kept so existing callers in this
