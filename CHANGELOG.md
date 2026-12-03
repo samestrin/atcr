@@ -170,6 +170,7 @@ Changes not yet released are in [`changelog.d/`](changelog.d/), one file per cha
   `atcr version <version>` line must read the bare version instead; `atcr
   version` keeps its `atcr version <version>` output unchanged. (epic 165 T3)
 - The webhook guide now states that both auto-fix token caps are accounted after a job finishes: the per-job cap never stops a running job, and the daily cap refuses only later claims after charged spend reaches it, so one job can overshoot either. (epic 140 T3)
+- The remaining AXI lists now default to four fields per row and take `--fields`, as the report and debt rows already do: `benchmark fit`, `quality-report`, `history`, `leaderboard`, `scorecard`, `debt sync-outcomes --report`, `debt locks`, `models check`, `personas search`, `personas upgrade` and `diff-smell`. `--fields a,b,c` picks columns in your order, `--fields all` restores every column the rows carried before, and an unknown name is a usage error that lists the valid ones. `diff-smell` rows now default to a joined `file:line`. JSON and human output are unchanged, and `--fields` is refused there.
 
 ### Fixed
 
@@ -280,6 +281,13 @@ Changes not yet released are in [`changelog.d/`](changelog.d/), one file per cha
   `owner/repo#7` shape and a `#` right after a word, so a model-authored title can
   no longer backlink another issue. The trusted "ATCR review of owner/repo#N"
   heading keeps its PR link, and Slack replies are unchanged. (epic 132 T1)
+- `atcr setup` now checks that the `atcr` its session hooks run (the bare
+  `atcr --axi`, found on `PATH`) is the executable that ran setup. The receipt
+  reports `hook_atcr` and `hook_check: ok|mismatch|missing|unknown` (`unknown`
+  when setup cannot resolve its own executable); a mismatch adds
+  `setup_exec` and leads `help[]` with the `export PATH=…` that puts it first,
+  and the human output warns on stderr. Closes AXI audit Exception 15. (epic
+  165.1.1 AC5)
 
 ### Security
 
