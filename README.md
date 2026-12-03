@@ -55,10 +55,11 @@ atcr quickstart
 export LLM_SYNTHETIC_API_KEY=...
 atcr doctor
 
-# 4. Run the panel on the current feature branch, then reconcile — zero arguments
-atcr review && atcr reconcile
+# 4. Run the panel on the current feature branch — zero arguments. It reconciles
+#    too, and exits 1 when a HIGH+ finding survives, so keep the report on its own line
+atcr review
 
-# 5. Read the report
+# 5. Read the report (run it even when step 4 exited 1)
 atcr report --format md
 ```
 

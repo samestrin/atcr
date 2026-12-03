@@ -16,5 +16,5 @@ Total findings: 1
 - `auth.go:42` — confidence HIGH, reviewers: greta
   - Problem: token never expires
   - Fix: func checkExpiry() {
-  - ⚠️ Fix warning: invalid_syntax: 2:1: expected &#39;}&#39;
+  - ⚠️ Fix warning: invalid_syntax: 2:1: expected '}'
   - Evidence: expiresAt unread

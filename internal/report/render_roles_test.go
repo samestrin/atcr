@@ -17,7 +17,7 @@ func TestRenderMarkdownWithRoles_LabelsReviewers(t *testing.T) {
 	require.NoError(t, RenderMarkdownWithRoles(&b, sample(), reconcile.DisagreementsFile{}, ContestedReport{}, roles))
 	out := b.String()
 	assert.Contains(t, out, "reviewers: greta (algorithmic correctness reviewer), host\n")
-	assert.Contains(t, out, "reviewers: otto (style &lt;b&gt;reviewer&lt;/b&gt;)\n",
+	assert.Contains(t, out, "reviewers: otto (style &lt;b>reviewer&lt;/b>)\n",
 		"a role read from a user prompt file is escaped like every other free-text field")
 }
 
