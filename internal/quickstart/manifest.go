@@ -155,7 +155,8 @@ func (m *Manifest) SignupLink() string {
 
 // RegistryYAML renders the ~/.config/atcr/registry.yaml content: the synthetic
 // provider plus one agent per roster persona, bound round-robin across the
-// manifest's bindable models (see bindableModels). Each agent's name equals its persona so the roster written
+// manifest's models, except that a persona in offGLMPersonas skips GLM (see
+// modelFor). Each agent's name equals its persona so the roster written
 // to .atcr/config.yaml (persona names) resolves against these agents. The output
 // only uses keys the strict registry loader knows, so it parses cleanly.
 func RegistryYAML(m *Manifest, roster []string) string {
@@ -179,17 +180,16 @@ func RegistryYAML(m *Manifest, roster []string) string {
 		return b.String()
 	}
 	b.WriteString("agents:\n")
-	models := bindableModels(m.Models)
 	for i, persona := range roster {
-		model := models[i%len(models)]
+		model := modelFor(m.Models, i, persona)
 		fmt.Fprintf(&b, "  %s:\n", persona)
 		fmt.Fprintf(&b, "    persona: %s\n", persona)
 		fmt.Fprintf(&b, "    provider: %s\n", m.Provider.Name)
 		fmt.Fprintf(&b, "    model: %s\n", model)
 		if isGLM(model) {
-			// Only reached when the manifest lists GLM models alone. Thinking off
-			// is the documented first fix for an agent that truncates with zero
-			// findings (docs/registry.md).
+			// GLM reasoning spends the whole default output cap (and the doubled
+			// retry) before it writes a finding, so the agent contributes nothing.
+			// Thinking off is the documented first fix (docs/registry.md).
 			b.WriteString("    thinking: \"off\"\n")
 			b.WriteString("    thinking_style: glm\n")
 		}
@@ -204,22 +204,27 @@ func isGLM(model string) bool {
 	return strings.HasPrefix(strings.ToLower(model), glmModelPrefix)
 }
 
-// bindableModels returns the models quickstart binds agents to: every model
-// except the GLM family, or all of them when nothing else is listed. Synthetic's
-// GLM-5.3 answers on the reasoning channel only and has no thinking-off switch
-// (its chat template takes reasoning_effort alone, and low loops): in the
-// EST-10375 acceptance run mira truncated at 8192 and again at 16384 and
-// contributed nothing, and bruce on the same model needed the retry (issue
-// 10463). The manifest keeps listing GLM, so the refresh job is unaffected.
-func bindableModels(models []string) []string {
-	var out []string
-	for _, model := range models {
-		if !isGLM(model) {
-			out = append(out, model)
+// offGLMPersonas are the personas quickstart never binds to a GLM model while
+// another model is listed. Synthetic's GLM-5.3 can answer on the reasoning
+// channel only, and its chat template takes reasoning_effort alone, so there is
+// no thinking-off to declare (and low loops). In the EST-10375 acceptance run
+// mira on GLM-5.3 truncated at 8192 and again at 16384 and contributed nothing,
+// while bruce and penny on the same model contributed (issue 10463). GLM keeps
+// its other agents: the default panel runs GLM, Kimi and DeepSeek.
+var offGLMPersonas = map[string]bool{"mira": true}
+
+// modelFor returns the round-robin model for the i-th roster persona. When that
+// is a GLM model and the persona is in offGLMPersonas, it takes the next
+// non-GLM model in the rotation instead, or keeps GLM if nothing else is listed.
+func modelFor(models []string, i int, persona string) string {
+	model := models[i%len(models)]
+	if !isGLM(model) || !offGLMPersonas[persona] {
+		return model
+	}
+	for k := 1; k < len(models); k++ {
+		if next := models[(i+k)%len(models)]; !isGLM(next) {
+			return next
 		}
 	}
-	if len(out) == 0 {
-		return models
-	}
-	return out
+	return model
 }

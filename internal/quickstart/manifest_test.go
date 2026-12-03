@@ -193,29 +193,42 @@ func TestRegistryYAML_SkipsAgentsHeaderWhenRosterEmpty(t *testing.T) {
 
 // GLM-5.3 answers on the reasoning channel only and has no thinking-off on
 // Synthetic, so in the EST-10375 acceptance run mira (bound to it) truncated at
-// 8192 and 16384 and contributed nothing (issue 10463). Quickstart binds no
-// agent to it while another model is available.
-func TestRegistryYAML_BindsNoAgentToGLMWhenAnotherModelExists(t *testing.T) {
+// 8192 and 16384 and contributed nothing (issue 10463). Quickstart moves mira
+// to the next model and keeps GLM's other agents, so the default panel still
+// runs GLM, Kimi and DeepSeek (owner promo, 2026-12-03).
+func TestRegistryYAML_MovesMiraOffGLMAndKeepsAllThreeFamilies(t *testing.T) {
 	m, err := LoadManifest()
 	require.NoError(t, err)
-	require.Contains(t, m.Models, "hf:zai-org/GLM-5.3", "the shipped manifest still lists GLM-5.3")
+	require.Equal(t, []string{"hf:zai-org/GLM-5.3", "hf:moonshotai/Kimi-K3", "hf:deepseek-ai/DeepSeek-V4.1-Flash"}, m.Models)
 	roster := []string{"bruce", "greta", "kai", "mira", "dax", "sasha", "penny", "ingrid", "otto"}
 	out := RegistryYAML(m, roster)
-	assert.NotContains(t, out, "GLM")
-	assert.NotContains(t, out, "thinking")
-	assert.Equal(t, len(roster), strings.Count(out, "    model: "), "every agent still gets a model")
-	assert.Contains(t, out, "  mira:\n    persona: mira\n    provider: synthetic\n    model: hf:deepseek-ai/DeepSeek-V4.1-Flash\n")
-	assert.Contains(t, out, "model: hf:moonshotai/Kimi-K3")
+	agent := func(name, model string) string {
+		return "  " + name + ":\n    persona: " + name + "\n    provider: synthetic\n    model: " + model + "\n"
+	}
+	assert.Contains(t, out, agent("mira", "hf:moonshotai/Kimi-K3"))
+	assert.Contains(t, out, agent("bruce", "hf:zai-org/GLM-5.3"))
+	assert.Contains(t, out, agent("penny", "hf:zai-org/GLM-5.3"))
+	assert.Equal(t, 2, strings.Count(out, "model: hf:zai-org/GLM-5.3"))
+	assert.Equal(t, 4, strings.Count(out, "model: hf:moonshotai/Kimi-K3"))
+	assert.Equal(t, 3, strings.Count(out, "model: hf:deepseek-ai/DeepSeek-V4.1-Flash"))
+	assert.Equal(t, len(roster), strings.Count(out, "    model: "), "every agent gets a model")
 }
 
-// A manifest that lists only GLM models still binds every agent, with thinking
-// declared off (the refresh job could ship such a list).
-func TestRegistryYAML_GLMOnlyManifestFallsBackWithThinkingOff(t *testing.T) {
+func TestModelFor_MiraSkipsGLMToTheNextNonGLMModel(t *testing.T) {
+	models := []string{"hf:moonshotai/Kimi-K3", "hf:zai-org/GLM-5.3", "hf:zai-org/GLM-5.2", "hf:deepseek-ai/DeepSeek-V4.1-Flash"}
+	assert.Equal(t, "hf:deepseek-ai/DeepSeek-V4.1-Flash", modelFor(models, 1, "mira"), "skips both GLM entries")
+	assert.Equal(t, "hf:zai-org/GLM-5.3", modelFor(models, 1, "bruce"), "other personas keep the rotation")
+	assert.Equal(t, "hf:moonshotai/Kimi-K3", modelFor(models, 0, "mira"), "a non-GLM slot is unchanged")
+}
+
+// A manifest that lists only GLM models still binds every agent, mira
+// included, with thinking declared off (the refresh job could ship such a list).
+func TestRegistryYAML_GLMOnlyManifestKeepsMiraWithThinkingOff(t *testing.T) {
 	m := &Manifest{
 		Provider: Provider{Name: "synthetic", BaseURL: "https://x/y", APIKeyEnv: "K"},
 		Models:   []string{"hf:zai-org/GLM-5.3"},
 	}
-	out := RegistryYAML(m, []string{"bruce", "greta"})
+	out := RegistryYAML(m, []string{"bruce", "mira"})
 	assert.Equal(t, 2, strings.Count(out, "model: hf:zai-org/GLM-5.3"))
 	assert.Equal(t, 2, strings.Count(out, "thinking: \"off\""))
 	assert.Equal(t, 2, strings.Count(out, "thinking_style: glm"))

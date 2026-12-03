@@ -13,8 +13,7 @@ import (
 func TestRegistryYAML_GLMThinkingLoadsInRegistry(t *testing.T) {
 	m, err := quickstart.LoadManifest()
 	require.NoError(t, err)
-	// The shipped manifest binds no agent to GLM, so load both it and a GLM-only
-	// list (whose agents carry the thinking declaration).
+	// Load both the shipped manifest and a GLM-only list, where mira stays on GLM.
 	glmOnly := *m
 	glmOnly.Models = []string{"hf:zai-org/GLM-5.3"}
 	for _, mf := range []*quickstart.Manifest{m, &glmOnly} {
