@@ -543,7 +543,7 @@ func TestSetup_RefusesCorruptManifest(t *testing.T) {
 }
 
 func TestSetup_HelpAndText(t *testing.T) {
-	rep := setupReport{scope: "project", root: "/r", targets: setupTargetNames(), dryRun: true, uninstall: true, changed: true, hookOnPath: true}
+	rep := setupReport{scope: "project", root: "/r", targets: setupTargetNames(), dryRun: true, uninstall: true, changed: true, hookOnPath: true, hookAtcr: "/bin/atcr", selfExec: "/bin/atcr"}
 	assert.Equal(t, []string{"atcr setup --project --uninstall"}, setupHelp(rep))
 
 	rep = setupReport{scope: "user", root: "/r", targets: setupTargetNames(), changed: true}
@@ -556,10 +556,10 @@ func TestSetup_HelpAndText(t *testing.T) {
 		want string
 	}{
 		{setupReport{scope: "user", root: "/r", uninstall: true}, "nothing to remove"},
-		{setupReport{scope: "user", root: "/r", hookOnPath: true}, "nothing to do"},
-		{setupReport{scope: "user", root: "/r", dryRun: true, changed: true, hookOnPath: true}, "dry run: nothing written"},
+		{setupReport{scope: "user", root: "/r", hookOnPath: true, hookAtcr: "/bin/atcr", selfExec: "/bin/atcr"}, "nothing to do"},
+		{setupReport{scope: "user", root: "/r", dryRun: true, changed: true, hookOnPath: true, hookAtcr: "/bin/atcr", selfExec: "/bin/atcr"}, "dry run: nothing written"},
 		{setupReport{scope: "user", root: "/r", uninstall: true, changed: true}, "removed atcr's setup"},
-		{setupReport{scope: "user", root: "/r", changed: true, hookOnPath: true}, "set up atcr"},
+		{setupReport{scope: "user", root: "/r", changed: true, hookOnPath: true, hookAtcr: "/bin/atcr", selfExec: "/bin/atcr"}, "set up atcr"},
 	}
 	for _, c := range cases {
 		var out, errOut strings.Builder
