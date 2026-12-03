@@ -209,6 +209,43 @@ type setupReport struct {
 	changed    bool
 	files      []setupFile
 	hookOnPath bool
+	// hookAtcr is the file the hooks' bare `atcr` resolves to on PATH, and
+	// selfExec the executable that ran setup, both with symlinks resolved;
+	// either is empty when it could not be found.
+	hookAtcr string
+	selfExec string
+}
+
+// setupExecutable reports the running executable; tests replace it, since
+// under `go test` the running executable is the test binary.
+var setupExecutable = os.Executable
+
+// hookCheck says whether the hooks' bare `atcr` is the executable that ran
+// setup: "ok", "mismatch" (another atcr comes first on PATH), "missing"
+// (none on PATH) or "unknown" (setup could not resolve its own executable,
+// or the PATH one, so it compared nothing).
+func (r setupReport) hookCheck() string {
+	switch {
+	case !r.hookOnPath:
+		return "missing"
+	case r.selfExec == "" || r.hookAtcr == "":
+		return "unknown"
+	case r.hookAtcr != r.selfExec:
+		return "mismatch"
+	default:
+		return "ok"
+	}
+}
+
+// resolveSetupExec returns path with symlinks resolved, or "" when it cannot.
+func resolveSetupExec(path string, err error) string {
+	if err != nil {
+		return ""
+	}
+	if r, err := filepath.EvalSymlinks(path); err == nil {
+		return r
+	}
+	return ""
 }
 
 // plannedSetupChange is a change with its absolute path and the action a
@@ -274,8 +311,12 @@ func runSetup(opts setupOptions) (setupReport, error) {
 			rep.files = append(rep.files, setupFile{path: c.path, action: action})
 		}
 	}
-	_, lookErr := exec.LookPath("atcr")
+	onPath, lookErr := exec.LookPath("atcr")
 	rep.hookOnPath = lookErr == nil
+	if rep.hookOnPath {
+		rep.hookAtcr = resolveSetupExec(filepath.Abs(onPath))
+	}
+	rep.selfExec = resolveSetupExec(setupExecutable())
 	return rep, nil
 }
 
@@ -716,7 +757,11 @@ func newSetupCmd() *cobra.Command {
 			"--dry-run lists every file setup would write and writes nothing. A second run\n" +
 			"changes nothing. --uninstall removes the hook entries and the files setup wrote;\n" +
 			"a settings file that existed before setup stays. Setup records what it created\n" +
-			"in atcr-setup.json inside each agent dir.",
+			"in atcr-setup.json inside each agent dir.\n\n" +
+			"The hooks run the bare `atcr` found on PATH. Setup reports which one that is\n" +
+			"(hook_atcr) and whether it is the executable that ran setup (hook_check: ok,\n" +
+			"mismatch, missing, or unknown when setup cannot resolve itself), and warns\n" +
+			"unless it is ok.",
 		Args: usageArgs(cobra.NoArgs),
 		RunE: runSetupCmd,
 	})
@@ -745,12 +790,18 @@ func runSetupCmd(cmd *cobra.Command, _ []string) error {
 	return writeSetupText(cmd.OutOrStdout(), cmd.ErrOrStderr(), rep)
 }
 
-// setupHelp is the receipt's next steps: apply a dry run, put atcr on PATH
-// when the hook could not find it, or open a review.
+// setupHelp is the receipt's next steps: put atcr on PATH when the hook
+// could not find it, put the atcr that ran setup first on PATH when the hook
+// would run another, apply a dry run, or open a review.
 func setupHelp(rep setupReport) []string {
 	var help []string
-	if !rep.uninstall && !rep.hookOnPath {
-		help = append(help, "go install github.com/samestrin/atcr/cmd/atcr@latest")
+	if !rep.uninstall {
+		switch rep.hookCheck() {
+		case "missing":
+			help = append(help, "go install github.com/samestrin/atcr/cmd/atcr@latest")
+		case "mismatch":
+			help = append(help, `export PATH="`+filepath.Dir(rep.selfExec)+`:$PATH"`)
+		}
 	}
 	if rep.dryRun && rep.changed {
 		parts := []string{"atcr setup"}
@@ -772,17 +823,32 @@ func setupHelp(rep setupReport) []string {
 }
 
 // setupAXIResult is `atcr setup`'s receipt: the scope and root, whether it was
-// a dry run or an uninstall, one {path, action} row per file, and help[].
+// a dry run or an uninstall, which atcr the hooks run (hook_atcr, or none)
+// and whether it is the one that ran setup (hook_check: ok, mismatch,
+// missing or unknown, with setup_exec on a mismatch), one {path, action} row per file,
+// and help[]. An uninstall leaves no hook, so it carries no hook check.
 func setupAXIResult(rep setupReport) axiResult {
+	summary := []toon.Field{
+		{Key: "scope", Value: rep.scope},
+		{Key: "root", Value: rep.root},
+		{Key: "targets", Value: strings.Join(rep.targets, ",")},
+		{Key: "dry_run", Value: rep.dryRun},
+		{Key: "uninstall", Value: rep.uninstall},
+		{Key: "changed", Value: rep.changed},
+	}
+	if !rep.uninstall {
+		hookAtcr := rep.hookAtcr
+		if hookAtcr == "" {
+			hookAtcr = "none"
+		}
+		summary = append(summary, toon.Field{Key: "hook_atcr", Value: hookAtcr},
+			toon.Field{Key: "hook_check", Value: rep.hookCheck()})
+		if rep.hookCheck() == "mismatch" {
+			summary = append(summary, toon.Field{Key: "setup_exec", Value: rep.selfExec})
+		}
+	}
 	return axiResult{
-		Summary: []toon.Field{
-			{Key: "scope", Value: rep.scope},
-			{Key: "root", Value: rep.root},
-			{Key: "targets", Value: strings.Join(rep.targets, ",")},
-			{Key: "dry_run", Value: rep.dryRun},
-			{Key: "uninstall", Value: rep.uninstall},
-			{Key: "changed", Value: rep.changed},
-		},
+		Summary:   summary,
 		List:      true,
 		Items:     setupRows(rep.files),
 		EmptyHelp: "nothing of atcr's is set up here; run atcr setup to install it",
@@ -812,8 +878,17 @@ func writeSetupText(out, errOut io.Writer, rep setupReport) error {
 	if _, err := fmt.Fprintf(out, msg, rep.scope, rep.root); err != nil {
 		return err
 	}
-	if !rep.uninstall && !rep.hookOnPath {
+	if rep.uninstall {
+		return nil
+	}
+	switch rep.hookCheck() {
+	case "missing":
 		_, _ = fmt.Fprintf(errOut, "warning: atcr is not on PATH; the session-start hook runs %q and fails until it is (go install github.com/samestrin/atcr/cmd/atcr@latest)\n", setupHookCommand)
+	case "mismatch":
+		_, _ = fmt.Fprintf(errOut, "warning: the session-start hook runs %q, which is %s on PATH, not %s, the atcr that ran setup; put it first on PATH (export PATH=\"%s:$PATH\")\n",
+			setupHookCommand, rep.hookAtcr, rep.selfExec, filepath.Dir(rep.selfExec))
+	case "unknown":
+		_, _ = fmt.Fprintf(errOut, "warning: setup could not resolve the executable that ran it, so it could not check that the session-start hook's %q runs this atcr; check `command -v atcr`\n", setupHookCommand)
 	}
 	return nil
 }
