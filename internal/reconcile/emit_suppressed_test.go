@@ -108,7 +108,7 @@ func TestRenderSuppressedFooter(t *testing.T) {
 	assert.Equal(t, "\n## Suppressed Findings\n\n"+
 		"- Suppressed: 4 (matched .atcr/ignore.yaml rules; recorded in suppressed.json)\n"+
 		"- generated (2)\n"+
-		"- &lt;b&gt;vendored&lt;/b&gt; ## forged (1)\n"+
+		"- &lt;b>vendored&lt;/b> ## forged (1)\n"+
 		"- (no reason recorded) (1)\n", b.String())
 }
 

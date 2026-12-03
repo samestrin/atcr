@@ -152,7 +152,7 @@ func TestRenderMarkdown_EscapesInjectionAndZeroFindings(t *testing.T) {
 	var b strings.Builder
 	require.NoError(t, RenderMarkdown(&b, Reconcile(sources, recAt())))
 	assert.NotContains(t, b.String(), "<script>", "HTML must be escaped")
-	assert.Contains(t, b.String(), "&lt;script&gt;")
+	assert.Contains(t, b.String(), "&lt;script>")
 }
 
 func TestReconcile_OutOfScopeAnnotatedNotGated(t *testing.T) {
@@ -191,7 +191,7 @@ func TestRenderMarkdown_BacktickFilePathRendersInert(t *testing.T) {
 	out := b.String()
 	assert.NotContains(t, out, "`a`", "backtick in path must not open/close a code span")
 	assert.NotContains(t, out, "<i>", "HTML in path must be escaped")
-	assert.Contains(t, out, "- a&#96;&lt;i&gt;.go:1 — ", "falls back to escaped plain text, no span")
+	assert.Contains(t, out, "- a&#96;&lt;i>.go:1 — ", "falls back to escaped plain text, no span")
 }
 
 func TestRenderMarkdown_PathWarningEscapesBacktickAndHTML(t *testing.T) {
@@ -210,8 +210,8 @@ func TestRenderMarkdown_PathWarningEscapesBacktickAndHTML(t *testing.T) {
 	var b bytes.Buffer
 	require.NoError(t, RenderMarkdown(&b, res))
 	out := b.String()
-	assert.Contains(t, out, "a&#96;&lt;i&gt;.go", "File with backtick must be escaped")
-	assert.Contains(t, out, "b&#96;&lt;i&gt;.go", "PathSuggestion with backtick must be escaped")
+	assert.Contains(t, out, "a&#96;&lt;i>.go", "File with backtick must be escaped")
+	assert.Contains(t, out, "b&#96;&lt;i>.go", "PathSuggestion with backtick must be escaped")
 	assert.NotContains(t, out, "<i>", "HTML must be escaped")
 }
 
@@ -597,7 +597,7 @@ func TestRenderMarkdown_EscapesSourceNamesInSummary(t *testing.T) {
 	require.NoError(t, RenderMarkdown(&b, Reconcile(sources, recAt())))
 	out := b.String()
 	assert.NotContains(t, out, "<evil>", "raw HTML in source name must be escaped")
-	assert.Contains(t, out, "&lt;evil&gt;&amp;source", "source name must be HTML-escaped in Summary")
+	assert.Contains(t, out, "&lt;evil>&source", "source name must be HTML-escaped in Summary")
 }
 
 func TestRenderMarkdown_PathWarningLabelMapping(t *testing.T) {
@@ -831,4 +831,10 @@ func TestRunReconcile_StampsVisualEvidence(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join(reviewDir, "reconciled", FindingsJSON))
 	require.NoError(t, err)
 	assert.Equal(t, 1, strings.Count(string(raw), `"visual_evidence"`))
+}
+
+func TestEsc_QuotesAmpersandAndGreaterThanReadAsWritten(t *testing.T) {
+	assert.Equal(t, `x' OR '1'='1" n >= len(xs) &name`, Esc(`x' OR '1'='1" n >= len(xs) &name`))
+	assert.Equal(t, "&lt;script>alert(1)&lt;/script>", Esc("<script>alert(1)</script>"))
+	assert.Equal(t, "a&#96;b c", Esc("a`b\nc"))
 }

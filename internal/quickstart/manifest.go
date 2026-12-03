@@ -185,6 +185,16 @@ func RegistryYAML(m *Manifest, roster []string) string {
 		fmt.Fprintf(&b, "    persona: %s\n", persona)
 		fmt.Fprintf(&b, "    provider: %s\n", m.Provider.Name)
 		fmt.Fprintf(&b, "    model: %s\n", model)
+		if strings.HasPrefix(strings.ToLower(model), glmModelPrefix) {
+			// GLM reasoning spends the whole default output cap (and the doubled
+			// retry) before it writes a finding, so the agent contributes nothing.
+			// Thinking off is the documented first fix (docs/registry.md).
+			b.WriteString("    thinking: \"off\"\n")
+			b.WriteString("    thinking_style: glm\n")
+		}
 	}
 	return b.String()
 }
+
+// glmModelPrefix matches the Synthetic-hosted GLM family (hf:zai-org/GLM-*).
+const glmModelPrefix = "hf:zai-org/glm"
