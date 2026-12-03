@@ -157,7 +157,9 @@ func (m *Manifest) SignupLink() string {
 // provider plus one agent per roster persona, bound round-robin across the
 // manifest's models, except that a persona in offGLMPersonas skips GLM (see
 // modelFor). Each agent's name equals its persona so the roster written
-// to .atcr/config.yaml (persona names) resolves against these agents. The output
+// to .atcr/config.yaml (persona names) resolves against these agents. A GLM
+// agent also gets a <persona>-fallback agent on the next non-GLM model, outside
+// the roster, that serves its slot when GLM fails. The output
 // only uses keys the strict registry loader knows, so it parses cleanly.
 func RegistryYAML(m *Manifest, roster []string) string {
 	var b strings.Builder
@@ -180,21 +182,40 @@ func RegistryYAML(m *Manifest, roster []string) string {
 		return b.String()
 	}
 	b.WriteString("agents:\n")
+	type backup struct{ persona, model string }
+	var backups []backup
 	for i, persona := range roster {
 		model := modelFor(m.Models, i, persona)
-		fmt.Fprintf(&b, "  %s:\n", persona)
-		fmt.Fprintf(&b, "    persona: %s\n", persona)
-		fmt.Fprintf(&b, "    provider: %s\n", m.Provider.Name)
-		fmt.Fprintf(&b, "    model: %s\n", model)
+		writeAgent(&b, persona, persona, m.Provider.Name, model)
 		if isGLM(model) {
 			// GLM reasoning spends the whole default output cap (and the doubled
 			// retry) before it writes a finding, so the agent contributes nothing.
 			// Thinking off is the documented first fix (docs/registry.md).
 			b.WriteString("    thinking: \"off\"\n")
 			b.WriteString("    thinking_style: glm\n")
+			// Thinking off does not always hold on Synthetic's GLM-5.3: in the
+			// EST-10463 rerun bruce truncated twice and contributed nothing. GLM
+			// stays primary; the same persona on the next non-GLM model serves the
+			// slot when it fails, so every roster agent contributes.
+			if next := nextNonGLM(m.Models, i); next != "" {
+				fmt.Fprintf(&b, "    timeout_secs: %d\n", glmTimeoutSecs)
+				fmt.Fprintf(&b, "    fallback: %s-fallback\n", persona)
+				backups = append(backups, backup{persona, next})
+			}
 		}
 	}
+	// The backups are not in the roster, so they never review on their own.
+	for _, bk := range backups {
+		writeAgent(&b, bk.persona+"-fallback", bk.persona, m.Provider.Name, bk.model)
+	}
 	return b.String()
+}
+
+func writeAgent(b *strings.Builder, name, persona, provider, model string) {
+	fmt.Fprintf(b, "  %s:\n", name)
+	fmt.Fprintf(b, "    persona: %s\n", persona)
+	fmt.Fprintf(b, "    provider: %s\n", provider)
+	fmt.Fprintf(b, "    model: %s\n", model)
 }
 
 // glmTimeoutSecs bounds each call of a GLM agent that has a backup. The
@@ -229,10 +250,19 @@ func modelFor(models []string, i int, persona string) string {
 	if !isGLM(model) || !offGLMPersonas[persona] {
 		return model
 	}
+	if next := nextNonGLM(models, i); next != "" {
+		return next
+	}
+	return model
+}
+
+// nextNonGLM returns the first non-GLM model after the i-th rotation slot, or
+// "" when every listed model is GLM.
+func nextNonGLM(models []string, i int) string {
 	for k := 1; k < len(models); k++ {
 		if next := models[(i+k)%len(models)]; !isGLM(next) {
 			return next
 		}
 	}
-	return model
+	return ""
 }
