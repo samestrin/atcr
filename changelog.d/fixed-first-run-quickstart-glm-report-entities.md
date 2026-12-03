@@ -3,4 +3,4 @@
   report/SARIF was never written); `atcr quickstart` writes `thinking: off`
   (`thinking_style: glm`) for GLM agents so they no longer burn the output cap
   on reasoning; the markdown report shows quotes, `>` and `&` as written
-  instead of HTML entities (`<` and backticks stay escaped).
+  instead of HTML entities (`<` and backticks stay escaped). (issue 10375)

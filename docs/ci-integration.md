@@ -112,8 +112,9 @@ jobs:
         env:
           # one entry per api_key_env your registry's providers name
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-        # review exits 1 when HIGH+ findings survive; write the SARIF anyway, then
-        # fail the job with review's own exit code.
+        # review exits 1 when HIGH+ findings survive (this needs fail_on in the
+        # committed .atcr/config.yaml, which quickstart seeds as HIGH); write the
+        # SARIF anyway, then fail the job with review's own exit code.
         run: |
           rc=0
           atcr review || rc=$?
@@ -121,6 +122,9 @@ jobs:
           exit $rc
 
       - name: Upload SARIF to GitHub Code Scanning
+        # always(): the run step fails the job on findings, and the SARIF must
+        # still reach Code Scanning then.
+        if: always()
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: results.sarif
@@ -144,13 +148,18 @@ atcr-sast:
     # A fresh runner has no user registry: copy your committed one into place,
     # or set ATCR_REGISTRY_URL to a shared one.
     - install -D -m 644 .gitlab/atcr/registry.yaml "$HOME/.config/atcr/registry.yaml"
-    # review exits 1 when HIGH+ findings survive; write the SARIF anyway, then fail.
+    # review exits 1 when HIGH+ findings survive (needs fail_on in the committed
+    # .atcr/config.yaml, which quickstart seeds as HIGH); write the SARIF anyway,
+    # then fail.
     - |
+      set -e
       rc=0
       atcr review || rc=$?
       atcr report --format=sarif > results.sarif
       exit $rc
   artifacts:
+    # always: the job fails on findings, and the SAST report must still upload.
+    when: always
     reports:
       sast: results.sarif
 ```
