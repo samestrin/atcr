@@ -191,13 +191,33 @@ func TestRegistryYAML_SkipsAgentsHeaderWhenRosterEmpty(t *testing.T) {
 	assert.NotContains(t, out, "agents:")
 }
 
-func TestRegistryYAML_GLMAgentsThinkingOff(t *testing.T) {
+// GLM-5.3 answers on the reasoning channel only and has no thinking-off on
+// Synthetic, so in the EST-10375 acceptance run mira (bound to it) truncated at
+// 8192 and 16384 and contributed nothing (issue 10463). Quickstart binds no
+// agent to it while another model is available.
+func TestRegistryYAML_BindsNoAgentToGLMWhenAnotherModelExists(t *testing.T) {
+	m, err := LoadManifest()
+	require.NoError(t, err)
+	require.Contains(t, m.Models, "hf:zai-org/GLM-5.3", "the shipped manifest still lists GLM-5.3")
+	roster := []string{"bruce", "greta", "kai", "mira", "dax", "sasha", "penny", "ingrid", "otto"}
+	out := RegistryYAML(m, roster)
+	assert.NotContains(t, out, "GLM")
+	assert.NotContains(t, out, "thinking")
+	assert.Equal(t, len(roster), strings.Count(out, "    model: "), "every agent still gets a model")
+	assert.Contains(t, out, "  mira:\n    persona: mira\n    provider: synthetic\n    model: hf:deepseek-ai/DeepSeek-V4.1-Flash\n")
+	assert.Contains(t, out, "model: hf:moonshotai/Kimi-K3")
+}
+
+// A manifest that lists only GLM models still binds every agent, with thinking
+// declared off (the refresh job could ship such a list).
+func TestRegistryYAML_GLMOnlyManifestFallsBackWithThinkingOff(t *testing.T) {
 	m := &Manifest{
 		Provider: Provider{Name: "synthetic", BaseURL: "https://x/y", APIKeyEnv: "K"},
-		Models:   []string{"hf:zai-org/GLM-5.3", "hf:moonshotai/Kimi-K3"},
+		Models:   []string{"hf:zai-org/GLM-5.3"},
 	}
 	out := RegistryYAML(m, []string{"bruce", "greta"})
-	assert.Equal(t, 1, strings.Count(out, "thinking: \"off\""))
-	assert.Equal(t, 1, strings.Count(out, "thinking_style: glm"))
+	assert.Equal(t, 2, strings.Count(out, "model: hf:zai-org/GLM-5.3"))
+	assert.Equal(t, 2, strings.Count(out, "thinking: \"off\""))
+	assert.Equal(t, 2, strings.Count(out, "thinking_style: glm"))
 	assert.Less(t, strings.Index(out, "model: hf:zai-org/GLM-5.3"), strings.Index(out, "thinking: \"off\""))
 }
