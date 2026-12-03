@@ -7,4 +7,6 @@
   because GLM-5.3 can truncate on any agent. Reconcile no longer pairs a
   reviewer's finding with another reviewer's finding about a different
   problem in the same function, which could show one defect's Problem with
-  another's Fix and leave the real match as a solo finding. (issue 10463)
+  another's Fix and leave the real match as a solo finding. A merged finding
+  now takes its Problem and Fix from the same reviewer's finding instead of
+  the longest of each, which could still mix two defects. (issue 10463)
