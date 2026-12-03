@@ -16,7 +16,7 @@ Development notes from before the first tagged release (`v0.1.0`, 2026-07-24) ar
 
 Changes not yet released are in [`changelog.d/`](changelog.d/), one file per change.
 
-## [1.4.0] - 2026-12-02
+## [1.4.0] - 2026-12-03
 
 ### Added
 
