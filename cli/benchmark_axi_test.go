@@ -126,7 +126,7 @@ func TestBenchmarkAXI_FitOneRowPerPair(t *testing.T) {
 	isolate(t)
 	clearOutputModeEnv(t)
 
-	code, stdout, stderr := mainPiped(t, "benchmark", "fit", "--in", in)
+	code, stdout, stderr := mainPiped(t, "benchmark", "fit", "--in", in, "--fields", "all")
 	require.Equal(t, 0, code, "stderr: %s", stderr)
 	m := decodeAXI(t, stdout)
 	assert.Equal(t, true, m["ok"], "fit is advisory: an unfit pair is not a failed command")

@@ -216,7 +216,7 @@ func TestDebtSyncOutcomesAXI_Report(t *testing.T) {
 		isolate(t)
 		clearOutputModeEnv(t)
 		dir := gateStore(t, 10, 20)
-		m, _ := debtMaintAXI(t, "sync-outcomes", "--store", dir, "--report")
+		m, _ := debtMaintAXI(t, "sync-outcomes", "--store", dir, "--report", "--fields", "all")
 		assert.Equal(t, true, m["ok"])
 		assert.Equal(t, true, m["gate_met"])
 		assert.EqualValues(t, 10, m["personas_at_floor"])

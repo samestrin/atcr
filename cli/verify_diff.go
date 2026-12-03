@@ -84,7 +84,17 @@ func newDiffSmellCmdNamed(use string) *cobra.Command {
 	// AXI-capable (epic 165.2.1 T3), for the hidden verify diff alias too: the
 	// agent path prints the verdict and smells as TOON. An explicit --json wins
 	// (resolveAXIMode), so the documented `--json` agent form is unchanged.
+	smellAXIColumns.addFlag(cmd)
 	return markAXIDefault(cmd)
+}
+
+// smellAXIColumns are the AXI smell row columns (epic 165.1.1 fix AC5-E2): the
+// default joins file and line into file:line, as the findings and debt rows
+// do; all restores them as two columns.
+var smellAXIColumns = axiListColumns{
+	all:      []string{"severity", "type", "file", "line", "evidence"},
+	defaults: []string{"severity", "type", "file:line", "evidence"},
+	extra:    []string{"file:line"},
 }
 
 func runVerifyDiff(cmd *cobra.Command, _ []string) error {
@@ -92,6 +102,10 @@ func runVerifyDiff(cmd *cobra.Command, _ []string) error {
 	// rather than after a git subprocess (AC3), mirroring runVerify's
 	// --min-severity ordering.
 	gate, err := smellGate(cmd)
+	if err != nil {
+		return err
+	}
+	cols, err := smellAXIColumns.names(cmd, axiFromContext(cmd.Context()))
 	if err != nil {
 		return err
 	}
@@ -146,7 +160,7 @@ func runVerifyDiff(cmd *cobra.Command, _ []string) error {
 			return err
 		}
 	case axiFromContext(cmd.Context()):
-		if err := renderSmellAXI(cmd, res, gateErr != nil); err != nil {
+		if err := renderSmellAXI(cmd, res, gateErr != nil, cols); err != nil {
 			return err
 		}
 	default:
@@ -157,11 +171,11 @@ func runVerifyDiff(cmd *cobra.Command, _ []string) error {
 }
 
 // renderSmellAXI is the agent-path result: the verdict and its hard/soft
-// counts, then one row per smell. Without --fail-on the scan is advisory, so a
+// counts, then one row per smell projected onto cols. Without --fail-on the scan is advisory, so a
 // hard verdict is still ok: true (exit 0); a tripped gate is ok: false, and its
 // reason reaches stderr as the error line. A clean scan is the definitive empty
 // state.
-func renderSmellAXI(cmd *cobra.Command, res *verify.SmellResult, tripped bool) error {
+func renderSmellAXI(cmd *cobra.Command, res *verify.SmellResult, tripped bool, cols []string) error {
 	s := res.Summary
 	summary := []toon.Field{
 		{Key: "verdict", Value: s.Verdict},
@@ -179,9 +193,11 @@ func renderSmellAXI(cmd *cobra.Command, res *verify.SmellResult, tripped bool) e
 			toon.Field{Key: "type", Value: sm.Type},
 			toon.Field{Key: "file", Value: sm.File},
 			toon.Field{Key: "line", Value: sm.Line},
+			toon.Field{Key: "file:line", Value: fmt.Sprintf("%s:%d", sm.File, sm.Line)},
 			toon.Field{Key: "evidence", Value: sm.Evidence},
 		))
 	}
+	items = projectAXIItems(items, cols)
 	inv := invocation{Flags: invocationFlags(cmd)}
 	r := axiResult{Failed: tripped, Summary: summary, List: true, Items: items}
 	if len(items) == 0 {

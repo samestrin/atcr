@@ -211,7 +211,7 @@ func TestPersonasAXI_SearchPopulated(t *testing.T) {
 	clearOutputModeEnv(t)
 	withPersonasEnv(t, personasTestServer(t, map[string]string{"/index.json": cmdStructuredIndexJSON}))
 
-	code, stdout, stderr := mainPiped(t, "personas", "search", "--model", "deepseek")
+	code, stdout, stderr := mainPiped(t, "personas", "search", "--model", "deepseek", "--fields", "all")
 	require.Equal(t, 0, code, "stderr: %s", stderr)
 	m := decodeAXI(t, stdout)
 	assert.Equal(t, true, m["ok"])
@@ -598,7 +598,7 @@ func TestPersonasAXI_UpgradeRows(t *testing.T) {
 	dir := withPersonasEnv(t, personasTestServer(t, map[string]string{"/security/owasp.yaml": owaspV110}))
 	installOwasp(t, dir)
 
-	code, stdout, stderr := mainPiped(t, "personas", "upgrade", "security/owasp")
+	code, stdout, stderr := mainPiped(t, "personas", "upgrade", "security/owasp", "--fields", "all")
 	require.Equal(t, 0, code, "stderr: %s", stderr)
 	m := decodeAXI(t, stdout)
 	assert.Equal(t, true, m["ok"])
@@ -764,7 +764,7 @@ func TestPersonasAXI_UpgradeBlockedMajorJump(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
 	require.NoError(t, os.WriteFile(path, []byte(yaml), 0o644))
 
-	code, stdout, stderr := mainPiped(t, "personas", "upgrade", "vendor/aa")
+	code, stdout, stderr := mainPiped(t, "personas", "upgrade", "vendor/aa", "--fields", "all")
 	require.Equal(t, 0, code, "stderr: %s", stderr)
 	m := decodeAXI(t, stdout)
 	rows := axiItems(t, m)

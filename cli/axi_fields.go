@@ -2,8 +2,11 @@ package cli
 
 import (
 	"errors"
+	"slices"
+	"strings"
 
 	"github.com/spf13/cobra"
+	toon "github.com/toon-format/toon-go"
 
 	"github.com/samestrin/atcr/internal/report"
 )
@@ -26,4 +29,43 @@ func fieldsFlag(cmd *cobra.Command, valid []string, standardAXI bool) (report.Fi
 		return report.Fields{}, usageError(err)
 	}
 	return f, nil
+}
+
+// axiListColumns is the --fields contract of one AXI list (epic 165.1.1 fix
+// AC5-E2, axi.md Principle 2): all is every column the rows carried before the
+// default, in that order; defaults is the three-or-four-field default; extra
+// are selectable columns all does not emit, such as a file:line composite.
+type axiListColumns struct {
+	all, defaults, extra []string
+}
+
+// valid is every name --fields accepts for the list.
+func (c axiListColumns) valid() []string {
+	return append(slices.Clone(c.all), c.extra...)
+}
+
+// addFlag registers --fields on cmd.
+func (c axiListColumns) addFlag(cmd *cobra.Command) {
+	cmd.Flags().String("fields", "", "with axi output, the comma-separated item columns to emit, in your order (default "+
+		strings.Join(c.defaults, ",")+"); "+report.FieldsAllKeyword+" restores every column")
+}
+
+// names resolves --fields to the columns each row emits, refusing the flag off
+// the standard AXI path as fieldsFlag does.
+func (c axiListColumns) names(cmd *cobra.Command, standardAXI bool) ([]string, error) {
+	f, err := fieldsFlag(cmd, c.valid(), standardAXI)
+	if err != nil {
+		return nil, err
+	}
+	return f.Select(c.defaults, c.all, c.valid())
+}
+
+// projectAXIItems returns items with each row cut to names, in that order.
+// Every row must carry every name (the renderer builds each row from valid).
+func projectAXIItems(items []toon.Object, names []string) []toon.Object {
+	out := make([]toon.Object, len(items))
+	for i, it := range items {
+		out[i] = toon.NewObject(report.Project(it.Fields, names)...)
+	}
+	return out
 }

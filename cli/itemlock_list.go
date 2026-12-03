@@ -74,7 +74,16 @@ func newDebtLocksCmd() *cobra.Command {
 	addDebtStoreFlag(cmd)
 	cmd.Flags().Duration("older-than", defaultDebtLocksOlderThan, "flag a lock taken longer ago than this")
 	addJSONFlag(cmd)
+	debtLocksAXIColumns.addFlag(cmd)
 	return markAXIDefault(cmd)
+}
+
+// debtLocksAXIColumns are the AXI lock row columns (epic 165.1.1 fix AC5-E2):
+// the default keeps the item, its holder, its status and the flags judged from
+// the lock's age; locked_at itself is behind --fields.
+var debtLocksAXIColumns = axiListColumns{
+	all:      []string{"id", "holder", "locked_at", "status", "flags"},
+	defaults: []string{"id", "holder", "status", "flags"},
 }
 
 func runDebtLocks(cmd *cobra.Command, _ []string) error {
@@ -84,6 +93,10 @@ func runDebtLocks(cmd *cobra.Command, _ []string) error {
 	}
 	if olderThan <= 0 {
 		return usageError(fmt.Errorf("atcr debt locks: --older-than must be positive, got %s", olderThan))
+	}
+	cols, err := debtLocksAXIColumns.names(cmd, axiFromContext(cmd.Context()))
+	if err != nil {
+		return err
 	}
 	dir, err := debtStoreDir(cmd)
 	if err != nil {
@@ -127,18 +140,18 @@ func runDebtLocks(cmd *cobra.Command, _ []string) error {
 		return writeJSON(cmd.OutOrStdout(), rep)
 	}
 	if axiFromContext(cmd.Context()) {
-		return renderDebtLocksAXI(cmd, rep)
+		return renderDebtLocksAXI(cmd, rep, cols)
 	}
 	return renderDebtLocks(cmd.OutOrStdout(), rep, olderThan, now)
 }
 
-// renderDebtLocksAXI writes the agent-path listing: one row per lock with the
-// minimal default fields (id, holder, locked_at, status, flags — flags is the
-// comma-joined reasons, empty when nothing flags the lock), the --older-than
+// renderDebtLocksAXI writes the agent-path listing: one row per lock (id,
+// holder, locked_at, status, flags — flags is the comma-joined reasons, empty
+// when nothing flags the lock) projected onto cols, the --older-than
 // threshold the flags were judged against, and the definitive empty state.
 // A ref that could not be read as a lock rides in warnings, never hidden
 // (epic 122 T4), exactly as the human output shows it.
-func renderDebtLocksAXI(cmd *cobra.Command, rep debtLocksReport) error {
+func renderDebtLocksAXI(cmd *cobra.Command, rep debtLocksReport, cols []string) error {
 	items := make([]toon.Object, 0, len(rep.Locks))
 	for _, r := range rep.Locks {
 		items = append(items, toon.NewObject(
@@ -164,7 +177,7 @@ func renderDebtLocksAXI(cmd *cobra.Command, rep debtLocksReport) error {
 	return writeAXIResult(cmd.OutOrStdout(), axiResult{
 		Summary:   summary,
 		List:      true,
-		Items:     items,
+		Items:     projectAXIItems(items, cols),
 		EmptyHelp: "atcr debt lock <id>",
 		Help:      renderSuggestions(suggestDebtLocks, debtAXIInvocation(cmd)),
 	})

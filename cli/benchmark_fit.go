@@ -42,13 +42,30 @@ func newBenchmarkFitCmd() *cobra.Command {
 	}
 	cmd.Flags().String("in", "", "path to a benchmark run-result JSON file (produced by atcr benchmark run, ideally with --replicates)")
 	_ = cmd.MarkFlagRequired("in")
+	fitAXIColumns.addFlag(cmd)
 	return markAXIDefault(cmd)
+}
+
+// fitAXIColumns are fit's AXI row columns (epic 165.1.1 fix AC5-E2): the
+// default keeps the pair, its verdict and the reasons behind it; the call-health
+// counts are behind --fields.
+var fitAXIColumns = axiListColumns{
+	all: []string{
+		"persona", "model", "verdict", "calls", "truncated", "unparseable", "failed", "timed_out",
+		"silent_chunks", "chunks", "findings_per_replicate", "tokens_out_per_replicate", "reasons",
+	},
+	defaults: []string{"persona", "model", "verdict", "reasons"},
 }
 
 func runBenchmarkFit(cmd *cobra.Command, _ []string) error {
 	// Cobra GetString error is unreachable: "in" is registered above and
 	// MarkFlagRequired. Project-wide convention (27 sites).
 	in, _ := cmd.Flags().GetString("in")
+	axi := axiFromContext(cmd.Context())
+	cols, err := fitAXIColumns.names(cmd, axi)
+	if err != nil {
+		return err
+	}
 
 	data, err := readRunResultLimited(in)
 	if err != nil {
@@ -65,8 +82,8 @@ func runBenchmarkFit(cmd *cobra.Command, _ []string) error {
 	if err != nil {
 		return fmt.Errorf("run-result %s: %w", in, err)
 	}
-	if axiFromContext(cmd.Context()) {
-		return writeFitReportAXI(cmd, rows)
+	if axi {
+		return writeFitReportAXI(cmd, rows, cols)
 	}
 	return writeFitReport(cmd, rows)
 }
@@ -251,9 +268,9 @@ func writeFitReport(cmd *cobra.Command, rows []fitPairRow) error {
 
 // writeFitReportAXI is fit's agent-path result: one row per (persona, model) pair
 // with the verdict and the call-health columns the table prints, under the same
-// values. It carries no file or hash field. fit is advisory, so an unfit pair is
-// still ok: true, as the exit code is 0.
-func writeFitReportAXI(cmd *cobra.Command, rows []fitPairRow) error {
+// values, projected onto cols. It carries no file or hash field. fit is
+// advisory, so an unfit pair is still ok: true, as the exit code is 0.
+func writeFitReportAXI(cmd *cobra.Command, rows []fitPairRow, cols []string) error {
 	items := make([]toon.Object, 0, len(rows))
 	for _, r := range rows {
 		items = append(items, toon.NewObject(
@@ -274,7 +291,7 @@ func writeFitReportAXI(cmd *cobra.Command, rows []fitPairRow) error {
 	}
 	return writeAXIResult(cmd.OutOrStdout(), axiResult{
 		List:  true,
-		Items: items,
+		Items: projectAXIItems(items, cols),
 		// Unreachable today (a run-result without reviewer_fit rows is an error),
 		// but the renderer requires the line for an empty list.
 		EmptyHelp: "atcr benchmark run --suite-path " + benchmarkSuitePlaceholder + " --replicates <n>",

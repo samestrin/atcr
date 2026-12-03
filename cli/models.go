@@ -221,11 +221,24 @@ func newModelsCheckCmd() *cobra.Command {
 		RunE: runModelsCheck,
 	}
 	cmd.Flags().Bool("json", false, "emit machine-readable JSON (one object per condition)")
+	modelsCheckAXIColumns.addFlag(cmd)
 	return markAXIDefault(cmd)
+}
+
+// modelsCheckAXIColumns are the AXI drift row columns (epic 165.1.1 fix
+// AC5-E2): the default keeps the persona, the condition and the slug change;
+// expiration_date is behind --fields.
+var modelsCheckAXIColumns = axiListColumns{
+	all:      []string{"persona", "condition", "current_slug", "suggested_slug", "expiration_date"},
+	defaults: []string{"persona", "condition", "current_slug", "suggested_slug"},
 }
 
 func runModelsCheck(cmd *cobra.Command, args []string) error {
 	jsonOut, _ := cmd.Flags().GetBool("json")
+	cols, err := modelsCheckAXIColumns.names(cmd, !jsonOut && axiFromContext(cmd.Context()))
+	if err != nil {
+		return err
+	}
 
 	dir, err := personasDir()
 	if err != nil {
@@ -300,7 +313,7 @@ func runModelsCheck(cmd *cobra.Command, args []string) error {
 	} else if axiFromContext(cmd.Context()) {
 		// Same identical-exit-code contract: a stdout write error is ignored so
 		// the exit code stays derived purely from the findings (epic 165.2 T2).
-		_ = writeAXIResult(cmd.OutOrStdout(), modelsCheckAXIResult(findings, checked, filter))
+		_ = writeAXIResult(cmd.OutOrStdout(), modelsCheckAXIResult(findings, checked, filter, cols))
 	} else {
 		renderDriftText(cmd.OutOrStdout(), findings, checked, filter)
 	}
@@ -312,12 +325,12 @@ func runModelsCheck(cmd *cobra.Command, args []string) error {
 }
 
 // modelsCheckAXIResult builds the agent-path drift result: one row per finding
-// with the minimal default fields (persona, condition, current_slug,
-// suggested_slug, expiration_date); the advisory family/channel context stays
+// (persona, condition, current_slug, suggested_slug, expiration_date) projected
+// onto cols; the advisory family/channel context stays
 // behind --json. `checked` records how many locks were compared, so the empty
 // state is definitive: no community personas, a name filter that matched none,
 // or a clean check each carry their own help[] line (epic 165.2 T2).
-func modelsCheckAXIResult(findings []commpersonas.DriftFinding, checked int, filter string) axiResult {
+func modelsCheckAXIResult(findings []commpersonas.DriftFinding, checked int, filter string, cols []string) axiResult {
 	items := make([]toon.Object, 0, len(findings))
 	for _, f := range findings {
 		items = append(items, toon.NewObject(
@@ -332,7 +345,7 @@ func modelsCheckAXIResult(findings []commpersonas.DriftFinding, checked int, fil
 		Failed:  len(findings) > 0,
 		Summary: []toon.Field{{Key: "checked", Value: checked}},
 		List:    true,
-		Items:   items,
+		Items:   projectAXIItems(items, cols),
 	}
 	switch {
 	case len(findings) > 0:
