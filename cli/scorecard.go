@@ -35,7 +35,16 @@ func newScorecardCmd() *cobra.Command {
 		RunE: runScorecard,
 	}
 	addJSONFlag(cmd)
+	scorecardAXIColumns.addFlag(cmd)
 	return markAXIDefault(cmd)
+}
+
+// scorecardAXIColumns are the AXI row columns (epic 165.1.1 fix AC5-E2): the
+// default keeps the pair, what it raised and its corroboration rate; the
+// corroborated count is behind --fields.
+var scorecardAXIColumns = axiListColumns{
+	all:      []string{"reviewer", "model", "findings_raised", "findings_corroborated", "corroboration_rate"},
+	defaults: []string{"reviewer", "model", "findings_raised", "corroboration_rate"},
 }
 
 // scorecardJSON is the `scorecard --json` document: the run the records were
@@ -52,6 +61,10 @@ func runScorecard(cmd *cobra.Command, args []string) error {
 	}
 	if arg == "" {
 		return usageError(errors.New("requires a run_id or path argument"))
+	}
+	cols, err := scorecardAXIColumns.names(cmd, axiFromContext(cmd.Context()))
+	if err != nil {
+		return err
 	}
 
 	runID, legacyRunID, err := resolveScorecardRunID(arg)
@@ -93,7 +106,7 @@ func runScorecard(cmd *cobra.Command, args []string) error {
 		return writeJSON(cmd.OutOrStdout(), scorecardJSON{RunID: found, Reviewers: scorecardRows(reviewers)})
 	}
 	// The agent-path default (epic 165.2 T4): the same rows the table renders,
-	// with the minimal default fields; cost, latency and the verification
+	// projected onto cols; cost, latency and the verification
 	// columns stay behind --json and the human table. No records is the exit-1
 	// failure above, never an empty list.
 	if axiFromContext(cmd.Context()) {
@@ -111,7 +124,7 @@ func runScorecard(cmd *cobra.Command, args []string) error {
 		return writeAXIResult(cmd.OutOrStdout(), axiResult{
 			Summary:   []toon.Field{{Key: "run_id", Value: found}},
 			List:      true,
-			Items:     items,
+			Items:     projectAXIItems(items, cols),
 			EmptyHelp: "atcr reconcile",
 			Help:      renderSuggestions(suggestScorecard, invocation{}),
 		})

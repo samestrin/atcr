@@ -42,6 +42,7 @@ No flags.
 
 | Flag | Type | Default | Status |
 |---|---|---|---|
+| `--fields` | string | `` |  |
 | `--in` | string | `` |  |
 
 ### `atcr benchmark run`
@@ -221,6 +222,7 @@ No flags.
 | Flag | Type | Default | Status |
 |---|---|---|---|
 | `--dir` | string | `` | deprecated alias |
+| `--fields` | string | `` |  |
 | `--json` | bool | `false` |  |
 | `--older-than` | duration | `12h0m0s` |  |
 | `--store` | string | `` |  |
@@ -262,6 +264,7 @@ No flags.
 | Flag | Type | Default | Status |
 |---|---|---|---|
 | `--dir` | string | `` | deprecated alias |
+| `--fields` | string | `` |  |
 | `--report` | bool | `false` |  |
 | `--store` | string | `` |  |
 | `--td` | string | `` |  |
@@ -305,6 +308,7 @@ No flags.
 |---|---|---|---|
 | `--diff` | string | `` |  |
 | `--fail-on` | string | `` |  |
+| `--fields` | string | `` |  |
 | `--json` | bool | `false` |  |
 | `--repo-root` | string | `.` |  |
 | `--repo` | string | `.` | deprecated alias |
@@ -337,6 +341,7 @@ No flags.
 
 | Flag | Type | Default | Status |
 |---|---|---|---|
+| `--fields` | string | `` |  |
 | `--json` | bool | `false` |  |
 | `--package` | string | `` |  |
 | `--prune` | string | `` |  |
@@ -363,6 +368,7 @@ No flags.
 | Flag | Type | Default | Status |
 |---|---|---|---|
 | `--export` | bool | `false` | deprecated alias |
+| `--fields` | string | `` |  |
 | `--json` | bool | `false` |  |
 | `--model` | string | `` |  |
 | `--output` | string | `` | deprecated alias |
@@ -386,6 +392,7 @@ No flags.
 
 | Flag | Type | Default | Status |
 |---|---|---|---|
+| `--fields` | string | `` |  |
 | `--json` | bool | `false` |  |
 
 ### `atcr models refresh`
@@ -419,6 +426,7 @@ No flags.
 
 | Flag | Type | Default | Status |
 |---|---|---|---|
+| `--fields` | string | `` |  |
 | `--model` | string | `` |  |
 | `--provider` | string | `` |  |
 
@@ -436,12 +444,14 @@ No flags.
 |---|---|---|---|
 | `--all` | bool | `false` |  |
 | `--dry-run` | bool | `false` |  |
+| `--fields` | string | `` |  |
 
 ### `atcr quality-report`
 
 | Flag | Type | Default | Status |
 |---|---|---|---|
 | `--dir` | string | `` | deprecated alias |
+| `--fields` | string | `` |  |
 | `--format` | string | `md` |  |
 | `--json` | bool | `false` |  |
 | `--store` | string | `` |  |
@@ -552,6 +562,7 @@ No flags.
 
 | Flag | Type | Default | Status |
 |---|---|---|---|
+| `--fields` | string | `` |  |
 | `--json` | bool | `false` |  |
 
 ### `atcr serve`
@@ -616,6 +627,7 @@ Deprecated alias command.
 |---|---|---|---|
 | `--diff` | string | `` |  |
 | `--fail-on` | string | `` |  |
+| `--fields` | string | `` |  |
 | `--json` | bool | `false` |  |
 | `--repo-root` | string | `.` |  |
 | `--repo` | string | `.` | deprecated alias |

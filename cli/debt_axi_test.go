@@ -539,7 +539,7 @@ func TestDebtAXI_LocksPopulated(t *testing.T) {
 	code, _, stderr := mainPiped(t, "debt", "lock", id, "--store", store, "--holder", "alice")
 	require.Equal(t, 0, code, "stderr: %s", stderr)
 
-	code, stdout, stderr := mainPiped(t, "debt", "locks", "--store", store)
+	code, stdout, stderr := mainPiped(t, "debt", "locks", "--store", store, "--fields", "all")
 	require.Equal(t, 0, code, "stderr: %s", stderr)
 	m := decodeAXI(t, stdout)
 	assert.Equal(t, true, m["ok"])

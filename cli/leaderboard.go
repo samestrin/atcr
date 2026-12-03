@@ -46,6 +46,7 @@ func newLeaderboardCmd() *cobra.Command {
 	}
 	addLeaderboardFilterFlags(cmd)
 	addJSONFlag(cmd)
+	leaderboardAXIColumns.addFlag(cmd)
 	// The pre-35.22 spelling of `leaderboard export`. Hidden rather than
 	// MarkDeprecated, for the reason addDebtStoreFlag gives: the parse-time warning
 	// would land in a merged-stream consumer's output. The help still carries the
@@ -59,6 +60,14 @@ func newLeaderboardCmd() *cobra.Command {
 	// through the hidden --export alias, and from `leaderboard export`) keeps its
 	// public JSON on stdout in every mode; only --output prints a TOON receipt.
 	return markAXIDefault(cmd)
+}
+
+// leaderboardAXIColumns are the table view's AXI row columns (epic 165.1.1 fix
+// AC5-E2): the default keeps the pair, what it raised and the rate it ranks by;
+// runs and the corroborated count are behind --fields.
+var leaderboardAXIColumns = axiListColumns{
+	all:      []string{"reviewer", "model", "runs", "findings_raised", "findings_corroborated", "corroboration_rate"},
+	defaults: []string{"reviewer", "model", "findings_raised", "corroboration_rate"},
 }
 
 // newLeaderboardExportCmd builds `atcr leaderboard export`, the promoted form of
@@ -143,6 +152,11 @@ func runLeaderboardWith(cmd *cobra.Command, export bool, output string) error {
 	// The agent-path default (epic 165.2 T4) applies to the table view only;
 	// the export document keeps its own schema in every mode.
 	axi := !export && axiFromContext(cmd.Context())
+	// Refused with --export: the export document keeps every field.
+	cols, err := leaderboardAXIColumns.names(cmd, axi)
+	if err != nil {
+		return err
+	}
 
 	// --output only routes the export document; without --export the table view
 	// has nothing to write, so a bare --output is a usage error (exit 2) rather
@@ -312,7 +326,7 @@ func runLeaderboardWith(cmd *cobra.Command, export bool, output string) error {
 		return renderLeaderboardJSON(out, rows)
 	}
 	if axi {
-		// The minimal default fields per row; cost, latency and the conditional
+		// The rows projected onto cols; cost, latency and the conditional
 		// columns stay behind --json and the human table. No cap applies, so
 		// every row is rendered.
 		items := make([]toon.Object, 0, len(rows))
@@ -329,7 +343,7 @@ func runLeaderboardWith(cmd *cobra.Command, export bool, output string) error {
 		return writeAXIResult(out, axiResult{
 			Summary:   []toon.Field{{Key: "window", Value: sinceRaw}},
 			List:      true,
-			Items:     items,
+			Items:     projectAXIItems(items, cols),
 			EmptyHelp: "atcr reconcile",
 			Help:      renderSuggestions(suggestLeaderboard, invocation{}),
 		})

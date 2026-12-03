@@ -52,9 +52,9 @@ func TestHistory_AXIPopulated(t *testing.T) {
 	clearOutputModeEnv(t)
 	seedHistoryForAXI(t)
 
-	code, out, stderr := execPiped(t, "history")
+	code, out, stderr := execPiped(t, "history", "--fields", "all")
 	require.Equal(t, 0, code, "stderr: %s", stderr)
-	assert.Contains(t, out, "items[2]{package,critical,high,medium,low,total}:", "minimal default fields per package row")
+	assert.Contains(t, out, "items[2]{package,critical,high,medium,low,total}:", "--fields all: every column the rows carried before the four-field default")
 	m := decodeAXI(t, out)
 	assert.Equal(t, true, m["ok"])
 	assert.Equal(t, "90d", m["window"])
@@ -143,7 +143,7 @@ func TestScorecard_AXIPopulated(t *testing.T) {
 	runID := "2026-06-14T10:00:00Z-abc123"
 	storeRecord(t, reviewerRec(runID, "bruce", "claude-sonnet-4-6", 12, 7))
 
-	code, out, stderr := execPiped(t, "scorecard", runID)
+	code, out, stderr := execPiped(t, "scorecard", runID, "--fields", "all")
 	require.Equal(t, 0, code, "stderr: %s", stderr)
 	assert.Contains(t, out, "items[1]{reviewer,model,findings_raised,findings_corroborated,corroboration_rate}:")
 	m := decodeAXI(t, out)
@@ -276,14 +276,14 @@ func TestQualityReport_AXIPopulated(t *testing.T) {
 	seedQualityRecord(t, "alpha", "gpt-4", "wontfix", "a.go")
 	seedQualityRecord(t, "alpha", "gpt-4", "resolved", "b.go")
 
-	code, out, stderr := execPiped(t, "quality-report")
+	code, out, stderr := execPiped(t, "quality-report", "--fields", "all")
 	require.Equal(t, 0, code, "stderr: %s", stderr)
 	m := decodeAXI(t, out)
 	assert.Equal(t, true, m["ok"])
 	assert.EqualValues(t, 1, m["count"])
 	rows := axiItems(t, m)
 	require.Len(t, rows, 1)
-	assert.Len(t, rows[0], 7, "the seven-field content-free allowlist, no more")
+	assert.Len(t, rows[0], 7, "--fields all: the seven-field content-free allowlist, no more")
 	assert.Equal(t, "alpha", rows[0]["persona"])
 	assert.Equal(t, "gpt-4", rows[0]["model"])
 	assert.EqualValues(t, 1, rows[0]["dismissed_count"])
@@ -385,7 +385,7 @@ func TestLeaderboard_AXIPopulated(t *testing.T) {
 	clearOutputModeEnv(t)
 	storeLeaderboardRec(t, 1, "rev-a", "model-x")
 
-	code, out, stderr := execPiped(t, "leaderboard")
+	code, out, stderr := execPiped(t, "leaderboard", "--fields", "all")
 	require.Equal(t, 0, code, "stderr: %s", stderr)
 	assert.Contains(t, out, "items[1]{reviewer,model,runs,findings_raised,findings_corroborated,corroboration_rate}:")
 	m := decodeAXI(t, out)

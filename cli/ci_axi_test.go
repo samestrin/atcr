@@ -175,7 +175,7 @@ func TestDiffSmellAXI_SoftOnly(t *testing.T) {
 	isolate(t)
 	clearOutputModeEnv(t)
 
-	code, stdout, stderr := mainPiped(t, "diff-smell", "--diff", p)
+	code, stdout, stderr := mainPiped(t, "diff-smell", "--diff", p, "--fields", "all")
 	require.Equal(t, 0, code, "stderr: %s", stderr)
 	m := decodeAXI(t, stdout)
 	assert.Equal(t, true, m["ok"])
@@ -220,7 +220,7 @@ func TestDiffSmellAXI_CappedScanReportsDropped(t *testing.T) {
 		Summary: verify.SmellSummary{Soft: 1001, Verdict: "soft_only", Dropped: 1000},
 	}
 
-	require.NoError(t, renderSmellAXI(cmd, res, false))
+	require.NoError(t, renderSmellAXI(cmd, res, false, smellAXIColumns.all))
 	m := decodeAXI(t, out.String())
 	assert.Equal(t, true, m["ok"])
 	assert.EqualValues(t, 1000, m["dropped"])
