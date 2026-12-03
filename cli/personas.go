@@ -667,6 +667,10 @@ func newPersonasSearchCmd() *cobra.Command {
 			if keyword == "" && model == "" && provider == "" {
 				return usageError(fmt.Errorf("provide a keyword, --model, or --provider"))
 			}
+			cols, err := personasSearchAXIColumns.names(cmd, axiFromContext(cmd.Context()))
+			if err != nil {
+				return err
+			}
 
 			entries, err := commpersonas.SearchWithOptions(personasClient, commpersonas.BaseURL(),
 				commpersonas.SearchOptions{Keyword: keyword, Model: model, Provider: provider})
@@ -674,7 +678,7 @@ func newPersonasSearchCmd() *cobra.Command {
 				return err
 			}
 			if axiFromContext(cmd.Context()) {
-				return renderPersonaSearchAXI(cmd, keyword, model, provider, entries)
+				return renderPersonaSearchAXI(cmd, keyword, model, provider, entries, cols)
 			}
 			if len(entries) == 0 {
 				// Preserve the exact "matching <keyword>" wording for the keyword path
@@ -691,13 +695,22 @@ func newPersonasSearchCmd() *cobra.Command {
 	}
 	cmd.Flags().String("model", "", "filter by the persona's bound model (structured field; substring, case-insensitive)")
 	cmd.Flags().String("provider", "", "filter by the persona's routing-endpoint provider key (structured field)")
+	personasSearchAXIColumns.addFlag(cmd)
 	return markAXIDefault(cmd)
+}
+
+// personasSearchAXIColumns are the search's AXI row columns (epic 165.1.1 fix
+// AC5-E2): the default keeps what identifies and describes a hit; provider,
+// which --provider already filters on, is behind --fields.
+var personasSearchAXIColumns = axiListColumns{
+	all:      []string{"name", "version", "provider", "model", "description"},
+	defaults: []string{"name", "version", "model", "description"},
 }
 
 // renderPersonaSearchAXI writes the search's agent-path result: the filters
 // that ran (an unset one is omitted), one row per index hit with the human
-// table's columns, and the definitive no-hits state.
-func renderPersonaSearchAXI(cmd *cobra.Command, keyword, model, provider string, entries []commpersonas.PersonaIndexEntry) error {
+// table's columns projected onto cols, and the definitive no-hits state.
+func renderPersonaSearchAXI(cmd *cobra.Command, keyword, model, provider string, entries []commpersonas.PersonaIndexEntry, cols []string) error {
 	var summary []toon.Field
 	for _, f := range []toon.Field{{Key: "keyword", Value: keyword}, {Key: "model", Value: model}, {Key: "provider", Value: provider}} {
 		if f.Value != "" {
@@ -717,7 +730,7 @@ func renderPersonaSearchAXI(cmd *cobra.Command, keyword, model, provider string,
 	return writeAXIResult(cmd.OutOrStdout(), axiResult{
 		Summary:   summary,
 		List:      true,
-		Items:     items,
+		Items:     projectAXIItems(items, cols),
 		EmptyHelp: personasSearchByModelHelp,
 		Help:      renderSuggestions(suggestPersonasSearch, personasAXIInvocation(cmd)),
 	})
@@ -868,6 +881,10 @@ func newPersonasUpgradeCmd() *cobra.Command {
 			if !all && len(args) == 0 {
 				return usageError(fmt.Errorf("requires a persona name or --all"))
 			}
+			cols, err := personasUpgradeAXIColumns.names(cmd, axiFromContext(cmd.Context()))
+			if err != nil {
+				return err
+			}
 
 			names := args
 			if all {
@@ -880,12 +897,21 @@ func newPersonasUpgradeCmd() *cobra.Command {
 					return nil
 				}
 			}
-			return runPersonaUpgrades(cmd, dir, names, dryRun)
+			return runPersonaUpgrades(cmd, dir, names, dryRun, cols)
 		},
 	}
 	cmd.Flags().Bool("all", false, "upgrade every installed community persona")
 	cmd.Flags().Bool("dry-run", false, "report what would change without writing")
+	personasUpgradeAXIColumns.addFlag(cmd)
 	return markAXIDefault(cmd)
+}
+
+// personasUpgradeAXIColumns are the upgrade's AXI row columns (epic 165.1.1 fix
+// AC5-E2): the default keeps the persona, what happened and the change;
+// major_jump is behind --fields.
+var personasUpgradeAXIColumns = axiListColumns{
+	all:      []string{"name", "status", "from", "to", "major_jump"},
+	defaults: []string{"name", "status", "from", "to"},
 }
 
 // isUpgradeInfraError reports whether err is a fetch or environment failure
@@ -904,8 +930,8 @@ func isUpgradeInfraError(err error) bool {
 // persona. A fetch/validation failure for one persona is reported and skipped;
 // the command exits non-zero if any persona failed. Pure fetch/environment
 // failures exit 2 (usage/command failure) so they are not mistaken for
-// substantive upgrade results.
-func runPersonaUpgrades(cmd *cobra.Command, dir string, names []string, dryRun bool) error {
+// substantive upgrade results. The AXI rows are projected onto cols.
+func runPersonaUpgrades(cmd *cobra.Command, dir string, names []string, dryRun bool, cols []string) error {
 	axi := axiFromContext(cmd.Context())
 	var failed, infra bool
 	items := make([]toon.Object, 0, len(names))
@@ -958,7 +984,7 @@ func runPersonaUpgrades(cmd *cobra.Command, dir string, names []string, dryRun b
 			Failed:    failed,
 			Summary:   []toon.Field{{Key: "dry_run", Value: dryRun}},
 			List:      true,
-			Items:     items,
+			Items:     projectAXIItems(items, cols),
 			EmptyHelp: personasSearchHelp,
 			Help:      renderSuggestions(suggestPersonasUpgrade, personasAXIInvocation(cmd)),
 		}); err != nil {
@@ -1004,7 +1030,7 @@ func personaUpgradeAXIRow(cmd *cobra.Command, name string, res commpersonas.Upgr
 	return personaUpgradeRow(name, status, from, to, res.MajorJump)
 }
 
-// personaUpgradeRow is one upgrade row's minimal default fields.
+// personaUpgradeRow is one upgrade row's fields, before --fields projects them.
 func personaUpgradeRow(name, status, from, to string, majorJump bool) toon.Object {
 	return toon.NewObject(
 		toon.Field{Key: "name", Value: name},

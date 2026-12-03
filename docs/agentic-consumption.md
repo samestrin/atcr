@@ -55,7 +55,7 @@ Every command whose output is a result has an AXI rendering:
 | `atcr verify` | default on the agent path; `--axi` forces it | a TOON object of the run values (`findings`, `confirmed`, `refuted`, `unverifiable`, `reconciled_dir`) |
 | `atcr status` | default on the agent path; `--axi` forces it | a TOON object of the review status (the `ReviewStatus` fields of the JSON document) |
 | `atcr debate` | default on the agent path; `--axi` forces it | a TOON object of the run values and next steps |
-| `atcr diff-smell` | default on the agent path; no `--axi` flag | `{ok, verdict, hard, soft, count, items[severity,type,file,line,evidence]}`; a clean scan has `count: 0`, and the hidden `verify diff` alias behaves the same |
+| `atcr diff-smell` | default on the agent path; no `--axi` flag | `{ok, verdict, hard, soft, count, items[severity,type,file:line,evidence]}` (`--fields` selects columns); a clean scan has `count: 0`, and the hidden `verify diff` alias behaves the same |
 | `atcr debt clean` | default on the agent path; `--axi` forces it | a token-dense TOON `{items, summary}` payload; item rows default to four fields, and `--fields` selects or restores columns ([technical-debt](technical-debt.md#atcr-debt-filter-clean-and-group)) |
 | `atcr debt filter` | default on the agent path; `--axi` forces it | a token-dense TOON `{items, summary}` payload; item rows default to four fields, and `--fields` selects or restores columns ([technical-debt](technical-debt.md#atcr-debt-filter-clean-and-group)) |
 | `atcr debt group` | default on the agent path; `--axi` forces it | a token-dense TOON `{groups, ungrouped, summary}` payload; item rows default to four fields, and `--fields` selects or restores columns ([technical-debt](technical-debt.md#atcr-debt-filter-clean-and-group)) |
@@ -63,7 +63,7 @@ Every command whose output is a result has an AXI rendering:
 | `atcr audit-report` | default on the agent path; no `--axi` flag | `{ok, pr, count, items[...]}`: one row per review run for the PR |
 | `atcr benchmark verify` | default on the agent path; no `--axi` flag | `{ok, suite, suite_version, cases, valid, reproducibility_hash}`; a repo-state-v1 suite reports explicitly that the hash is not defined |
 | `atcr benchmark run` | JSON run-result on stdout in every mode | with `--output` or `--out`, a receipt `{ok, output, suite, suite_version, cases, reviewers, case_failures}`; a tripped strict gate keeps it with `ok: false` |
-| `atcr benchmark fit` | default on the agent path; no `--axi` flag | `{ok, count, items[...]}`: one row per persona/model with `verdict`, `reasons`, `findings_per_replicate`, `tokens_out_per_replicate` and the call-health counters |
+| `atcr benchmark fit` | default on the agent path; no `--axi` flag | `{ok, count, items[...]}`: one row per persona/model with `persona`, `model`, `verdict` and `reasons`; `--fields` adds `findings_per_replicate`, `tokens_out_per_replicate` and the call-health counters |
 | `atcr benchmark export` | public-submission JSON on stdout in every mode | with `--output`, a receipt `{ok, output, suite, suite_version, submission_schema, reviewers}` |
 | `atcr config set` | default on the agent path; no `--axi` flag | `{ok, key, value}`: the value is redacted when it looks like a secret |
 | `atcr config reset-install-id` | default on the agent path; no `--axi` flag | `{ok, reset: install_id}` |
@@ -71,9 +71,9 @@ Every command whose output is a result has an AXI rendering:
 | `atcr debt list` | default on the agent path; no `--axi` flag | `{ok, store, count, items[id,severity,file,status]}` |
 | `atcr debt resolve` | default on the agent path; no `--axi` flag | `{ok, store, count, items[id,severity,file,line]}` for the worklist; `{ok, id, status, changed}` for a resolution |
 | `atcr debt lock`, `atcr debt unlock` | default on the agent path; no `--axi` flag | `{ok, count, items[id,holder]}` |
-| `atcr debt locks` | default on the agent path; no `--axi` flag | `{ok, older_than, count, items[id,holder,locked_at,status,flags]}` |
+| `atcr debt locks` | default on the agent path; no `--axi` flag | `{ok, older_than, count, items[id,holder,status,flags]}` (`--fields` selects columns) |
 | `atcr debt import` | default on the agent path; no `--axi` flag | `{ok, read, imported, merged, rejected, written, count, items[line,outcome,detail]}`: the rows merged or rejected; `--dry-run` prints `dry_run` and `would_write` instead of `written` |
-| `atcr debt sync-outcomes` | default on the agent path; no `--axi` flag | `{ok, appended, already, skipped, count, items[result,detail]}`; `--report` prints `{ok, gate_met, personas_at_floor, personas_needed, min_outcomes, count, items[persona,outcomes,resolved,wontfix,unreproducible,attempts_exhausted]}` |
+| `atcr debt sync-outcomes` | default on the agent path; no `--axi` flag | `{ok, appended, already, skipped, count, items[result,detail]}`; `--report` prints `{ok, gate_met, personas_at_floor, personas_needed, min_outcomes, count, items[persona,outcomes,resolved,wontfix]}` (`--fields` selects columns) |
 | `atcr debt compact` | default on the agent path; no `--axi` flag | `{ok, store_found, records_before, records_after, dropped, preserved, event_records, malformed}`, plus `dry_run` |
 | `atcr debt convert` | default on the agent path; no `--axi` flag | `{ok, store_found, records, shards, kept, folded_items, resumed, opted_in, count, items[file,reason]}`: the files left in place, plus `dry_run` |
 | `atcr debt backfill-justifications` | default on the agent path; no `--axi` flag | every counter of the human line (`scanned`, `rewritten`, `rewritten_lines`, `unchanged`, `unresolved` and its split, `ambiguous`, the skips), then `count, items[locator,id]` for the lines written; `--dry-run` adds `before` and `after` |
@@ -81,25 +81,25 @@ Every command whose output is a result has an AXI rendering:
 | `atcr debt report`, `atcr debt dashboard` | the Markdown (or the dashboard's `--json`) on stdout in every mode | with `--output`, a receipt `{ok, output, bytes}` (the report adds `records`); a passing `--check` adds `up_to_date: true` |
 | `atcr doctor` | default on the agent path; no `--axi` flag | `{ok, count, items[name,status,latency_ms]}`; a failing endpoint is `ok: false` and its `help[]` points at `atcr doctor --human` |
 | `atcr github` | default on the agent path; no `--axi` flag | a check-run receipt `{ok, conclusion, findings, repo, sha, check_name, check_run_id}` with no URL, token or API base |
-| `atcr history` | default on the agent path; no `--axi` flag | `{ok, window, total, count, items[...]}`, or `count: 0` with a `help[]` line |
+| `atcr history` | default on the agent path; no `--axi` flag | `{ok, window, total, count, items[package,critical,high,total]}` (`--fields` selects columns), or `count: 0` with a `help[]` line |
 | `atcr ignore` | default on the agent path; no `--axi` flag | `{ok, id, rule_file, action}`; `action` names an added rule or an existing one |
 | `atcr init` | default on the agent path; no `--axi` flag | `{ok, already_initialized, count, items[path,action]}`: the files written or skipped |
-| `atcr leaderboard` | default on the agent path; no `--axi` flag | `{ok, window, count, items[...]}`, or `count: 0` with a `help[]` line |
+| `atcr leaderboard` | default on the agent path; no `--axi` flag | `{ok, window, count, items[reviewer,model,findings_raised,corroboration_rate]}` (`--fields` selects columns), or `count: 0` with a `help[]` line |
 | `atcr leaderboard export` | public-submission JSON on stdout in every mode | with `--output`, a receipt `{ok, output, submission_schema, reviewers}` |
 | `atcr models` | default on the agent path; no `--axi` flag | `{ok, count, items[name,model]}` for the bare listing |
-| `atcr models check` | default on the agent path; no `--axi` flag | `{ok, checked, count, items[persona,condition,current_slug,suggested_slug,expiration_date]}`; drift found is `ok: false` |
+| `atcr models check` | default on the agent path; no `--axi` flag | `{ok, checked, count, items[persona,condition,current_slug,suggested_slug]}` (`--fields` selects columns); drift found is `ok: false` |
 | `atcr models refresh` | default on the agent path; no `--axi` flag | `{ok, wrote, output}`: the snapshot file refreshed |
 | `atcr personas list` | default on the agent path; no `--axi` flag | `{ok, installed, count, items[name,role,version,source]}`; no community installs gives `installed: 0`, and no rows gives `count: 0`. `--scores`, `--pairs`, `--detail` and explicit `--json` keep their established forms |
-| `atcr personas search` | default on the agent path; no `--axi` flag | the supplied keyword/model filters plus `{ok, count, items[name,version,provider,model,description]}`; no hits gives `count: 0` |
+| `atcr personas search` | default on the agent path; no `--axi` flag | the supplied keyword/model filters plus `{ok, count, items[name,version,model,description]}` (`--fields` selects columns); no hits gives `count: 0` |
 | `atcr personas install` | default on the agent path; no `--axi` flag | `{ok, name, status}` for one persona; a bundle prints `{ok, bundle, count, items[name,status]}`, keeping failed rows with `ok: false` |
 | `atcr personas remove` | default on the agent path; no `--axi` flag | `{ok, name, status}` |
 | `atcr personas test` | default on the agent path; no `--axi` flag | `{ok, name, result, passed, total}`; `result` is `pass`, `fail`, `no_fixture` or `no_cases` |
 | `atcr personas submit` | default on the agent path; no `--axi` flag | `{ok, name, pr_url}` |
-| `atcr personas upgrade` | default on the agent path; no `--axi` flag | `{ok, dry_run, count, items[name,status,from,to,major_jump]}`; no installed personas gives `count: 0` |
-| `atcr quality-report` | default only when `--format` was not set; an explicit `--format md`, `--format json` or `--json` wins | `{ok, count, items[...]}`, or `count: 0` with a `help[]` line |
+| `atcr personas upgrade` | default on the agent path; no `--axi` flag | `{ok, dry_run, count, items[name,status,from,to]}` (`--fields` selects columns); no installed personas gives `count: 0` |
+| `atcr quality-report` | default only when `--format` was not set; an explicit `--format md`, `--format json` or `--json` wins | `{ok, count, items[persona,model,dismissed_count,dismissal_rate]}` (`--fields` selects columns), or `count: 0` with a `help[]` line |
 | `atcr quickstart` | default on the agent path; never prompts, even with a terminal on stdin | `{ok, already_initialized, count, items[path,action]}` with the `export` hint in `help[]` |
-| `atcr scorecard` | default on the agent path; no `--axi` flag | `{ok, run_id, count, items[...]}` for one run's reviewer rows |
-| `atcr setup` | default on the agent path; no `--axi` flag | `{ok, scope, root, targets, dry_run, uninstall, changed, count, items[path,action]}`: the files setup wrote, removed or left unchanged |
+| `atcr scorecard` | default on the agent path; no `--axi` flag | `{ok, run_id, count, items[reviewer,model,findings_raised,corroboration_rate]}` for one run's reviewer rows (`--fields` selects columns) |
+| `atcr setup` | default on the agent path; no `--axi` flag | `{ok, scope, root, targets, dry_run, uninstall, changed, hook_atcr, hook_check, count, items[path,action]}`: the files setup wrote, removed or left unchanged; `hook_check` is `ok`, `mismatch` (plus `setup_exec`, and a `help[]` step that puts it first on `PATH`), `missing`, or `unknown` when setup cannot resolve its own executable, for the `atcr` the hooks' bare `atcr --axi` runs, and an `--uninstall` carries neither hook field |
 | `atcr skill` | default on the agent path; no `--axi` flag | `{ok, count, items[path,action]}` for the harness destinations |
 | `atcr skill export` | default on the agent path; no `--axi` flag | `{ok, dest, version, count, items[path,action]}` |
 | `atcr trust` | default on the agent path; no `--axi` flag | `{ok, count, items[name,status]}` for the listing, `{ok, count, items[name,action]}` for an authorization |
@@ -466,9 +466,8 @@ none.
 
 ## Default fields, `--fields` and `--full`
 
-The two list views an agent reads most, the reconciled findings and the
-technical-debt items, default to four fields per row so a long list stays cheap.
-Ask for more only when the next decision needs it:
+Every AXI list defaults to three or four fields per row so a long list stays
+cheap. Ask for more only when the next decision needs it:
 
 | View | Default row fields |
 |------|--------------------|
@@ -478,6 +477,17 @@ Ask for more only when the next decision needs it:
 | `atcr debt group` group rows | `theme`, `path_pattern`, `count`, `total_minutes` |
 | `atcr debt clean` `by_severity` rows | `severity`, `open`, `deferred`, `unreproducible` |
 | `atcr debt validate` items | `id`, `file:line`, `status`, `reason` |
+| `atcr benchmark fit` | `persona`, `model`, `verdict`, `reasons` |
+| `atcr quality-report` | `persona`, `model`, `dismissed_count`, `dismissal_rate` |
+| `atcr history` | `package`, `critical`, `high`, `total` |
+| `atcr leaderboard` | `reviewer`, `model`, `findings_raised`, `corroboration_rate` |
+| `atcr scorecard` | `reviewer`, `model`, `findings_raised`, `corroboration_rate` |
+| `atcr debt sync-outcomes --report` | `persona`, `outcomes`, `resolved`, `wontfix` |
+| `atcr debt locks` | `id`, `holder`, `status`, `flags` |
+| `atcr models check` | `persona`, `condition`, `current_slug`, `suggested_slug` |
+| `atcr personas search` | `name`, `version`, `model`, `description` |
+| `atcr personas upgrade` | `name`, `status`, `from`, `to` |
+| `atcr diff-smell` | `severity`, `type`, `file:line`, `evidence` |
 
 - **`--fields a,b,c`** prints exactly those fields, in your order; `--fields all`
   restores every column the view had before the four-field default. An unknown
@@ -498,9 +508,13 @@ Ask for more only when the next decision needs it:
   `help[]` with the higher-cap command, so an uncut payload carries neither
   hint.
 
-Other AXI lists keep their fixed rows, documented per command in
-[Invocation](#invocation); some still carry five or more fields (the
-[AXI audit](axi-audit.md) records them as Exception 2).
+`--fields all` on `atcr diff-smell` restores `file` and `line` as two columns,
+and on `atcr debt sync-outcomes` the flag applies only with `--report`. The
+other AXI lists carry four fields or fewer, documented per command in
+[Invocation](#invocation). `atcr status` is one object, not a list: its `agents`
+rows carry four fields and gain `last_activity_at` once a persona has written,
+because a poller reads that field to tell a stalled review from a slow one
+([status.md](status.md)).
 
 ## Pagination and truncation
 

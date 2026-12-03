@@ -74,7 +74,19 @@ func newQualityReportCmd() *cobra.Command {
 	addDebtStoreFlag(cmd)
 	cmd.Flags().String("format", "md", "output format: md or json")
 	addJSONFlag(cmd)
+	qualityReportAXIColumns.addFlag(cmd)
 	return markAXIDefault(cmd)
+}
+
+// qualityReportAXIColumns are the AXI row columns (epic 165.1.1 fix AC5-E2):
+// the default keeps the pair, its dismissals and the rate they rank by; the
+// other outcome counts are behind --fields.
+var qualityReportAXIColumns = axiListColumns{
+	all: []string{
+		"persona", "model", "dismissed_count", "confirmed_count", "unreproducible_count",
+		"attempts_exhausted_count", "dismissal_rate",
+	},
+	defaults: []string{"persona", "model", "dismissed_count", "dismissal_rate"},
 }
 
 func runQualityReport(cmd *cobra.Command, _ []string) error {
@@ -87,6 +99,12 @@ func runQualityReport(cmd *cobra.Command, _ []string) error {
 	}
 	if format != "md" && format != "json" {
 		return usageError(fmt.Errorf("unknown format %q: supported formats are md, json", format))
+	}
+	axiMode, _ := axiModeFromContext(cmd.Context())
+	axi := axiMode && !cmd.Flags().Changed("format")
+	cols, err := qualityReportAXIColumns.names(cmd, axi)
+	if err != nil {
+		return err
 	}
 
 	// Warnings go to stderr like every other store reader: a malformed or
@@ -108,7 +126,7 @@ func runQualityReport(cmd *cobra.Command, _ []string) error {
 	// --format md|json (Changed) wins, as does --json (which already resolved the
 	// mode to human). No axi format value exists. axiModeFromContext tolerates a
 	// nil context: the existing tests drive this RunE without Execute.
-	if axi, _ := axiModeFromContext(cmd.Context()); axi && !cmd.Flags().Changed("format") {
+	if axi {
 		ranked := qualityReportRows(rows)
 		items := make([]toon.Object, 0, len(ranked))
 		for _, r := range ranked {
@@ -124,7 +142,7 @@ func runQualityReport(cmd *cobra.Command, _ []string) error {
 		}
 		return writeAXIResult(cmd.OutOrStdout(), axiResult{
 			List:      true,
-			Items:     items,
+			Items:     projectAXIItems(items, cols),
 			EmptyHelp: "atcr debt resolve <id>",
 			Help:      renderSuggestions(suggestQualityReport, invocation{}),
 		})

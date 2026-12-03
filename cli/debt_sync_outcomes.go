@@ -46,9 +46,18 @@ func newDebtSyncOutcomesCmd() *cobra.Command {
 	addDebtStoreFlag(cmd)
 	cmd.Flags().String("td", "", "path to the technical-debt README to read outcomes from")
 	cmd.Flags().Bool("report", false, "print per-persona counted terminal outcomes and the gate status (read-only)")
+	debtGateAXIColumns.addFlag(cmd)
 	// AXI-capable (epic 165.2.1 T4): the agent path prints the sync's counts and
 	// rows, or --report's persona rows and gate state, as TOON.
 	return markAXIDefault(cmd)
+}
+
+// debtGateAXIColumns are --report's AXI persona row columns (epic 165.1.1 fix
+// AC5-E2): the default keeps the persona, its counted outcomes and the two
+// commonest; unreproducible and attempts_exhausted are behind --fields.
+var debtGateAXIColumns = axiListColumns{
+	all:      []string{"persona", "outcomes", "resolved", "wontfix", "unreproducible", "attempts_exhausted"},
+	defaults: []string{"persona", "outcomes", "resolved", "wontfix"},
 }
 
 func runDebtSyncOutcomes(cmd *cobra.Command, _ []string) error {
@@ -62,10 +71,17 @@ func runDebtSyncOutcomes(cmd *cobra.Command, _ []string) error {
 	case report && td != "":
 		return usageError(fmt.Errorf("--report is read-only and cannot be combined with --td; run the sync, then the report"))
 	case report:
-		if axiFromContext(cmd.Context()) {
-			return reportDebtGateAXI(cmd, dir)
+		axi := axiFromContext(cmd.Context())
+		cols, err := debtGateAXIColumns.names(cmd, axi)
+		if err != nil {
+			return err
+		}
+		if axi {
+			return reportDebtGateAXI(cmd, dir, cols)
 		}
 		return reportDebtGate(cmd.OutOrStdout(), dir)
+	case cmd.Flags().Changed("fields"):
+		return usageError(fmt.Errorf("--fields applies only to --report: the sync's result rows carry two fields"))
 	case td == "":
 		return usageError(fmt.Errorf("atcr debt sync-outcomes requires --td <README> (or --report)"))
 	}
@@ -324,10 +340,10 @@ func reportDebtGate(w io.Writer, dir string) error {
 
 // reportDebtGateAXI is --report's agent-path result: the gate state (met, the
 // personas at the floor, the floor and how many personas it needs), then one
-// row per persona. It is read-only and ok: true whether or not the gate is met,
+// row per persona projected onto cols. It is read-only and ok: true whether or not the gate is met,
 // as --report exits 0 either way. A store with no terminal outcome is the
 // definitive empty state.
-func reportDebtGateAXI(cmd *cobra.Command, dir string) error {
+func reportDebtGateAXI(cmd *cobra.Command, dir string, cols []string) error {
 	ps, err := debtGateOutcomes(dir)
 	if err != nil {
 		return err
@@ -352,7 +368,7 @@ func reportDebtGateAXI(cmd *cobra.Command, dir string) error {
 			{Key: "min_outcomes", Value: gateMinOutcomes},
 		},
 		List:  true,
-		Items: items,
+		Items: projectAXIItems(items, cols),
 	})
 }
 

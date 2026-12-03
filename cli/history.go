@@ -45,7 +45,16 @@ func newHistoryCmd() *cobra.Command {
 	cmd.Flags().String("package", "", "only include findings whose package is at or under this path prefix (e.g. internal/registry)")
 	cmd.Flags().String("prune", "", "DELETE monthly shards older than this retention horizon before reporting (e.g. 24w, 365d, 6m); minimum 28d, no default")
 	addJSONFlag(cmd)
+	historyAXIColumns.addFlag(cmd)
 	return markAXIDefault(cmd)
+}
+
+// historyAXIColumns are the AXI package row columns (epic 165.1.1 fix AC5-E2):
+// the default keeps the two blocking severities and the row total; medium and
+// low are behind --fields.
+var historyAXIColumns = axiListColumns{
+	all:      []string{"package", "critical", "high", "medium", "low", "total"},
+	defaults: []string{"package", "critical", "high", "total"},
 }
 
 // minPruneHorizon is the shortest retention horizon --prune accepts. The unit
@@ -79,6 +88,11 @@ func runHistory(cmd *cobra.Command, _ []string) error {
 	since, err := history.ParseSince(raw)
 	if err != nil {
 		return usageError(fmt.Errorf("--since: %w", err)) // bad --since is a usage error (exit 2)
+	}
+	// Resolved with the other flags, before anything is pruned.
+	cols, err := historyAXIColumns.names(cmd, axiFromContext(cmd.Context()))
+	if err != nil {
+		return err
 	}
 	// Parsed before anything is read or deleted: a bad horizon must fail the
 	// command outright rather than after a partial prune. Gate on the flag being
@@ -211,10 +225,10 @@ func runHistory(cmd *cobra.Command, _ []string) error {
 		return writeJSON(out, history.BuildTable(filtered))
 	}
 	if axi {
-		// One row per package with the minimal default fields: the four
-		// canonical severity counts and the row total (which also counts any
-		// non-canonical severity; the full per-column breakdown stays behind
-		// --json). No cap applies, so every row is rendered.
+		// One row per package: the four canonical severity counts and the row
+		// total (which also counts any non-canonical severity; the full
+		// per-column breakdown stays behind --json), projected onto cols. No cap
+		// applies, so every row is rendered.
 		tbl := history.BuildTable(filtered)
 		items := make([]toon.Object, 0, len(tbl.Rows))
 		for _, row := range tbl.Rows {
@@ -230,7 +244,7 @@ func runHistory(cmd *cobra.Command, _ []string) error {
 		return writeAXIResult(out, axiResult{
 			Summary:   []toon.Field{{Key: "window", Value: raw}, {Key: "total", Value: tbl.Total}},
 			List:      true,
-			Items:     items,
+			Items:     projectAXIItems(items, cols),
 			EmptyHelp: "atcr history --since all",
 			Help:      renderSuggestions(suggestHistory, invocation{}),
 		})
