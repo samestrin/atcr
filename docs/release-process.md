@@ -209,9 +209,9 @@ Install goreleaser locally first (`go install github.com/goreleaser/goreleaser/v
    no-mistakes axi run --intent "<release vX.Y.Z: what the release carries>"
    ```
 
-   It runs on the owner's Mac with Kimi K3.1. The owner starts the run, or tells
-   the operator to; the operator runs no-mistakes only on the owner's word, never
-   on its own. Record the run id in the release PR description. Only after the
+   It runs on the owner's Mac with Kimi K3.1. The operator starts the run for
+   every release without a per-run word from the owner (owner decision
+   2026-12-03), and after a pass merges the PR and pushes the tag. Record the run id in the release PR description. Only after the
    run reports `outcome: passed` is the PR merged (step 2) and the tag cut
    (step 5). If it reports anything else, fix the branch and run it again; the
    PR records the id of the run that passed.
