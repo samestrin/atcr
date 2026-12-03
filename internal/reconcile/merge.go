@@ -4,7 +4,7 @@
 // ATCR-internal JSONFinding (which carries path-validation fields and a
 // Verification block), so it stays in internal/reconcile rather than the
 // stdlib-only library (Epic 8.0 Phase 2 Clarification Q2). The shared per-field
-// merge rules (severity max + disagreement, longest text, modal category, max
+// merge rules (severity max + disagreement, one-source problem/fix, modal category, max
 // estimate, confidence) are reused from the library so there is one
 // implementation. The package doc lives in disagree.go.
 
@@ -20,7 +20,7 @@ import (
 // MergeJSONFindings collapses a group of findings.json records — a gray-zone
 // cluster's members the judge ruled "merge" (Epic 6.1) — into one reconciled
 // record. It applies the same field rules as the library Merge (severity max with
-// a "<lo> vs <hi>" disagreement annotation, longest problem/fix, modal category
+// a "<lo> vs <hi>" disagreement annotation, problem and fix from one member, modal category
 // over the source findings, max est-minutes) but over the already-reconciled JSONFinding shape, where
 // REVIEWERS is a list (the merge unions the per-record lists, not a single
 // per-source name). The location is the first member's file/line; EVIDENCE is the
@@ -78,13 +78,14 @@ func MergeJSONFindings(group []JSONFinding) JSONFinding {
 		// would let a later merge read this record as independent.
 		quotes = nil
 	}
+	rep := reclib.Representative(sf)
 	merged := JSONFinding{
 		ID:           group[0].ID,
 		Severity:     maxSev,
 		File:         group[0].File,
 		Line:         group[0].Line,
-		Problem:      reclib.LongestField(sf, func(f reclib.Finding) string { return f.Problem }),
-		Fix:          reclib.LongestField(sf, func(f reclib.Finding) string { return f.Fix }),
+		Problem:      rep.Problem,
+		Fix:          rep.Fix,
 		Category:     category,
 		EstMinutes:   reclib.MaxEstMinutes(sf),
 		Evidence:     joinEvidence(group),
