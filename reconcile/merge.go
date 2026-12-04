@@ -85,8 +85,8 @@ type SourceCategory struct {
 
 // Merge collapses a group of duplicate findings into one reconciled finding per
 // the merge rules: REVIEWERS comma-joined+deduped+sorted; SEVERITY = max with a
-// "<lo> vs <hi>" disagreement when lower severities are present; PROBLEM/FIX =
-// longest; CATEGORY = modal (alpha tiebreak); EST_MINUTES = max; EVIDENCE =
+// "<lo> vs <hi>" disagreement when lower severities are present; PROBLEM and
+// FIX both from one finding, the Representative; CATEGORY = modal (alpha tiebreak); EST_MINUTES = max; EVIDENCE =
 // reviewer-prefixed concatenation; CONFIDENCE and ConfidenceDiscount from
 // DiscountedConfidence over the distinct-reviewer count, discounted to MEDIUM
 // with PanelWideReason when the group is in the panel-wide-instruction class
@@ -108,12 +108,13 @@ func Merge(group []Finding) Merged {
 	quotes := sourceQuotes(group)
 	confidence, discount := DiscountedConfidence(len(reviewers), category, !IsPanelWideQuotes(quotes))
 
+	rep := Representative(group)
 	m := Finding{
 		Severity:     maxSev,
 		File:         group[0].File,
 		Line:         group[0].Line,
-		Problem:      LongestField(group, func(f Finding) string { return f.Problem }),
-		Fix:          LongestField(group, func(f Finding) string { return f.Fix }),
+		Problem:      rep.Problem,
+		Fix:          rep.Fix,
 		Category:     category,
 		EstMinutes:   MaxEstMinutes(group),
 		Evidence:     mergeEvidence(group),
@@ -209,6 +210,30 @@ func MergeSeverity(group []Finding) (max, disagreement string) {
 		disagreement = minSev + " vs " + max
 	}
 	return max, disagreement
+}
+
+// Representative returns the finding whose Problem and Fix stand for the
+// group: the longest Problem among findings that carry a Fix, or the longest
+// Problem overall when none does (ties keep the first seen). Both fields come
+// from that one finding, because findings in a group can describe different
+// defects at one place, and taking each field's longest value on its own paired
+// one reviewer's Problem with another's Fix (issue 10463). Shared building
+// block.
+func Representative(group []Finding) Finding {
+	best, found := -1, false
+	for i, f := range group {
+		hasFix := strings.TrimSpace(f.Fix) != ""
+		switch {
+		case best < 0, hasFix && !found:
+			best, found = i, hasFix
+		case hasFix == found && len(f.Problem) > len(group[best].Problem):
+			best = i
+		}
+	}
+	if best < 0 {
+		return Finding{}
+	}
+	return group[best]
 }
 
 // LongestField returns the longest value of sel across the group (ties keep the

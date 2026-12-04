@@ -79,6 +79,23 @@ func TestMerge_LongestProblemAndFix_MaxEst(t *testing.T) {
 	eq(t, m.EstMinutes, 45, "max estimate (most pessimistic)")
 }
 
+// The merged Problem and Fix come from one source finding. In the EST-10463
+// rerun a users.go cluster showed kai's contract Problem with dax's stub-driver
+// test Fix, because each field was picked as the longest on its own.
+func TestMerge_ProblemAndFixFromOneFinding(t *testing.T) {
+	kaiProblem := "the function contract is unclear and leaks database/sql errors to callers"
+	kaiFix := "return a typed result"
+	daxProblem := "no test covers the error path"
+	daxFix := "add a test with a stub SQL driver that fails the query and assert the error is wrapped"
+	m := Merge([]Finding{
+		mf("HIGH", "users.go", 9, daxProblem, daxFix, "testing", 20, "e", "dax"),
+		mf("HIGH", "users.go", 9, kaiProblem, kaiFix, "design", 20, "e", "kai"),
+	})
+	pair := [2]string{m.Problem, m.Fix}
+	isTrue(t, pair == [2]string{kaiProblem, kaiFix} || pair == [2]string{daxProblem, daxFix},
+		"Problem and Fix must come from the same finding")
+}
+
 func TestMerge_ModalCategoryAlphabeticTiebreak(t *testing.T) {
 	m := Merge([]Finding{
 		mf("HIGH", "a.go", 1, "p", "f", "security", 10, "e", "a"),

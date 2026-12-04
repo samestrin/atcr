@@ -114,8 +114,9 @@ func dedupeCluster(cluster []Finding, keys []string, adjudicatedMerges map[strin
 	// is classified up to three times. The integer-exact relation is stored
 	// verbatim and every site below reads rel[i][j] (never a fresh float
 	// comparison), so the deterministic 0.7/0.4 boundary is preserved. The
-	// composite distance is derived inline (mirroring pairDistance): 0 when the
-	// pair shares a non-empty AST key (the 13.1 isomorphism signal), else 1-Jaccard.
+	// composite distance is derived inline (mirroring pairDistance): keyedDistance
+	// when the pair shares a non-empty AST key (the 13.1 isomorphism signal), else
+	// 1-Jaccard.
 	rel := make([][]relation, n)
 	sim := make([][]float64, n)
 	dist := make([][]float64, n)
@@ -131,7 +132,7 @@ func dedupeCluster(cluster []Finding, keys []string, adjudicatedMerges map[strin
 			sim[i][j], sim[j][i] = s, s
 			d := distanceCeiling - s
 			if keys[i] != "" && keys[i] == keys[j] {
-				d = distanceFloor
+				d = keyedDistance(s)
 			}
 			dist[i][j], dist[j][i] = d, d
 		}

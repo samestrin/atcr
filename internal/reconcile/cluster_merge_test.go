@@ -30,6 +30,18 @@ func TestMergeJSONFindings_UnionsMembers(t *testing.T) {
 	assert.Equal(t, 10, m.Line)
 }
 
+// The merged Problem and Fix come from one member. In the EST-10463 rerun a
+// users.go cluster showed kai's contract Problem with dax's stub-driver test
+// Fix, because each field was picked as the longest on its own.
+func TestMergeJSONFindings_ProblemAndFixFromOneMember(t *testing.T) {
+	kai := JSONFinding{Severity: "HIGH", File: "users.go", Line: 9, Problem: "the function contract is unclear and leaks database/sql errors to callers", Fix: "return a typed result", Reviewers: []string{"kai"}, Confidence: "MEDIUM"}
+	dax := JSONFinding{Severity: "HIGH", File: "users.go", Line: 9, Problem: "no test covers the error path", Fix: "add a test with a stub SQL driver that fails the query and assert the error is wrapped", Reviewers: []string{"dax"}, Confidence: "MEDIUM"}
+	m := MergeJSONFindings([]JSONFinding{dax, kai})
+	pair := [2]string{m.Problem, m.Fix}
+	assert.Contains(t, [][2]string{{kai.Problem, kai.Fix}, {dax.Problem, dax.Fix}}, pair,
+		"Problem and Fix must come from the same member")
+}
+
 // TestMergeJSONFindings_SingleIsIdentity: a one-member group has nothing to
 // collapse and is returned unchanged (the apply path never unions fewer than two
 // records, but the helper must be total).

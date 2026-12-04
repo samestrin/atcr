@@ -452,7 +452,8 @@ func sortMerged(m []Merged) {
 // clusterKeys returns the AST group key for each finding in a cluster (empty
 // strings when g is nil or supplies no key), aligned by index with cluster. The
 // keys feed the composite edge-weight distance: two findings sharing a non-empty
-// key are structurally isomorphic (13.1) and matched at distance 0.
+// key are structurally isomorphic (13.1) and matched at keyedDistance, below
+// any text-only match.
 func clusterKeys(cluster []Finding, g Grouper) []string {
 	keys := make([]string, len(cluster))
 	if g == nil {
