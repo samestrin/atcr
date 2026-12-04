@@ -25,10 +25,10 @@
 #      git@github.com:<you>/axi.git`, then `git push no-mistakes`; v1.30.1 or
 #      newer for forks). It runs the pipeline and opens the PR.
 #
-# `reviewed_revision` below is the v1.4.0 release commit (6c823d60, #1065),
-# re-checked 2026-12-03. It includes the AC5-E15 hook_check fix (dfe6b7f5,
+# `reviewed_revision` below is the v1.4.1 release commit (b92fe149, #1074),
+# re-checked 2026-12-04. It includes the AC5-E15 hook_check fix (dfe6b7f5,
 # #1066), which post-dated the original d1f90788 (#1063) pin. Every file:line
-# below was checked on the 6c823d60 tree and its cited lines contain the text
+# below was checked on the b92fe149 tree and its cited lines contain the text
 # pinned by TestAXICitationsHoldTheirPinnedText; the ranges were also manually
 # checked against the claims. This pin is the tag commit, not the earlier main
 # head, because repo PRs are squash-merged. One citation is by symbol rather
@@ -47,7 +47,7 @@
     description: "Fans a git range, branch or whole-repository scan out to a panel of heterogeneous LLM reviewers and deterministically reconciles their findings into one deduplicated, confidence-scored report, with TOON on the agent path for an agent to consume."
     admission:
       status: exception
-      reviewed_revision: 6c823d60362ec6fed0a47a1f310073034055d49f
+      reviewed_revision: b92fe1492b996d6e233103eee4ac4c96817798d3
       reviewed_components:
         - README.md
         - go.mod
