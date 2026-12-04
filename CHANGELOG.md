@@ -16,6 +16,23 @@ Development notes from before the first tagged release (`v0.1.0`, 2026-07-24) ar
 
 Changes not yet released are in [`changelog.d/`](changelog.d/), one file per change.
 
+## [1.4.1] - 2026-12-04
+
+### Fixed
+
+- `atcr quickstart` binds mira to the next listed model instead of
+  Synthetic's GLM-5.3, which can answer on the reasoning channel only and has
+  no thinking-off switch, so mira truncated twice and contributed nothing; the
+  default panel still runs GLM, Kimi and DeepSeek. Each GLM agent it writes
+  also gets a `<persona>-fallback` agent on the next non-GLM model, and a
+  200-second call timeout so that backup still has time to serve the slot,
+  because GLM-5.3 can truncate on any agent. Reconcile no longer pairs a
+  reviewer's finding with another reviewer's finding about a different
+  problem in the same function, which could show one defect's Problem with
+  another's Fix and leave the real match as a solo finding. A merged finding
+  now takes its Problem and Fix from the same reviewer's finding instead of
+  the longest of each, which could still mix two defects. (issue 10463)
+
 ## [1.4.0] - 2026-12-03
 
 ### Added
@@ -1341,7 +1358,8 @@ Changes not yet released are in [`changelog.d/`](changelog.d/), one file per cha
 
 - Updated stale `cmd/atcr/...` comment cross-references and the `newRootCmd` symbol name to `cli/...`/`NewRootCmdWithClient` in ~12 non-relocated files, closing out documentation drift left by the Sprint 34.0 CLI relocation.
 
-[Unreleased]: https://github.com/samestrin/atcr/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/samestrin/atcr/compare/v1.4.1...HEAD
+[1.4.1]: https://github.com/samestrin/atcr/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/samestrin/atcr/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/samestrin/atcr/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/samestrin/atcr/compare/v1.1.0...v1.2.0
