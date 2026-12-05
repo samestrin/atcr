@@ -1,1 +1,1 @@
-- Under `secret_guard: redact`, a tool loop's secret-scan cache no longer stops caching once it holds 256 texts: it now evicts the oldest text, so later turns stay cached, and it logs one warning the first time it evicts (epic 170).
+- Under `secret_guard: redact`, a tool loop's secret-scan cache no longer stops caching once it holds 256 texts: it now evicts the oldest text, so later turns stay cached, and it logs one warning the first time it evicts. (epic 170)
