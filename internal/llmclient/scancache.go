@@ -20,6 +20,7 @@ type ScanCache struct {
 	mu   sync.Mutex
 	max  int
 	hits map[string][]payload.SecretHit
+	order []string
 }
 
 // NewScanCache returns a ScanCache that stores at most max texts.
