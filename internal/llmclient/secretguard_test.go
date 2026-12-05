@@ -519,21 +519,123 @@ func TestChat_SecretGuardScanCacheRetriesErrors(t *testing.T) {
 	assert.Equal(t, []string{content, content}, *scanned)
 }
 
-// The cache is bounded: once it holds max texts it stores no more, and a text
-// it did not store is scanned on every call, as without a cache.
-func TestChat_SecretGuardScanCacheIsBounded(t *testing.T) {
+// The cache is bounded by evicting its oldest text: past max texts it still
+// holds max, a text stored past the bound is served from the cache, the evicted
+// text is scanned again when next sent, and the first eviction is logged once
+// (rows 1a2eb5bc86c82d68, 4789b48b3a4a14e5). This replaces the stop-at-the-bound
+// test, which pinned the behavior those rows ask to change.
+func TestChat_SecretGuardScanCacheEvictsOldest(t *testing.T) {
 	srv, _, _ := guardServer(t)
 	scanned := stubScanner(t, nil)
+	var logs bytes.Buffer
+	ctx := log.NewContext(context.Background(), slog.New(slog.NewTextHandler(&logs, nil)))
 
+	const max = 2
 	inv := guardInv(srv, "redact", 0)
-	inv.ScanCache = NewScanCache(1)
-	msgs := []Message{{Role: "user", Content: strp("a")}, {Role: "user", Content: strp("b")}}
+	inv.ScanCache = NewScanCache(max)
 	c := fastRetry(srv.Client())
-	for range 2 {
-		_, err := c.Chat(context.Background(), inv, msgs, nil)
+	send := func(texts ...string) {
+		t.Helper()
+		var msgs []Message
+		for _, s := range texts {
+			msgs = append(msgs, Message{Role: "user", Content: strp(s)})
+		}
+		_, err := c.Chat(ctx, inv, msgs, nil)
 		require.NoError(t, err)
 	}
-	assert.Equal(t, []string{"a", "b", "b"}, *scanned)
+
+	send("a", "b", "c") // max+1 distinct texts: c evicts a
+	assert.Len(t, inv.ScanCache.hits, max, "the cache still holds max texts")
+	assert.Equal(t, []string{"a", "b", "c"}, *scanned)
+
+	send("c") // stored past the bound
+	assert.Equal(t, []string{"a", "b", "c"}, *scanned, "c is served from the cache")
+
+	send("a") // the oldest, evicted
+	assert.Equal(t, []string{"a", "b", "c", "a"}, *scanned, "the oldest text is scanned again")
+	assert.Len(t, inv.ScanCache.hits, max)
+
+	assert.Equal(t, 1, strings.Count(logs.String(), "scan cache is full"), "the first eviction is logged, and only that one: %s", logs.String())
+	assert.Contains(t, logs.String(), "evicting the oldest")
+}
+
+// max <= 0 stores nothing: every text is scanned on every call, as with a nil
+// cache, and nothing is evicted (or logged) from the empty map.
+func TestScanCache_NonPositiveMaxStoresNothing(t *testing.T) {
+	for _, max := range []int{0, -1} {
+		t.Run(fmt.Sprint(max), func(t *testing.T) {
+			scanned := stubScanner(t, nil)
+			var logs bytes.Buffer
+			ctx := log.NewContext(context.Background(), slog.New(slog.NewTextHandler(&logs, nil)))
+			c := NewScanCache(max)
+			text := "key " + chatAWSKey
+			for range 2 {
+				hits, err := c.scan(ctx, text)
+				require.NoError(t, err)
+				require.Len(t, hits, 1)
+			}
+			assert.Equal(t, []string{text, text}, *scanned)
+			assert.Empty(t, c.hits)
+			assert.Empty(t, logs.String())
+		})
+	}
+}
+
+// Concurrent callers that keep pushing distinct texts through a small cache
+// evict under contention: under -race this must stay clean, the cache must
+// never grow past max, and the eviction is still logged exactly once.
+func TestScanCache_ConcurrentEvictionIsRaceFree(t *testing.T) {
+	old := scanSecrets
+	scanSecrets = func(_ context.Context, text string, _ *slog.Logger) ([]payload.SecretHit, error) {
+		return []payload.SecretHit{{Kind: "aws-access-token", Start: 0, End: len(text)}}, nil
+	}
+	t.Cleanup(func() { scanSecrets = old })
+	var logs syncBuffer
+	ctx := log.NewContext(context.Background(), slog.New(slog.NewTextHandler(&logs, nil)))
+
+	const max = 4
+	c := NewScanCache(max)
+	var wg sync.WaitGroup
+	for g := range 8 {
+		wg.Add(1)
+		go func(g int) {
+			defer wg.Done()
+			for i := range 50 {
+				hits, err := c.scan(ctx, fmt.Sprintf("text-%d", (g+i)%12))
+				if err != nil || len(hits) != 1 {
+					t.Errorf("goroutine %d iteration %d: hits %v, err %v", g, i, hits, err)
+					return
+				}
+				hits[0].Kind = "mutated"
+			}
+		}(g)
+	}
+	wg.Wait()
+
+	c.mu.Lock()
+	n, order := len(c.hits), len(c.order)
+	c.mu.Unlock()
+	assert.Equal(t, max, n)
+	assert.Equal(t, max, order, "the eviction order tracks exactly the stored texts")
+	assert.Equal(t, 1, strings.Count(logs.String(), "scan cache is full"))
+}
+
+// syncBuffer is a bytes.Buffer safe for the concurrent writes of a shared logger.
+type syncBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+
+func (s *syncBuffer) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
 }
 
 // ScanCache.scan hands every caller its own copy of the hits: a caller that
