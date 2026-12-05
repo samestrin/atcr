@@ -63,8 +63,9 @@ func (l *toolLoop) chatInvocation() llmclient.Invocation {
 }
 
 // maxScanCacheTexts bounds a redact loop's scan cache. A run of defaultMaxTurns
-// sends far fewer messages; a longer one stops caching at the bound and scans
-// each later message on every turn, as with no cache.
+// sends far fewer messages; a longer one evicts the oldest text at the bound,
+// so the recent turns stay cached and an evicted text is scanned again only if
+// it is sent again. The first eviction is logged once.
 const maxScanCacheTexts = 256
 
 // markSent records that a Chat under inv returned without error after sending
