@@ -96,13 +96,25 @@ type openCodeSetupTarget struct{}
 
 func (openCodeSetupTarget) name() string { return "opencode" }
 
+// openCodeUserDir is OpenCode's user-level config dir (not ~/.opencode), the
+// parent of skillHarnesses' opencode user path.
+const openCodeUserDir = "~/.config/opencode"
+
 // agentDir is OpenCode's config dir: .opencode in a repository, and
-// ~/.config/opencode (not ~/.opencode) for the user, as skillHarnesses has it.
-func (openCodeSetupTarget) agentDir(s setupScope) string {
+// ~/.config/opencode for the user, under XDG_CONFIG_HOME instead when that is
+// inside HOME (userHarnessRel).
+func (t openCodeSetupTarget) agentDir(s setupScope) string {
 	if s.project {
 		return ".opencode"
 	}
-	return filepath.Join(".config", "opencode")
+	rel, _ := userHarnessRel(s.root, t.name(), openCodeUserDir)
+	return rel
+}
+
+// userWarning is userHarnessRel's warning for an XDG_CONFIG_HOME outside HOME.
+func (t openCodeSetupTarget) userWarning(s setupScope) string {
+	_, w := userHarnessRel(s.root, t.name(), openCodeUserDir)
+	return w
 }
 
 // plan writes the plugin whole: a marked plugin whose bytes differ is

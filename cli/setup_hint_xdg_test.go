@@ -161,3 +161,18 @@ func TestSetupOpenCode_XDGConfigHomeOutsideHomeWarns(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, errOut, "warning: "+want+"\n")
 }
+
+// HOME reached through a link, with XDG_CONFIG_HOME spelled through the real
+// path, is still inside HOME.
+func TestSetupOpenCode_XDGConfigHomeInsideSymlinkedHome(t *testing.T) {
+	isolate(t)
+	real := t.TempDir()
+	link := filepath.Join(t.TempDir(), "home")
+	require.NoError(t, os.Symlink(real, link))
+	t.Setenv("HOME", link)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(real, "xdg"))
+
+	rep := runSetupT(t, setupOptions{targets: openCodeOnly})
+	assert.Empty(t, rep.warnings)
+	assert.FileExists(t, filepath.Join(real, "xdg", "opencode", "plugins", "atcr.js"))
+}

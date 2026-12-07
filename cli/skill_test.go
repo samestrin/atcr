@@ -136,16 +136,16 @@ func TestSkillExport_ResolveDestination(t *testing.T) {
 	home, err := os.UserHomeDir()
 	require.NoError(t, err)
 
-	project, err := resolveSkillDest("claude", false, "")
+	project, _, err := resolveSkillDest("claude", false, "")
 	require.NoError(t, err)
 	assert.Equal(t, ".claude/skills/atcr", project)
 
-	user, err := resolveSkillDest("opencode", true, "")
+	user, _, err := resolveSkillDest("opencode", true, "")
 	require.NoError(t, err)
 	assert.Equal(t, filepath.Join(home, ".config", "opencode", "skills", "atcr"), user,
 		"a leading ~ must expand against the real home directory")
 
-	explicit, err := resolveSkillDest("nonesuch", true, "/tmp/somewhere/atcr")
+	explicit, _, err := resolveSkillDest("nonesuch", true, "/tmp/somewhere/atcr")
 	require.NoError(t, err, "--dir must bypass harness validation entirely")
 	assert.Equal(t, "/tmp/somewhere/atcr", explicit, "--dir is the literal destination, with no skill name appended")
 }
@@ -590,7 +590,7 @@ func TestSkillExport_DestinationIsAFileIsAUsageError(t *testing.T) {
 func TestSkillExport_DestHomeExpansionFailureNamesDest(t *testing.T) {
 	t.Setenv("HOME", "")
 
-	_, err := resolveSkillDest("claude", false, "~/skills/atcr")
+	_, _, err := resolveSkillDest("claude", false, "~/skills/atcr")
 	require.Error(t, err, "an unresolvable home directory must fail the ~/ expansion")
 	assert.Contains(t, err.Error(), "--dest", "the error must name --dest, the documented flag")
 	assert.NotContains(t, err.Error(), "--dir", "the error must not name the hidden deprecated --dir alias")
@@ -604,7 +604,7 @@ func TestSkillExport_DirExpandsLeadingTilde(t *testing.T) {
 	home, err := os.UserHomeDir()
 	require.NoError(t, err)
 
-	got, err := resolveSkillDest("claude", false, "~/.someagent/skills/atcr")
+	got, _, err := resolveSkillDest("claude", false, "~/.someagent/skills/atcr")
 	require.NoError(t, err)
 	assert.Equal(t, filepath.Join(home, ".someagent", "skills", "atcr"), got,
 		"a leading ~/ in --dir must expand, not become a literal directory name")
