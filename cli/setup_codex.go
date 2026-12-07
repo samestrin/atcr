@@ -226,12 +226,12 @@ func addCodexHooksFlag(path string, raw []byte) ([]byte, error) {
 		out += "[features] " + codexFlagMarker + "\n" + codexFlagLine + "\n"
 	}
 
-	after, err := decodeCodexConfig(path, []byte(out))
+	after, err := decodeCodexLineEdit(path, []byte(out), codexAddWhat, "add it by hand")
 	if err != nil {
-		return nil, fmt.Errorf("%s: cannot add [features] hooks = true by line edit (%v); refusing to overwrite it; add it by hand", path, err)
+		return nil, err
 	}
 	if !codexOnlyHooksDiffers(before, after, true) {
-		return nil, fmt.Errorf("%s: cannot add [features] hooks = true without changing other keys; refusing to overwrite it; add it by hand", path)
+		return nil, fmt.Errorf("%s: cannot %s without changing other keys; refusing to overwrite it; add it by hand", path, codexAddWhat)
 	}
 	return []byte(out), nil
 }
@@ -283,14 +283,31 @@ func removeCodexHooksFlag(path string, raw []byte) (out []byte, found bool, err 
 	}
 	out = []byte(strings.Join(lines, ""))
 
-	after, err := decodeCodexConfig(path, out)
+	after, err := decodeCodexLineEdit(path, out, codexRemoveWhat, "remove it by hand")
 	if err != nil {
-		return nil, false, fmt.Errorf("%s: cannot remove setup's [features] hooks = true by line edit (%v); refusing to overwrite it; remove it by hand", path, err)
+		return nil, false, err
 	}
 	if !codexOnlyHooksDiffers(after, before, false) {
-		return nil, false, fmt.Errorf("%s: cannot remove setup's [features] hooks = true without changing other keys; refusing to overwrite it; remove it by hand", path)
+		return nil, false, fmt.Errorf("%s: cannot %s without changing other keys; refusing to overwrite it; remove it by hand", path, codexRemoveWhat)
 	}
 	return out, true, nil
+}
+
+// codexAddWhat and codexRemoveWhat name each line edit in its refusals.
+const (
+	codexAddWhat    = "add [features] hooks = true"
+	codexRemoveWhat = "remove setup's [features] hooks = true"
+)
+
+// decodeCodexLineEdit decodes config.toml as a line edit left it. An edit that
+// no longer decodes is refused, saying what the edit was (what) and how to
+// make it by hand (fix), so a misread file is never written.
+func decodeCodexLineEdit(path string, out []byte, what, fix string) (map[string]any, error) {
+	after, err := decodeCodexConfig(path, out)
+	if err != nil {
+		return nil, fmt.Errorf("%s: cannot %s by line edit (%v); refusing to overwrite it; %s", path, what, err, fix)
+	}
+	return after, nil
 }
 
 // codexOnlyHooksDiffers reports whether with is without plus features.hooks

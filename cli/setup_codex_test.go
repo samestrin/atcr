@@ -417,6 +417,26 @@ func TestSetupCodex_RefusesAnEditThatChangesOtherKeys(t *testing.T) {
 	}
 }
 
+// Both line edits are decoded again before they are kept. Removal deletes
+// only whole lines, which no input found leaves undecodable, so its refusal
+// is tested here, on the step both edits share.
+func TestDecodeCodexLineEdit(t *testing.T) {
+	cases := []struct{ what, fix, want string }{
+		{codexAddWhat, "add it by hand", "/home/u/.codex/config.toml: cannot add [features] hooks = true by line edit ("},
+		{codexRemoveWhat, "remove it by hand", "/home/u/.codex/config.toml: cannot remove setup's [features] hooks = true by line edit ("},
+	}
+	for _, tc := range cases {
+		_, err := decodeCodexLineEdit("/home/u/.codex/config.toml", []byte("[features]hooks = true\n"), tc.what, tc.fix)
+		require.Error(t, err, tc.what)
+		assert.True(t, strings.HasPrefix(err.Error(), tc.want), err.Error())
+		assert.True(t, strings.HasSuffix(err.Error(), "); refusing to overwrite it; "+tc.fix), err.Error())
+
+		after, err := decodeCodexLineEdit("/home/u/.codex/config.toml", []byte("[features]\nhooks = true\n"), tc.what, tc.fix)
+		require.NoError(t, err, tc.what)
+		assert.Equal(t, map[string]any{"features": map[string]any{"hooks": true}}, after)
+	}
+}
+
 func TestCodexOnlyHooksDiffers(t *testing.T) {
 	m := func(kv ...any) map[string]any {
 		out := map[string]any{}
