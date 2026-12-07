@@ -151,7 +151,8 @@ func (e *setupEnv) created(rel string) bool {
 // dir's own parents setup created (~/.config for ~/.config/opencode),
 // relative to the scope root rather than to the agent dir. Hashes maps each
 // skill file setup wrote to the hex sha256 of what it wrote; a manifest from
-// before hashes were recorded has none, so it owns no skill file.
+// before hashes were recorded has none, so it owns no skill file until an
+// install finds a listed one still identical to atcr's and stamps it.
 type setupManifest struct {
 	Files   []string          `json:"created_files"`
 	Dirs    []string          `json:"created_dirs"`
@@ -562,7 +563,10 @@ func planSetupInstall(env *setupEnv, manifestRaw []byte, changes []setupChange) 
 			newFiles = append(newFiles, filepath.ToSlash(c.rel))
 			newDirs = append(newDirs, missingSetupDirs(env.dir, filepath.Dir(c.rel))...)
 		}
-		if c.owned && (pc.action == "created" || pc.action == "updated") {
+		// An unchanged file the manifest lists is one setup created and nobody
+		// edited, so stamping it lets a manifest from before hashes own it.
+		if c.owned && (pc.action == "created" || pc.action == "updated" ||
+			pc.action == "unchanged" && env.manifest.hasFile(filepath.ToSlash(c.rel))) {
 			hashes[filepath.ToSlash(c.rel)] = setupSHA256(c.content)
 		}
 		out = append(out, pc)
