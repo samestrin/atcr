@@ -175,6 +175,63 @@ func TestSetupOwnership_ManifestWithoutHashesOwnsNothing(t *testing.T) {
 	assert.Equal(t, "kept", actionFor(t, un, claudeSkillRel))
 	assertFileContent(t, skill, "older\n")
 	assert.FileExists(t, manifest)
+	assert.NotContains(t, readManifest(t, manifest).Hashes, "skills/atcr/SKILL.md", "an edited file is not stamped")
+}
+
+// Epic 176 fix F1: a manifest from before hashes lists the skill files setup
+// created. While one still matches the embedded tree, install stamps its
+// hash, so a later atcr with different content updates it and uninstall
+// removes it, instead of keeping it forever.
+func TestSetupOwnership_LegacyManifestStampsUneditedFiles(t *testing.T) {
+	home := setupHome(t)
+	before := snapshotTree(t, home)
+	runSetupT(t, setupOptions{})
+	manifest := filepath.Join(home, ".claude", setupManifestName)
+	m := readManifest(t, manifest)
+	want := m.Hashes
+	require.NotEmpty(t, want)
+	m.Hashes = nil
+	require.NoError(t, os.WriteFile(manifest, m.encode(), 0o644))
+
+	rep := runSetupT(t, setupOptions{})
+	assert.Equal(t, "unchanged", actionFor(t, rep, claudeSkillRel))
+	assert.Equal(t, want, readManifest(t, manifest).Hashes, "every unedited file setup created is stamped")
+
+	// A later atcr ships a different SKILL.md: setup now owns the file, so it
+	// updates it.
+	env := &setupEnv{scope: setupScope{root: home}, rel: ".claude", dir: filepath.Join(home, ".claude"), manifest: readManifest(t, manifest)}
+	newer := setupChange{rel: filepath.FromSlash("skills/atcr/SKILL.md"), content: []byte("a newer atcr's skill\n"), owned: true}
+	plan, err := planSetupInstall(env, []byte("{}"), []setupChange{newer})
+	require.NoError(t, err)
+	require.Len(t, plan, 2)
+	assert.Equal(t, "updated", plan[1].action)
+
+	un := runSetupT(t, setupOptions{uninstall: true})
+	assert.Equal(t, "removed", actionFor(t, un, claudeSkillRel))
+	assertSamePaths(t, before, snapshotTree(t, home), "nothing setup wrote is left")
+}
+
+// A file identical to atcr's that the manifest does not list was the user's
+// before setup ran: install does not stamp it, and uninstall leaves it.
+func TestSetupOwnership_UnlistedIdenticalFileNotStamped(t *testing.T) {
+	home := setupHome(t)
+	skill := filepath.Join(home, filepath.FromSlash(claudeSkillRel))
+	require.NoError(t, os.MkdirAll(filepath.Dir(skill), 0o755))
+	require.NoError(t, os.WriteFile(skill, embeddedSkillMD(t), 0o644))
+
+	rep := runSetupT(t, setupOptions{})
+	assert.Equal(t, "unchanged", actionFor(t, rep, claudeSkillRel))
+	m := readManifest(t, filepath.Join(home, ".claude", setupManifestName))
+	assert.False(t, m.hasFile("skills/atcr/SKILL.md"))
+	assert.NotContains(t, m.Hashes, "skills/atcr/SKILL.md")
+
+	again := runSetupT(t, setupOptions{})
+	assert.False(t, again.changed)
+	assert.NotContains(t, readManifest(t, filepath.Join(home, ".claude", setupManifestName)).Hashes, "skills/atcr/SKILL.md")
+
+	un := runSetupT(t, setupOptions{uninstall: true})
+	assert.Equal(t, "kept", actionFor(t, un, claudeSkillRel))
+	assertFileContent(t, skill, string(embeddedSkillMD(t)))
 }
 
 // Row 84107c6109119199: a user file in a dir setup created keeps the dir,
