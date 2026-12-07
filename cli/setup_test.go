@@ -331,6 +331,22 @@ func TestSetup_RefusesNonDirectoryAndNonFileInTheWay(t *testing.T) {
 	}
 }
 
+// settings.json is read before it is planned, so a directory there is refused
+// by the read, naming the path, before planSetupWrite's regular-file check.
+func TestSetup_RefusesDirectoryAtSettingsJSON(t *testing.T) {
+	home := setupHome(t)
+	settings := filepath.Join(home, ".claude", "settings.json")
+	require.NoError(t, os.MkdirAll(settings, 0o755))
+	before := snapshotTree(t, home)
+
+	for _, opts := range []setupOptions{{}, {dryRun: true}, {uninstall: true}} {
+		_, err := runSetup(opts)
+		require.Error(t, err, "%+v", opts)
+		assert.Contains(t, err.Error(), "reading "+settings+":", "%+v", opts)
+		assert.Equal(t, before, snapshotTree(t, home), "%+v", opts)
+	}
+}
+
 func TestSetup_RepairsDuplicateHookEntries(t *testing.T) {
 	home := setupHome(t)
 	settings := filepath.Join(home, ".claude", "settings.json")

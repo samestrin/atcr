@@ -123,6 +123,10 @@ func TestSetupCodex_ConfigKeepsOtherTablesAndComments(t *testing.T) {
 			in:   "[features]\nnote = \"\"\"a\"\"\"\" # [\nnote2 = '''b'''' # [\n\n[other]\nk = 1\n",
 			want: "[features]\n" + codexFlagLine + "\nnote = \"\"\"a\"\"\"\" # [\nnote2 = '''b'''' # [\n\n[other]\nk = 1\n",
 		},
+		"features header at EOF without a newline": {
+			in:   "model = \"o3\"\n[features]",
+			want: "model = \"o3\"\n[features]\n" + codexFlagLine + "\n",
+		},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -319,6 +323,51 @@ func TestTOMLBracketDepth_FourQuoteCloser(t *testing.T) {
 		assert.Equal(t, tc.depth, depth, tc.line)
 		assert.Equal(t, tc.after, after, tc.line)
 	}
+}
+
+// A [features]-looking line inside a multi-line array closes what it opens,
+// and an escaped quote does not close the string it is in.
+func TestTOMLBracketDepth_ArraysAndEscapes(t *testing.T) {
+	cases := []struct {
+		line          string
+		depth         int
+		open          string
+		wantDepth     int
+		wantMultiline string
+	}{
+		{`args = [`, 0, "", 1, ""},
+		{`  ["features"],`, 1, "", 1, ""},
+		{`  [features] ]`, 1, "", 0, ""},
+		{`]`, 1, "", 0, ""},
+		{`a \""" [`, 0, `"""`, 0, `"""`},
+		{`a \\""" [`, 0, `"""`, 1, ""},
+		{`x = "a\"" [`, 0, "", 1, ""},
+	}
+	for _, tc := range cases {
+		depth, multiline := tomlBracketDepth(tc.line, tc.depth, tc.open)
+		assert.Equal(t, tc.wantDepth, depth, tc.line)
+		assert.Equal(t, tc.wantMultiline, multiline, tc.line)
+	}
+}
+
+// A hooks key that opens a multi-line array cannot be replaced by its line
+// alone: the rest of the array is left dangling, the edit no longer decodes,
+// and the file is refused untouched.
+func TestSetupCodex_RefusesAnEditThatNoLongerDecodes(t *testing.T) {
+	home := setupHome(t)
+	config := writeCodexFile(t, home, "config.toml", "[features]\nhooks = [\n  1,\n]\n")
+	before := snapshotTree(t, home)
+
+	for _, opts := range []setupOptions{{targets: codexOnly}, {targets: codexOnly, dryRun: true}} {
+		_, err := runSetup(opts)
+		require.Error(t, err, "%+v", opts)
+		assert.Contains(t, err.Error(), config+": cannot add [features] hooks = true by line edit (")
+		assert.Equal(t, before, snapshotTree(t, home), "%+v", opts)
+	}
+	rep, err := runSetup(setupOptions{targets: codexOnly, uninstall: true})
+	require.NoError(t, err, "no marked key: nothing of setup's to remove")
+	assert.False(t, rep.changed)
+	assert.Equal(t, before, snapshotTree(t, home))
 }
 
 // The line scanner finds a "[features]" header with a plain match, so one
