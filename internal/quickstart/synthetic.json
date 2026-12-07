@@ -7,8 +7,18 @@
     "api_key_env": "LLM_SYNTHETIC_API_KEY"
   },
   "models": [
+    "infinite:small:vision",
+    "syn:large:text",
+    "syn:small:text",
+    "syn:large:vision",
+    "syn:small:vision",
+    "hf:openai/gpt-oss-120b",
     "hf:zai-org/GLM-5.3",
-    "hf:moonshotai/Kimi-K3",
-    "hf:deepseek-ai/DeepSeek-V4.1-Flash"
+    "hf:zai-org/GLM-5.3-Flash",
+    "hf:deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "hf:moonshotai/Kimi-K3.1-Pro",
+    "hf:Qwen/Qwen3.8-27B",
+    "hf:thinkingmachines/Inkling-2-Mini",
+    "hf:zai-org/GLM-4.7-Flash"
   ]
 }
