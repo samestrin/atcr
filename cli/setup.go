@@ -144,9 +144,10 @@ func (e *setupEnv) created(rel string) bool {
 // dir's own parents setup created (~/.config for ~/.config/opencode),
 // relative to the scope root rather than to the agent dir.
 type setupManifest struct {
-	Files   []string `json:"created_files"`
-	Dirs    []string `json:"created_dirs"`
-	Parents []string `json:"created_parent_dirs,omitempty"`
+	Files   []string          `json:"created_files"`
+	Dirs    []string          `json:"created_dirs"`
+	Parents []string          `json:"created_parent_dirs,omitempty"`
+	Hashes  map[string]string `json:"file_sha256,omitempty"`
 }
 
 func (m setupManifest) hasFile(rel string) bool {
