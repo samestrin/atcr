@@ -197,11 +197,12 @@ month shards still conflict at merge.
   keeps the newest one. A `wontfix` is the one unconditional exception: if any
   clone dismissed the id, the dismissal wins no matter when it was written.
   Otherwise the resolution with the latest timestamp wins, so a later `resolved`
-  beats an earlier `unreproducible`. The status chain (`wontfix` >
-  `unreproducible` > `attempts-exhausted` > `resolved` > `deferred`) only breaks
-  an exact same-timestamp tie; the same chain decides which record
-  `atcr debt compact` retains. Read the result with `atcr debt list`; do not
-  hand-edit event files to change a status.
+  beats an earlier `unreproducible`. On an exact same-timestamp tie, a settled
+  status outranks an unsettled one, with the status chain (`wontfix` >
+  `unreproducible` > `attempts-exhausted` > `resolved` > `deferred`) deciding
+  inside each half; the same chain decides which record `atcr debt compact`
+  retains. Read the result with `atcr debt list`; do not hand-edit event files
+  to change a status.
 - `atcr debt compact` does nothing to `items/`, so a shared event store keeps its
   full history and does not shrink at merge time. If unbounded growth matters
   more than sharing, keep a single-writer month-shard store instead — do not
@@ -222,8 +223,8 @@ converted first.
 
 A repo that keeps its technical debt as a hand-edited README table moves it into
 a store once. After the move the store is the one source of truth and the README
-is generated from it. The steps below use `docs/technical-debt/`; put your
-repo's folder in its place (for example `technical-debt/`). Pass
+is generated from it. The steps below use `<debt-dir>/`; replace that visible
+placeholder with your repo's folder (for example `technical-debt/`). Pass
 `--store` to every command, so the move needs no edit to `.atcr/config.yaml`.
 
 1. Move the table out of the way. `atcr debt report --output` refuses to
@@ -231,16 +232,17 @@ repo's folder in its place (for example `technical-debt/`). Pass
    cannot stay where the new one goes:
 
    ```bash
-   git mv docs/technical-debt/README.md docs/technical-debt/README.import.md
+   git mv <debt-dir>/README.md <debt-dir>/README.import.md
    ```
 
    The import reads this staged rename: each record's `source_report.path`
-   becomes the pre-rename `docs/technical-debt/README.md` and its
+   becomes the pre-rename `<debt-dir>/README.md` and its
    `source_report.commit` the HEAD commit that holds that path, so the old list
    stays findable after `README.import.md` is deleted. Keep the move staged
    until the import runs. With no staged rename (the move is already committed,
-   or the file is in no git repository), `path` stays the import argument and
-   `commit` is omitted.
+   or the file is in no git repository), `path` is the import argument made
+   relative to the repository root when it is inside the repository, or just
+   its base name when it is outside; `commit` is omitted.
 
 2. Dry-run the import and fix every row it rejects in `README.import.md`
    (list each fix in the pull request). Repeat until it reports
@@ -250,15 +252,15 @@ repo's folder in its place (for example `technical-debt/`). Pass
    to that layout first.
 
    ```bash
-   atcr debt import docs/technical-debt/README.import.md --store docs/technical-debt/store --dry-run
+   atcr debt import <debt-dir>/README.import.md --store <debt-dir>/store --dry-run
    ```
 
 3. Import, then convert the new store to the [event
    layout](#event-layout-one-file-per-item) so clones can share it:
 
    ```bash
-   atcr debt import docs/technical-debt/README.import.md --store docs/technical-debt/store
-   atcr debt convert --store docs/technical-debt/store
+   atcr debt import <debt-dir>/README.import.md --store <debt-dir>/store
+   atcr debt convert --store <debt-dir>/store
    ```
 
    Running the import a second time writes nothing; that shows the first run
@@ -267,8 +269,8 @@ repo's folder in its place (for example `technical-debt/`). Pass
 4. Generate the new README and delete the old table:
 
    ```bash
-   atcr debt report --format md --output docs/technical-debt/README.md --store docs/technical-debt/store
-   rm docs/technical-debt/README.import.md
+   atcr debt report --format md --output <debt-dir>/README.md --store <debt-dir>/store
+   rm <debt-dir>/README.import.md
    ```
 
 5. Commit the store (its `items/` directory and `.event-layout` marker
@@ -381,7 +383,7 @@ rather than a fabricated value that `resolve` could not match.
 | `confidence` | string | Reviewer-panel confidence (`LOW` / `MEDIUM` / `HIGH` / `VERIFIED`); `atcr debt add --confidence` writes it |
 | `model` | string | Model that produced the finding |
 | `justification` | string | Why it was resolved/dismissed (`--reason`) |
-| `source_report` | object | Report the finding came from: `{"path": …, "line": …, "section": …, "commit": …}` (`line`/`section`/`commit` omitted when unset). An import from a staged `git mv` names the README's pre-rename path in `path` and the HEAD commit that holds it in `commit`; with no staged rename `path` stays the import argument and `commit` is omitted |
+| `source_report` | object | Report the finding came from: `{"path": …, "line": …, "section": …, "commit": …}` (`line`/`section`/`commit` omitted when unset). An import from a staged `git mv` names the README's pre-rename path in `path` and the HEAD commit that holds it in `commit`; with no staged rename, `path` is the import argument made relative to the repository root when inside it, or just its base name when outside, and `commit` is omitted |
 | `status` | string | Empty (open), `deferred`, `resolved`, `wontfix`, `unreproducible`, or `attempts-exhausted` |
 | `resolved_at` | string | Timestamp of the terminal record |
 | `origin` | string | **v3** — `review` or `manual` |
@@ -546,8 +548,8 @@ layout; columns are found by header name, so other orders read alike) and
 writes each one to the store, in whichever layout the store uses.
 
 ```bash
-atcr debt import docs/technical-debt/README.md --dry-run   # what would be written; writes nothing
-atcr debt import docs/technical-debt/README.md             # write it
+atcr debt import <debt-dir>/README.md --dry-run   # what would be written; writes nothing
+atcr debt import <debt-dir>/README.md             # write it
 ```
 
 Flags: `--store`, `--dry-run`.
@@ -574,8 +576,9 @@ section heading, which `atcr debt report` groups by. When the README is the
 destination of a rename staged in its repository (the migration recipe's
 `git mv`), the path is the README's pre-rename path and `commit` is the HEAD
 commit that holds it, so the old list stays findable after the renamed copy is
-deleted. With no staged rename the path stays the import argument and `commit`
-is omitted.
+deleted. With no staged rename the path is the import argument made relative
+to the repository root when it is inside the repository, or just its base name
+when it is outside, and `commit` is omitted.
 
 Every item row ends up in exactly one of three lists, and the first line of the
 output counts them:
@@ -585,9 +588,10 @@ output counts them:
   newest section is kept (the later row in the file on a tie), and the output
   names the line it was merged into.
 - **rejected**: the row cannot be imported as written, with the reason printed:
-  it is under no dated section, its marker or severity is unknown, its File or
-  Problem cell is empty, its Est Minutes is too large, or the record would be
-  too large for the store.
+  it is under no dated section, its cell count differs from its table's header,
+  its marker or severity is unknown, its File or Problem cell is empty, its Est
+  Minutes is too large, its Attempts is not a whole number >= 0, or the record
+  would be too large for the store.
 
 ```text
 42 item rows: 39 imported, 2 merged, 1 rejected.
@@ -655,8 +659,8 @@ two READMEs carrying the same `### [date] From: ...` heading keep separate
 sections. Dated sections come newest first, then undated ones, ties by heading
 then source path; items that came
 from no README section (filed by `atcr reconcile` or `atcr debt add`) come last,
-under **Not from a README section**. Within a table the most severe items come
-first, then by file and line.
+under the **Not from a README section** heading. Within a table the most severe
+items come first, then by file and line.
 
 ```bash
 atcr debt report                                         # print the report
@@ -1556,8 +1560,10 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: stable
+      - name: Install atcr
+        run: go install github.com/samestrin/atcr/cmd/atcr@latest
       # Fails the job if the committed dashboard no longer matches the source data.
-      - run: go run ./cmd/atcr debt dashboard --output docs/debt-report.md --check
+      - run: atcr debt dashboard --output docs/debt-report.md --check
 ```
 
 To auto-regenerate instead of gating, drop the `--check` and commit the result
