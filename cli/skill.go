@@ -127,13 +127,15 @@ func userHarnessRel(home, harness, user string) (rel, warning string) {
 }
 
 // pathInside returns p relative to dir when p is dir or lies inside it,
-// comparing the paths as given and then with symlinks resolved.
+// comparing the paths as given and then with symlinks resolved. p need not
+// exist yet (setup creates XDG_CONFIG_HOME): its longest existing ancestor is
+// resolved and the rest kept as written.
 func pathInside(dir, p string) (string, bool) {
 	if r, err := filepath.Rel(dir, p); err == nil && filepath.IsLocal(r) {
 		return r, true
 	}
 	rd, err1 := filepath.EvalSymlinks(dir)
-	rp, err2 := filepath.EvalSymlinks(p)
+	rp, err2 := resolveExisting(p)
 	if err1 != nil || err2 != nil {
 		return "", false
 	}
@@ -141,6 +143,24 @@ func pathInside(dir, p string) (string, bool) {
 		return r, true
 	}
 	return "", false
+}
+
+// resolveExisting is p with symlinks resolved in its longest existing
+// ancestor; the missing tail is joined back on unchanged.
+func resolveExisting(p string) (string, error) {
+	var tail []string
+	for {
+		r, err := filepath.EvalSymlinks(p)
+		if err == nil {
+			return filepath.Join(append([]string{r}, tail...)...), nil
+		}
+		parent := filepath.Dir(p)
+		if !errors.Is(err, fs.ErrNotExist) || parent == p {
+			return "", err
+		}
+		tail = append([]string{filepath.Base(p)}, tail...)
+		p = parent
+	}
 }
 
 // dirIsNonEmpty reports whether path exists and holds at least one meaningful
