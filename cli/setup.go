@@ -254,6 +254,9 @@ type setupReport struct {
 	// either is empty when it could not be found.
 	hookAtcr string
 	selfExec string
+	// warnings are the targets' notes on where they wrote (an OpenCode dir
+	// kept at ~/.config while XDG_CONFIG_HOME points outside HOME).
+	warnings []string
 }
 
 // setupExecutable reports the running executable; tests replace it, since
@@ -328,10 +331,15 @@ func runSetup(opts setupOptions) (setupReport, error) {
 		}
 		p, err := planSetupTarget(t, scope, opts.uninstall)
 		if err != nil {
-			return setupReport{}, setupTargetHint(err, name, opts.targets)
+			return setupReport{}, setupTargetHint(err, name, opts)
 		}
 		plans = append(plans, p)
 		rep.targets = append(rep.targets, name)
+		if w, ok := t.(setupWarner); ok && !scope.project {
+			if msg := w.userWarning(scope); msg != "" {
+				rep.warnings = append(rep.warnings, msg)
+			}
+		}
 	}
 
 	for _, p := range plans {
@@ -360,24 +368,47 @@ func runSetup(opts setupOptions) (setupReport, error) {
 	return rep, nil
 }
 
-// setupTargetHint adds, to a plan error from one target of a run that named
-// no --target, how to set up the other harnesses without it: every target is
-// planned before any is written, so one harness's unmergeable file stops the
-// whole run, and a user of another harness may not know the file is there.
-func setupTargetHint(err error, failed string, named []string) error {
-	if len(named) > 0 {
-		return err
+// setupWarner is a target with something to say about its user-level dir.
+type setupWarner interface {
+	userWarning(s setupScope) string
+}
+
+// setupTargetHint adds, to a plan error from one target, that nothing was
+// written and the command that skips that target: every target is planned
+// before any is written, so one harness's unmergeable file or symlinked dir
+// stops the whole run, and a user of another harness may not know it is
+// there. The advice is worded for the mode (an uninstall changes, it does not
+// set up) and keeps the run's own flags.
+func setupTargetHint(err error, failed string, opts setupOptions) error {
+	named := opts.targets
+	if len(named) == 0 {
+		named = setupTargetNames()
 	}
 	var others []string
-	for _, name := range setupTargetNames() {
+	for _, name := range named {
 		if name != failed {
 			others = append(others, name)
 		}
 	}
-	if len(others) == 0 {
-		return err
+	verb, advice := "written", "set up only the other harnesses"
+	if opts.uninstall {
+		verb, advice = "changed", "change only the other harnesses"
 	}
-	return fmt.Errorf("%w; nothing was written; to set up only the other harnesses, run with --target %s", err, strings.Join(others, ","))
+	if len(others) == 0 {
+		return fmt.Errorf("%w; nothing was %s (target %s)", err, verb, failed)
+	}
+	parts := []string{"atcr setup"}
+	if opts.project {
+		parts = append(parts, "--project")
+	}
+	if opts.uninstall {
+		parts = append(parts, "--uninstall")
+	}
+	if opts.dryRun {
+		parts = append(parts, "--dry-run")
+	}
+	parts = append(parts, "--target", strings.Join(others, ","))
+	return fmt.Errorf("%w; nothing was %s; to skip %s and %s, run %s", err, verb, failed, advice, strings.Join(parts, " "))
 }
 
 // resolveSetupScope picks the scope root. The home directory as the working
@@ -455,13 +486,22 @@ func checkSetupPath(dir, rel string) error {
 			return fmt.Errorf("inspecting %s: %w", p, err)
 		}
 		if info.Mode()&os.ModeSymlink != 0 {
-			return fmt.Errorf("%s is a symlink; refusing to write through it (setup writes only inside real agent dirs); replace the link with a directory or file, or skip this target", p)
+			return fmt.Errorf("%s is a symlink; refusing to write through it (setup writes only inside real agent dirs); replace the link with a directory%s", p, setupLinkFix(i, len(parts)))
 		}
 		if i < len(parts)-1 && !info.IsDir() {
 			return fmt.Errorf("%s is not a directory; refusing to write beneath it", p)
 		}
 	}
 	return nil
+}
+
+// setupLinkFix is what replaces the link at parts[i]: a directory, or for the
+// last part, which may be a file, a directory or file.
+func setupLinkFix(i, n int) string {
+	if i == n-1 {
+		return " or file"
+	}
+	return ""
 }
 
 // planSetupTarget runs one target's plan (or uninstall) and adds the core's
@@ -808,11 +848,11 @@ func applySetupChanges(changes []plannedSetupChange) error {
 // install the skill in the same place.
 func setupSkillRel(harness, agentDir string, s setupScope) string {
 	h := skillHarnesses[harness]
-	p := h.project
+	p := filepath.FromSlash(h.project)
 	if !s.project {
-		p = strings.TrimPrefix(h.user, "~/")
+		p, _ = userHarnessRel(s.root, harness, h.user)
 	}
-	rel, err := filepath.Rel(agentDir, filepath.FromSlash(p))
+	rel, err := filepath.Rel(agentDir, p)
 	if err != nil {
 		return p // checkSetupPath refuses it as leaving the agent dir
 	}
@@ -875,7 +915,8 @@ func newSetupCmd() *cobra.Command {
 			"  opencode a plugin at .opencode/plugins/atcr.js that adds the home view to\n" +
 			"           the session's system context, and the skill at .opencode/skills/atcr/\n\n" +
 			"By default setup writes the user-level files (~/.claude, ~/.codex,\n" +
-			"~/.config/opencode); --project writes them in the repository root instead.\n" +
+			"~/.config/opencode, or $XDG_CONFIG_HOME/opencode when XDG_CONFIG_HOME is\n" +
+			"inside HOME); --project writes them in the repository root instead.\n" +
 			"Settings files are merged: other keys and hooks are kept, and a file that is\n" +
 			"not valid JSON, or whose hooks.SessionStart is not a list, is refused and left\n" +
 			"untouched. The OpenCode plugin is setup's own file and is rewritten whole; a\n" +
@@ -977,6 +1018,9 @@ func setupAXIResult(rep setupReport) axiResult {
 		{Key: "uninstall", Value: rep.uninstall},
 		{Key: "changed", Value: rep.changed},
 	}
+	if len(rep.warnings) > 0 {
+		summary = append(summary, toon.Field{Key: "warning", Value: strings.Join(rep.warnings, "; ")})
+	}
 	if !rep.uninstall {
 		hookAtcr := rep.hookAtcr
 		if hookAtcr == "" {
@@ -1023,6 +1067,9 @@ func writeSetupText(out, errOut io.Writer, rep setupReport) error {
 		if f.action == "kept" {
 			_, _ = fmt.Fprintf(errOut, "note: kept %s: it is not the copy atcr setup wrote (edited, or there before setup), so setup leaves it; delete it and run atcr setup again to install atcr's copy\n", f.path)
 		}
+	}
+	for _, w := range rep.warnings {
+		_, _ = fmt.Fprintf(errOut, "warning: %s\n", w)
 	}
 	if rep.uninstall {
 		return nil

@@ -67,37 +67,100 @@ func knownHarnesses() []string {
 // directory itself, not a parent to append a skill name onto (matching every
 // other --dest/--output-dir in this CLI). Because it wins outright, harness is not
 // validated when dir is set: that is precisely how an unlisted harness stays
-// reachable.
-func resolveSkillDest(harness string, user bool, dir string) (string, error) {
+// reachable. warning is userHarnessRel's, for a user-level path XDG_CONFIG_HOME
+// could not move.
+func resolveSkillDest(harness string, user bool, dir string) (dest, warning string, err error) {
 	if dir != "" {
 		// A quoted or config-supplied --dest '~/...' would otherwise create a
 		// directory literally named `~` under the cwd. The flag's own help text
 		// uses a ~/ example, so it must expand like the table paths do.
 		expanded, err := expandHome(dir)
 		if err != nil {
-			return "", fmt.Errorf("resolving home directory in --dest %q: %w", dir, err)
+			return "", "", fmt.Errorf("resolving home directory in --dest %q: %w", dir, err)
 		}
-		return expanded, nil
+		return expanded, "", nil
 	}
 
 	h, ok := skillHarnesses[harness]
 	if !ok {
-		return "", usageError(fmt.Errorf(
+		return "", "", usageError(fmt.Errorf(
 			"unknown --harness %q: known harnesses are %s; for anything else pass --dest <path> to write the skill directory explicitly",
 			harness, strings.Join(knownHarnesses(), ", ")))
 	}
 
 	if !user {
-		return h.project, nil
+		return h.project, "", nil
 	}
-	// expandHome (quickstart.go) turns the table's leading `~/` into the real home
-	// directory. Only the user-level branch reaches it — a project-relative path
-	// has no `~` — so a failure here always names the user-level install path.
-	expanded, err := expandHome(h.user)
+	// expandHome (quickstart.go) resolves the real home directory the table's
+	// leading `~/` stands for. Only the user-level branch reaches it — a
+	// project-relative path has no `~` — so a failure here always names the
+	// user-level install path.
+	home, err := expandHome("~")
 	if err != nil {
-		return "", fmt.Errorf("resolving home directory for the %s user-level install path: %w", harness, err)
+		return "", "", fmt.Errorf("resolving home directory for the %s user-level install path: %w", harness, err)
 	}
-	return expanded, nil
+	rel, warning := userHarnessRel(home, harness, h.user)
+	return filepath.Join(home, rel), warning, nil
+}
+
+// userHarnessRel is user (a skillHarnesses user path, `~/...`) relative to
+// home. A path under ~/.config moves to XDG_CONFIG_HOME when that is set to
+// home or a directory inside it, since a harness that follows XDG (OpenCode)
+// reads its config from there. One set outside home is not followed, because
+// `atcr setup` writes only under home: the default is kept and warning says
+// the harness will not read it. A relative XDG_CONFIG_HOME is ignored, as the
+// XDG spec says. `atcr setup` and `atcr skill export` both resolve through
+// here, so they install in one place.
+func userHarnessRel(home, harness, user string) (rel, warning string) {
+	rel = filepath.FromSlash(strings.TrimPrefix(user, "~/"))
+	tail, ok := strings.CutPrefix(rel, ".config"+string(filepath.Separator))
+	xdg := os.Getenv("XDG_CONFIG_HOME")
+	if !ok || xdg == "" || !filepath.IsAbs(xdg) {
+		return rel, ""
+	}
+	if in, ok := pathInside(home, xdg); ok {
+		return filepath.Join(in, tail), ""
+	}
+	def := filepath.Join(home, ".config", strings.SplitN(tail, string(filepath.Separator), 2)[0])
+	return rel, fmt.Sprintf("XDG_CONFIG_HOME is %s, outside the home directory %s; using %s instead, which %s does not read while XDG_CONFIG_HOME is set; set XDG_CONFIG_HOME to a directory inside %s or unset it",
+		xdg, home, def, harness, home)
+}
+
+// pathInside returns p relative to dir when p is dir or lies inside it,
+// comparing the paths as given and then with symlinks resolved. p need not
+// exist yet (setup creates XDG_CONFIG_HOME): its longest existing ancestor is
+// resolved and the rest kept as written.
+func pathInside(dir, p string) (string, bool) {
+	if r, err := filepath.Rel(dir, p); err == nil && filepath.IsLocal(r) {
+		return r, true
+	}
+	rd, err1 := filepath.EvalSymlinks(dir)
+	rp, err2 := resolveExisting(p)
+	if err1 != nil || err2 != nil {
+		return "", false
+	}
+	if r, err := filepath.Rel(rd, rp); err == nil && filepath.IsLocal(r) {
+		return r, true
+	}
+	return "", false
+}
+
+// resolveExisting is p with symlinks resolved in its longest existing
+// ancestor; the missing tail is joined back on unchanged.
+func resolveExisting(p string) (string, error) {
+	var tail []string
+	for {
+		r, err := filepath.EvalSymlinks(p)
+		if err == nil {
+			return filepath.Join(append([]string{r}, tail...)...), nil
+		}
+		parent := filepath.Dir(p)
+		if !errors.Is(err, fs.ErrNotExist) || parent == p {
+			return "", err
+		}
+		tail = append([]string{filepath.Base(p)}, tail...)
+		p = parent
+	}
 }
 
 // dirIsNonEmpty reports whether path exists and holds at least one meaningful
@@ -217,9 +280,12 @@ func runSkillExport(cmd *cobra.Command, _ []string) error {
 			"--%s was supplied empty (an unset variable in --%s \"$VAR\" is the usual cause); omit --%s to use the harness path, or pass a non-empty directory", name, name, name))
 	}
 
-	dest, err := resolveSkillDest(harness, user, dir)
+	dest, warning, err := resolveSkillDest(harness, user, dir)
 	if err != nil {
 		return err
+	}
+	if warning != "" {
+		_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s\n", warning)
 	}
 
 	nonEmpty, err := dirIsNonEmpty(dest)
