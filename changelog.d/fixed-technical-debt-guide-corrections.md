@@ -1,0 +1,1 @@
+- Corrected the technical-debt guide's migration placeholders, import provenance and rejection rules, status tie-breaking, report heading, and GitHub Actions installation example. (epic 177 T1)
