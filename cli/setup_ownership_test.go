@@ -8,6 +8,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -124,7 +126,7 @@ func TestSetupOwnership_SkillEditedAfterInstallSurvives(t *testing.T) {
 
 	require.NoError(t, os.Remove(skill))
 	runSetupT(t, setupOptions{uninstall: true})
-	assert.Equal(t, before, snapshotTree(t, home), "the second uninstall prunes what the first left")
+	assertSamePaths(t, before, snapshotTree(t, home), "the second uninstall prunes what the first left")
 }
 
 // An unedited tree installs, updates to a new embedded version, and
@@ -150,7 +152,7 @@ func TestSetupOwnership_UneditedTreeUpdatesAndUninstalls(t *testing.T) {
 
 	un := runSetupT(t, setupOptions{uninstall: true})
 	assert.Equal(t, "removed", actionFor(t, un, claudeSkillRel))
-	assert.Equal(t, before, snapshotTree(t, home))
+	assertSamePaths(t, before, snapshotTree(t, home), "nothing setup wrote is left")
 }
 
 // A manifest written before hashes were recorded owns no skill file: its
@@ -199,7 +201,7 @@ func TestSetupOwnership_UserPluginKeepsManifestUntilItIsGone(t *testing.T) {
 
 	require.NoError(t, os.Remove(mine))
 	runSetupT(t, setupOptions{targets: openCodeOnly, uninstall: true})
-	assert.Equal(t, before, snapshotTree(t, home), "the second uninstall prunes plugins/ and the rest")
+	assertSamePaths(t, before, snapshotTree(t, home), "the second uninstall prunes plugins/ and the rest")
 }
 
 // The human receipt says why a file was kept and how to get atcr's copy.
@@ -210,6 +212,34 @@ func TestSetupOwnership_TextReceiptNotesKeptFiles(t *testing.T) {
 	assert.Contains(t, out.String(), "kept")
 	assert.Contains(t, errOut.String(), "/h/.claude/skills/atcr/SKILL.md")
 	assert.Contains(t, errOut.String(), "not the copy atcr setup wrote")
+}
+
+// assertSamePaths checks after holds exactly before's paths (HOME's own
+// mtime moves when setup creates and removes a dir in it).
+// The AXI receipt's help[] says the same, on a dry run too.
+func TestSetupOwnership_AXIHelpNotesKeptFiles(t *testing.T) {
+	kept := []setupFile{{path: "/h/.claude/skills/atcr/SKILL.md", action: "kept"}}
+	for _, rep := range []setupReport{
+		{scope: "user", hookOnPath: true, files: kept},
+		{scope: "user", hookOnPath: true, files: kept, dryRun: true, changed: true},
+		{scope: "user", uninstall: true, files: kept},
+	} {
+		assert.Contains(t, strings.Join(setupHelp(rep), "\n"), "a kept file is not the copy atcr setup wrote", "%+v", rep)
+	}
+	assert.NotContains(t, strings.Join(setupHelp(setupReport{scope: "user", hookOnPath: true}), "\n"), "kept")
+}
+
+func assertSamePaths(t *testing.T, before, after map[string]treeEntry, msg string) {
+	t.Helper()
+	keys := func(m map[string]treeEntry) []string {
+		var out []string
+		for k := range m {
+			out = append(out, k)
+		}
+		sort.Strings(out)
+		return out
+	}
+	assert.Equal(t, keys(before), keys(after), msg)
 }
 
 func assertFileContent(t *testing.T, path, want string) {

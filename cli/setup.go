@@ -2,6 +2,8 @@ package cli
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -37,10 +39,12 @@ import (
 const setupHookCommand = "atcr --axi"
 
 // setupManifestName is setup's record, inside each target's agent dir, of the
-// files and directories it created there (they did not exist before it ran).
-// --uninstall reads it to remove a settings file setup created while keeping
-// one the user had. It is written before any other file, so a run killed
-// partway still leaves a record that covers whatever it got to.
+// files and directories it created there (they did not exist before it ran),
+// and of the sha256 of each skill file it wrote. --uninstall reads it to
+// remove a settings file setup created while keeping one the user had, and a
+// skill file only while it still has the hash setup recorded. It is written
+// before any other file, so a run killed partway still leaves a record that
+// covers whatever it got to.
 const setupManifestName = "atcr-setup.json"
 
 // setupScope is where one run installs: the user's home directory (the
@@ -60,12 +64,15 @@ func (s setupScope) name() string {
 // setupChange is one planned change inside a target's agent dir. rel is
 // relative to that dir. A write carries the file's whole content; a removal
 // of a directory happens only when the directory is empty once the run's
-// other removals are done.
+// other removals are done. An owned file (a skill file) is setup's only while
+// its content has the sha256 the manifest recorded: otherwise it is kept as
+// it is, on install and on uninstall.
 type setupChange struct {
 	rel     string
 	content []byte
 	remove  bool
 	dir     bool
+	owned   bool
 }
 
 // setupTarget is one agent harness setup knows.
@@ -142,7 +149,9 @@ func (e *setupEnv) created(rel string) bool {
 
 // setupManifest is the content of setupManifestName. Parents are the agent
 // dir's own parents setup created (~/.config for ~/.config/opencode),
-// relative to the scope root rather than to the agent dir.
+// relative to the scope root rather than to the agent dir. Hashes maps each
+// skill file setup wrote to the hex sha256 of what it wrote; a manifest from
+// before hashes were recorded has none, so it owns no skill file.
 type setupManifest struct {
 	Files   []string          `json:"created_files"`
 	Dirs    []string          `json:"created_dirs"`
@@ -160,18 +169,48 @@ func (m setupManifest) hasFile(rel string) bool {
 }
 
 func (m setupManifest) empty() bool {
-	return len(m.Files) == 0 && len(m.Dirs) == 0 && len(m.Parents) == 0
+	return len(m.Files) == 0 && len(m.Dirs) == 0 && len(m.Parents) == 0 && len(m.Hashes) == 0
+}
+
+// owns reports whether content is what setup last wrote at rel: the manifest
+// holds a hash for rel and content has it.
+func (m setupManifest) owns(rel string, content []byte) bool {
+	h, ok := m.Hashes[filepath.ToSlash(rel)]
+	return ok && h == setupSHA256(content)
+}
+
+func setupSHA256(b []byte) string {
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
 }
 
 // merge returns m with files, dirs and parents added, each list sorted and
-// unique. Parents stays nil when there are none, so a manifest without them
-// encodes as before.
+// unique, and hashes set over m's. Parents and Hashes stay nil when there are
+// none, so a manifest without them encodes as before.
 func (m setupManifest) merge(files, dirs, parents []string) setupManifest {
 	out := setupManifest{Files: sortedUnion(m.Files, files), Dirs: sortedUnion(m.Dirs, dirs)}
 	if len(m.Parents)+len(parents) > 0 {
 		out.Parents = sortedUnion(m.Parents, parents)
 	}
+	out.Hashes = m.withHashes(nil).Hashes
 	return out
+}
+
+// withHashes returns m with hashes set over its own, as a new map.
+func (m setupManifest) withHashes(hashes map[string]string) setupManifest {
+	if len(m.Hashes)+len(hashes) == 0 {
+		m.Hashes = nil
+		return m
+	}
+	out := map[string]string{}
+	for k, v := range m.Hashes {
+		out[k] = v
+	}
+	for k, v := range hashes {
+		out[k] = v
+	}
+	m.Hashes = out
+	return m
 }
 
 func (m setupManifest) encode() []byte {
@@ -254,7 +293,7 @@ func resolveSetupExec(path string, err error) string {
 type plannedSetupChange struct {
 	setupChange
 	path   string
-	action string // created, updated, removed or unchanged
+	action string // created, updated, removed, unchanged or kept
 	mode   fs.FileMode
 }
 
@@ -303,7 +342,7 @@ func runSetup(opts setupOptions) (setupReport, error) {
 		}
 		for _, c := range p {
 			action := c.action
-			if action != "unchanged" {
+			if action != "unchanged" && action != "kept" {
 				rep.changed = true
 				if opts.dryRun {
 					action = setupDryActions[action]
@@ -464,11 +503,13 @@ func planSetupTarget(t setupTarget, scope setupScope, uninstall bool) ([]planned
 }
 
 // planSetupInstall resolves each write's action and records, in the manifest,
-// every file and directory the writes would create. The manifest leads the
-// list so apply writes it first.
+// every file and directory the writes would create and the hash of every
+// owned file they would write. The manifest leads the list so apply writes it
+// first.
 func planSetupInstall(env *setupEnv, manifestRaw []byte, changes []setupChange) ([]plannedSetupChange, error) {
 	var out []plannedSetupChange
 	var newFiles, newDirs, newParents []string
+	hashes := map[string]string{}
 	if _, err := os.Lstat(env.dir); errors.Is(err, os.ErrNotExist) {
 		newParents = missingSetupDirs(env.scope.root, filepath.Dir(env.rel))
 	}
@@ -481,12 +522,15 @@ func planSetupInstall(env *setupEnv, manifestRaw []byte, changes []setupChange) 
 			newFiles = append(newFiles, filepath.ToSlash(c.rel))
 			newDirs = append(newDirs, missingSetupDirs(env.dir, filepath.Dir(c.rel))...)
 		}
+		if c.owned && (pc.action == "created" || pc.action == "updated") {
+			hashes[filepath.ToSlash(c.rel)] = setupSHA256(c.content)
+		}
 		out = append(out, pc)
 	}
 	if len(newFiles) == 0 {
 		newParents = nil // nothing is created, so neither is the agent dir
 	}
-	m := env.manifest.merge(newFiles, newDirs, newParents)
+	m := env.manifest.merge(newFiles, newDirs, newParents).withHashes(hashes)
 	if m.empty() && manifestRaw == nil {
 		return out, nil
 	}
@@ -497,7 +541,9 @@ func planSetupInstall(env *setupEnv, manifestRaw []byte, changes []setupChange) 
 	return append([]plannedSetupChange{mc}, out...), nil
 }
 
-// planSetupWrite compares a write with the file on disk.
+// planSetupWrite compares a write with the file on disk. An owned file that
+// differs is rewritten only while setup owns its current content; otherwise
+// it is kept.
 func planSetupWrite(env *setupEnv, c setupChange) (plannedSetupChange, error) {
 	pc := plannedSetupChange{setupChange: c, path: env.path(c.rel), mode: 0o644}
 	info, err := os.Lstat(pc.path)
@@ -515,9 +561,13 @@ func planSetupWrite(env *setupEnv, c setupChange) (plannedSetupChange, error) {
 	if err != nil {
 		return pc, err
 	}
-	pc.action = "updated"
-	if bytes.Equal(cur, c.content) {
+	switch {
+	case bytes.Equal(cur, c.content):
 		pc.action = "unchanged"
+	case c.owned && !env.manifest.owns(c.rel, cur):
+		pc.action = "kept"
+	default:
+		pc.action = "updated"
 	}
 	return pc, nil
 }
@@ -541,7 +591,10 @@ func missingSetupDirs(dir, rel string) []string {
 // planSetupRemoval resolves an uninstall: the target's writes and removals,
 // then the manifest's removal, then every directory setup created (and every
 // directory the target asked to drop) that would be empty once the files
-// are gone, deepest first. Only paths that exist get a row.
+// are gone, deepest first. Only paths that exist get a row. An owned file
+// goes only while setup owns its content; otherwise it is kept. The manifest
+// goes only when no file or dir it names is left behind; while one is, it is
+// rewritten to name just what is left, so a later uninstall can finish.
 func planSetupRemoval(env *setupEnv, manifestRaw []byte, changes []setupChange) ([]plannedSetupChange, error) {
 	var out []plannedSetupChange
 	gone := map[string]bool{}
@@ -558,8 +611,20 @@ func planSetupRemoval(env *setupEnv, manifestRaw []byte, changes []setupChange) 
 			if _, err := os.Lstat(p); err != nil {
 				continue
 			}
-			gone[p] = true
-			out = append(out, plannedSetupChange{setupChange: c, path: p, action: "removed"})
+			action := "removed"
+			if c.owned {
+				cur, err := env.read(c.rel)
+				if err != nil {
+					return nil, err
+				}
+				if !env.manifest.owns(c.rel, cur) {
+					action = "kept"
+				}
+			}
+			if action == "removed" {
+				gone[p] = true
+			}
+			out = append(out, plannedSetupChange{setupChange: c, path: p, action: action})
 		default:
 			pc, err := planSetupWrite(env, c)
 			if err != nil {
@@ -567,11 +632,6 @@ func planSetupRemoval(env *setupEnv, manifestRaw []byte, changes []setupChange) 
 			}
 			out = append(out, pc)
 		}
-	}
-	if manifestRaw != nil {
-		p := env.path(setupManifestName)
-		gone[p] = true
-		out = append(out, plannedSetupChange{setupChange: setupChange{rel: setupManifestName, remove: true}, path: p, action: "removed"})
 	}
 
 	ordered := make([]string, 0, len(dirs))
@@ -589,6 +649,73 @@ func planSetupRemoval(env *setupEnv, manifestRaw []byte, changes []setupChange) 
 		}
 		return ordered[i] < ordered[j]
 	})
+	if manifestRaw == nil {
+		pruned, err := planSetupPrune(env, ordered, gone)
+		return append(out, pruned...), err
+	}
+
+	// Judge the dirs as if the manifest were gone; it goes if that leaves
+	// nothing it names. Its parents outside the agent dir do not hold it:
+	// it lives in the agent dir, so it cannot outlast it.
+	mp := env.path(setupManifestName)
+	trial := map[string]bool{mp: true}
+	for p := range gone {
+		trial[p] = true
+	}
+	pruned, err := planSetupPrune(env, ordered, trial)
+	if err != nil {
+		return nil, err
+	}
+	if left := env.manifest.leftBehind(env, trial); len(left.Files)+len(left.Dirs)+len(left.Hashes) == 0 {
+		out = append(out, plannedSetupChange{setupChange: setupChange{rel: setupManifestName, remove: true}, path: mp, action: "removed"})
+		return append(out, pruned...), nil
+	}
+	pruned, err = planSetupPrune(env, ordered, gone)
+	if err != nil {
+		return nil, err
+	}
+	mc, err := planSetupWrite(env, setupChange{rel: setupManifestName, content: env.manifest.leftBehind(env, gone).encode()})
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, mc)
+	return append(out, pruned...), nil
+}
+
+// leftBehind is m naming only the files, dirs and parents that still exist
+// and are not in gone, with the hashes of the files among them.
+func (m setupManifest) leftBehind(env *setupEnv, gone map[string]bool) setupManifest {
+	exists := func(p string) bool {
+		if gone[p] {
+			return false
+		}
+		_, err := os.Lstat(p)
+		return err == nil
+	}
+	keep := func(names []string, base string) []string {
+		var out []string
+		for _, n := range names {
+			if exists(filepath.Join(base, filepath.FromSlash(n))) {
+				out = append(out, n)
+			}
+		}
+		return out
+	}
+	left := setupManifest{}.merge(keep(m.Files, env.dir), keep(m.Dirs, env.dir), keep(m.Parents, env.scope.root))
+	hashes := map[string]string{}
+	for rel, h := range m.Hashes {
+		if exists(env.path(filepath.FromSlash(rel))) {
+			hashes[rel] = h
+		}
+	}
+	return left.withHashes(hashes)
+}
+
+// planSetupPrune adds every dir in ordered (deepest first) that would be
+// empty once everything in gone is, then the agent dir's created parents.
+// It adds each pruned dir to gone.
+func planSetupPrune(env *setupEnv, ordered []string, gone map[string]bool) ([]plannedSetupChange, error) {
+	var out []plannedSetupChange
 	for _, d := range ordered {
 		p := env.path(d)
 		entries, err := os.ReadDir(p)
@@ -659,7 +786,7 @@ func setupDepth(rel string) int {
 func applySetupChanges(changes []plannedSetupChange) error {
 	for _, c := range changes {
 		switch {
-		case c.action == "unchanged":
+		case c.action == "unchanged", c.action == "kept":
 		case c.remove:
 			if err := os.Remove(c.path); err != nil && !errors.Is(err, os.ErrNotExist) {
 				return fmt.Errorf("removing %s: %w", c.path, err)
@@ -692,8 +819,8 @@ func setupSkillRel(harness, agentDir string, s setupScope) string {
 	return rel
 }
 
-// setupSkillWrites is one write per file of the embedded skill tree, under
-// skillRel.
+// setupSkillWrites is one owned write per file of the embedded skill tree,
+// under skillRel: a file whose content setup did not write is kept.
 func setupSkillWrites(skillRel string) ([]setupChange, error) {
 	var out []setupChange
 	err := fs.WalkDir(skills.Tree, skills.SkillDir, func(path string, d fs.DirEntry, err error) error {
@@ -708,15 +835,15 @@ func setupSkillWrites(skillRel string) ([]setupChange, error) {
 		if err != nil {
 			return err
 		}
-		out = append(out, setupChange{rel: filepath.Join(skillRel, rel), content: data})
+		out = append(out, setupChange{rel: filepath.Join(skillRel, rel), content: data, owned: true})
 		return nil
 	})
 	return out, err
 }
 
 // setupSkillRemovals removes every file of the embedded skill tree under
-// skillRel and then its directories, each only once it is empty, so a file
-// the user put there stays.
+// skillRel that setup still owns, and then its directories, each only once it
+// is empty, so a file the user put there, or edited, stays.
 func setupSkillRemovals(skillRel string) ([]setupChange, error) {
 	out := []setupChange{{rel: skillRel, remove: true, dir: true}}
 	err := fs.WalkDir(skills.Tree, skills.SkillDir, func(path string, d fs.DirEntry, err error) error {
@@ -727,7 +854,7 @@ func setupSkillRemovals(skillRel string) ([]setupChange, error) {
 		if err != nil || rel == "." {
 			return err
 		}
-		out = append(out, setupChange{rel: filepath.Join(skillRel, rel), remove: true, dir: d.IsDir()})
+		out = append(out, setupChange{rel: filepath.Join(skillRel, rel), remove: true, dir: d.IsDir(), owned: !d.IsDir()})
 		return nil
 	})
 	return out, err
@@ -757,8 +884,10 @@ func newSetupCmd() *cobra.Command {
 			"written, and running from the home directory is refused.\n\n" +
 			"--dry-run lists every file setup would write and writes nothing. A second run\n" +
 			"changes nothing. --uninstall removes the hook entries and the files setup wrote;\n" +
-			"a settings file that existed before setup stays. Setup records what it created\n" +
-			"in atcr-setup.json inside each agent dir.\n\n" +
+			"a settings file that existed before setup stays. Setup records what it created,\n" +
+			"and the sha256 of each skill file it wrote, in atcr-setup.json inside each agent\n" +
+			"dir. A skill file whose content setup did not write (edited, or there before\n" +
+			"setup) is kept on install and on uninstall, and listed as kept.\n\n" +
 			"The hooks run the bare `atcr` found on PATH. Setup reports which one that is\n" +
 			"(hook_atcr) and whether it is the executable that ran setup (hook_check: ok,\n" +
 			"mismatch, missing, or unknown when setup cannot resolve itself), and warns\n" +
@@ -815,12 +944,23 @@ func setupHelp(rep setupReport) []string {
 		if len(rep.targets) < len(setupTargets) {
 			parts = append(parts, "--target", strings.Join(rep.targets, ","))
 		}
-		return append(help, strings.Join(parts, " "))
+		return append(append(help, strings.Join(parts, " ")), setupKeptHelp(rep)...)
 	}
 	if !rep.uninstall {
 		help = append(help, renderSuggestions(suggestSetup, invocation{})...)
 	}
-	return help
+	return append(help, setupKeptHelp(rep)...)
+}
+
+// setupKeptHelp says, when a run kept a file setup did not write, how to get
+// atcr's copy.
+func setupKeptHelp(rep setupReport) []string {
+	for _, f := range rep.files {
+		if f.action == "kept" {
+			return []string{"a kept file is not the copy atcr setup wrote; delete it and run atcr setup again to install atcr's copy"}
+		}
+	}
+	return nil
 }
 
 // setupAXIResult is `atcr setup`'s receipt: the scope and root, whether it was
@@ -878,6 +1018,11 @@ func writeSetupText(out, errOut io.Writer, rep setupReport) error {
 	}
 	if _, err := fmt.Fprintf(out, msg, rep.scope, rep.root); err != nil {
 		return err
+	}
+	for _, f := range rep.files {
+		if f.action == "kept" {
+			_, _ = fmt.Fprintf(errOut, "note: kept %s: it is not the copy atcr setup wrote (edited, or there before setup), so setup leaves it; delete it and run atcr setup again to install atcr's copy\n", f.path)
+		}
 	}
 	if rep.uninstall {
 		return nil
