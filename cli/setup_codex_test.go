@@ -123,6 +123,10 @@ func TestSetupCodex_ConfigKeepsOtherTablesAndComments(t *testing.T) {
 			in:   "[features]\nnote = \"\"\"a\"\"\"\" # [\nnote2 = '''b'''' # [\n\n[other]\nk = 1\n",
 			want: "[features]\n" + codexFlagLine + "\nnote = \"\"\"a\"\"\"\" # [\nnote2 = '''b'''' # [\n\n[other]\nk = 1\n",
 		},
+		"features header at EOF without a newline": {
+			in:   "model = \"o3\"\n[features]",
+			want: "model = \"o3\"\n[features]\n" + codexFlagLine + "\n",
+		},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -321,6 +325,51 @@ func TestTOMLBracketDepth_FourQuoteCloser(t *testing.T) {
 	}
 }
 
+// A [features]-looking line inside a multi-line array closes what it opens,
+// and an escaped quote does not close the string it is in.
+func TestTOMLBracketDepth_ArraysAndEscapes(t *testing.T) {
+	cases := []struct {
+		line          string
+		depth         int
+		open          string
+		wantDepth     int
+		wantMultiline string
+	}{
+		{`args = [`, 0, "", 1, ""},
+		{`  ["features"],`, 1, "", 1, ""},
+		{`  [features] ]`, 1, "", 0, ""},
+		{`]`, 1, "", 0, ""},
+		{`a \""" [`, 0, `"""`, 0, `"""`},
+		{`a \\""" [`, 0, `"""`, 1, ""},
+		{`x = "a\"" [`, 0, "", 1, ""},
+	}
+	for _, tc := range cases {
+		depth, multiline := tomlBracketDepth(tc.line, tc.depth, tc.open)
+		assert.Equal(t, tc.wantDepth, depth, tc.line)
+		assert.Equal(t, tc.wantMultiline, multiline, tc.line)
+	}
+}
+
+// A hooks key that opens a multi-line array cannot be replaced by its line
+// alone: the rest of the array is left dangling, the edit no longer decodes,
+// and the file is refused untouched.
+func TestSetupCodex_RefusesAnEditThatNoLongerDecodes(t *testing.T) {
+	home := setupHome(t)
+	config := writeCodexFile(t, home, "config.toml", "[features]\nhooks = [\n  1,\n]\n")
+	before := snapshotTree(t, home)
+
+	for _, opts := range []setupOptions{{targets: codexOnly}, {targets: codexOnly, dryRun: true}} {
+		_, err := runSetup(opts)
+		require.Error(t, err, "%+v", opts)
+		assert.Contains(t, err.Error(), config+": cannot add [features] hooks = true by line edit (")
+		assert.Equal(t, before, snapshotTree(t, home), "%+v", opts)
+	}
+	rep, err := runSetup(setupOptions{targets: codexOnly, uninstall: true})
+	require.NoError(t, err, "no marked key: nothing of setup's to remove")
+	assert.False(t, rep.changed)
+	assert.Equal(t, before, snapshotTree(t, home))
+}
+
 // The line scanner finds a "[features]" header with a plain match, so one
 // inside another table's multi-line string is misread. The decode-and-compare
 // check after each edit is what refuses it; these configs reach that check
@@ -365,6 +414,26 @@ func TestSetupCodex_RefusesAnEditThatChangesOtherKeys(t *testing.T) {
 				assert.Equal(t, before, snapshotTree(t, home), "%+v", opts)
 			}
 		})
+	}
+}
+
+// Both line edits are decoded again before they are kept. Removal deletes
+// only whole lines, which no input found leaves undecodable, so its refusal
+// is tested here, on the step both edits share.
+func TestDecodeCodexLineEdit(t *testing.T) {
+	cases := []struct{ what, fix, want string }{
+		{codexAddWhat, "add it by hand", "/home/u/.codex/config.toml: cannot add [features] hooks = true by line edit ("},
+		{codexRemoveWhat, "remove it by hand", "/home/u/.codex/config.toml: cannot remove setup's [features] hooks = true by line edit ("},
+	}
+	for _, tc := range cases {
+		_, err := decodeCodexLineEdit("/home/u/.codex/config.toml", []byte("[features]hooks = true\n"), tc.what, tc.fix)
+		require.Error(t, err, tc.what)
+		assert.True(t, strings.HasPrefix(err.Error(), tc.want), err.Error())
+		assert.True(t, strings.HasSuffix(err.Error(), "); refusing to overwrite it; "+tc.fix), err.Error())
+
+		after, err := decodeCodexLineEdit("/home/u/.codex/config.toml", []byte("[features]\nhooks = true\n"), tc.what, tc.fix)
+		require.NoError(t, err, tc.what)
+		assert.Equal(t, map[string]any{"features": map[string]any{"hooks": true}}, after)
 	}
 }
 
