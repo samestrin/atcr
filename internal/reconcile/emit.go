@@ -939,9 +939,9 @@ var newlineFlattener = strings.NewReplacer("\r\n", " ", "\r", " ", "\n", " ")
 
 // codeSpan renders FILE:LINE inside a backtick code span so a normal path is
 // byte-identical (unicode-safe). A path containing a backtick (a valid filename
-// character) would close the span and let trailing text inject live
-// markdown/HTML, so such paths — and any with CR/LF — fall back to
-// HTML-escaping instead. Same defense as internal/report/render.go codeSpan
+// character) would close the span, and one with CR/LF would break the span, so
+// such paths fall back to Esc, which wraps the whole field in a fence-extended
+// code span instead. Same defense as internal/report/render.go codeSpan
 // (AC 01-06 Security).
 func codeSpan(file string, line int) string {
 	if strings.ContainsRune(file, '`') || strings.ContainsAny(file, "\r\n") {
@@ -950,19 +950,61 @@ func codeSpan(file string, line int) string {
 	return fmt.Sprintf("`%s:%d`", file, line)
 }
 
-// mdEscaper encodes only what the contract needs: "<" (so no raw HTML tag or
-// autolink opens) and a backtick (so no code span opens). Quotes, ">" and "&"
-// cannot start markup inside a bullet, so they read as written.
-var mdEscaper = strings.NewReplacer("<", "&lt;", "`", "&#96;")
+// mdSpanActive lists the characters that stop markdown from reading a field as
+// literal text: a backtick opens (or closes) a code span, "<" and "&" open raw
+// HTML and character references, ">" can open blockquote context, and a pipe
+// breaks markdown tables. A field carrying any of them is wrapped in a code
+// span so every character reads back exactly as written — the operator-facing
+// bug this fixes (EST-11090): `i <= len(xs)` used to print as `i &lt;= len(xs)`
+// in the markdown reports, which markdown readers show verbatim.
+const mdSpanActive = "`<>&|"
 
-// Esc makes a free-text field safe in markdown: newlines are flattened (so a
-// field cannot inject markdown structure), "<" is escaped
-// (so raw HTML never renders), and backticks are escaped so reviewer-controlled
-// fields cannot open an inline code span inside a normal bullet. It is the
-// single source of truth for this escaping contract; report/render.go's esc
+// Esc makes a free-text field render literally AND safely in markdown: CR/LF
+// is flattened (so a field cannot inject markdown structure or escape its list
+// item), and a field containing a markdown/HTML-active character — a backtick,
+// "<", ">", "&" or "|" — is wrapped in a backtick code span whose fence is
+// longer than the longest backtick run inside it, so the whole field (active
+// characters included) renders inert and verbatim. A field with no active
+// character renders plain, byte-identical to the pre-EST-11090 output. It is
+// the single source of truth for this contract; report/render.go's esc
 // delegates here so the two packages cannot drift apart.
 func Esc(s string) string {
-	return mdEscaper.Replace(newlineFlattener.Replace(s))
+	s = newlineFlattener.Replace(s)
+	if !strings.ContainsAny(s, mdSpanActive) {
+		return s
+	}
+	return mdCodeSpan(s)
+}
+
+// mdCodeSpan wraps s (already newline-flattened and known to contain an active
+// character) in a backtick code span: the fence is one backtick longer than the
+// longest backtick run inside s, so an embedded backtick can never close the
+// span, and a space pads each side whenever the fence is longer than one — or
+// the field starts or ends with a space — so an edge backtick run cannot merge
+// with the fence into an invalid delimiter and the padding pair is stripped
+// back on render.
+func mdCodeSpan(s string) string {
+	fence := strings.Repeat("`", longestBacktickRun(s)+1)
+	if fence != "`" || strings.HasPrefix(s, " ") || strings.HasSuffix(s, " ") {
+		return fence + " " + s + " " + fence
+	}
+	return fence + s + fence
+}
+
+// longestBacktickRun returns the length of the longest run of backticks in s.
+func longestBacktickRun(s string) int {
+	longest, run := 0, 0
+	for _, r := range s {
+		if r != '`' {
+			run = 0
+			continue
+		}
+		run++
+		if run > longest {
+			longest = run
+		}
+	}
+	return longest
 }
 
 // esc is the package-local alias for Esc, kept so existing callers in this

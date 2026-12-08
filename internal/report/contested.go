@@ -113,8 +113,10 @@ func RenderMarkdownWithContested(w io.Writer, findings []reconcile.JSONFinding, 
 // writeContestedSection appends the "Contested findings" section: one entry per
 // ruling with a one-line rationale, plus the overflow disclosure. It writes
 // nothing when the report is empty, so a no-debate review yields byte-identical
-// output. All free text is escaped/flattened/truncated (the same injection
-// defenses the rest of the report uses); file paths render verbatim in code spans.
+// output. All free text is flattened/truncated and, when it carries a
+// markdown/HTML-active character, wrapped in a fence-extended code span (the
+// same injection defenses the rest of the report uses); file paths render
+// verbatim in code spans.
 func writeContestedSection(b *bytes.Buffer, cr ContestedReport) {
 	if !cr.HasContent() {
 		return

@@ -141,7 +141,7 @@ func TestEmit_DeterministicOutput(t *testing.T) {
 	}
 }
 
-func TestRenderMarkdown_EscapesInjectionAndZeroFindings(t *testing.T) {
+func TestRenderMarkdown_InjectionRendersInertAndZeroFindings(t *testing.T) {
 	var empty strings.Builder
 	require.NoError(t, RenderMarkdown(&empty, Reconcile(nil, recAt())))
 	assert.Contains(t, empty.String(), "No findings.")
@@ -151,8 +151,12 @@ func TestRenderMarkdown_EscapesInjectionAndZeroFindings(t *testing.T) {
 	}}}
 	var b strings.Builder
 	require.NoError(t, RenderMarkdown(&b, Reconcile(sources, recAt())))
-	assert.NotContains(t, b.String(), "<script>", "HTML must be escaped")
-	assert.Contains(t, b.String(), "&lt;script>")
+	// EST-11090: the payload must render literally INSIDE a code span — inert to
+	// every markdown renderer, and free of HTML entities.
+	assert.Contains(t, b.String(), "Problem: `<script>alert(1)</script>`",
+		"injection payload must render inside a code span")
+	assert.NotContains(t, b.String(), "&lt;", "no HTML entities in the markdown report")
+	assert.NotContains(t, b.String(), "&#96;", "no HTML entities in the markdown report")
 }
 
 func TestReconcile_OutOfScopeAnnotatedNotGated(t *testing.T) {
@@ -179,10 +183,11 @@ func TestReconcile_OutOfScopeAnnotatedNotGated(t *testing.T) {
 }
 
 func TestRenderMarkdown_BacktickFilePathRendersInert(t *testing.T) {
-	// A model-controlled File containing a backtick would close the code span
-	// and let trailing text render as live markdown — the same injection class
-	// AC 01-06 fixed in the report view (report/render.go codeSpan). Such paths
-	// must fall back to HTML-escaped plain text instead of a code span.
+	// A model-controlled File containing a backtick would close a single-fence
+	// code span and let trailing text render as live markdown — the same injection
+	// class AC 01-06 fixed in the report view (report/render.go codeSpan). Such
+	// paths fall back to Esc, which re-fences the whole field with a longer fence
+	// so the embedded backtick can never close the span.
 	sources := []Source{{Name: "pool", Findings: []stream.Finding{
 		mf("HIGH", "a`<i>.go", 1, "p", "f", "sec", 10, "e", "greta"),
 	}}}
@@ -190,8 +195,9 @@ func TestRenderMarkdown_BacktickFilePathRendersInert(t *testing.T) {
 	require.NoError(t, RenderMarkdown(&b, Reconcile(sources, recAt())))
 	out := b.String()
 	assert.NotContains(t, out, "`a`", "backtick in path must not open/close a code span")
-	assert.NotContains(t, out, "<i>", "HTML in path must be escaped")
-	assert.Contains(t, out, "- a&#96;&lt;i>.go:1 — ", "falls back to escaped plain text, no span")
+	assert.Contains(t, out, "- `` a`<i>.go:1 `` ", "path renders inside a fence-extended code span")
+	assert.NotContains(t, out, "&lt;", "no HTML entities in the markdown report")
+	assert.NotContains(t, out, "&#96;", "no HTML entities in the markdown report")
 }
 
 func TestRenderMarkdown_PathWarningEscapesBacktickAndHTML(t *testing.T) {
@@ -210,9 +216,10 @@ func TestRenderMarkdown_PathWarningEscapesBacktickAndHTML(t *testing.T) {
 	var b bytes.Buffer
 	require.NoError(t, RenderMarkdown(&b, res))
 	out := b.String()
-	assert.Contains(t, out, "a&#96;&lt;i>.go", "File with backtick must be escaped")
-	assert.Contains(t, out, "b&#96;&lt;i>.go", "PathSuggestion with backtick must be escaped")
-	assert.NotContains(t, out, "<i>", "HTML must be escaped")
+	assert.Contains(t, out, "`` a`<i>.go ``", "File with backtick renders inside a fence-extended span")
+	assert.Contains(t, out, "`` b`<i>.go ``", "PathSuggestion with backtick renders inside a fence-extended span")
+	assert.NotContains(t, out, "&lt;", "no HTML entities in the markdown report")
+	assert.NotContains(t, out, "&#96;", "no HTML entities in the markdown report")
 }
 
 func TestRenderMarkdown_FlattensNewlineInjection(t *testing.T) {
@@ -596,8 +603,8 @@ func TestRenderMarkdown_EscapesSourceNamesInSummary(t *testing.T) {
 	var b strings.Builder
 	require.NoError(t, RenderMarkdown(&b, Reconcile(sources, recAt())))
 	out := b.String()
-	assert.NotContains(t, out, "<evil>", "raw HTML in source name must be escaped")
-	assert.Contains(t, out, "&lt;evil>&source", "source name must be HTML-escaped in Summary")
+	assert.Contains(t, out, "- Sources: `<evil>&source`", "source name must render literally inside a code span")
+	assert.NotContains(t, out, "&lt;", "no HTML entities in the markdown report")
 }
 
 func TestRenderMarkdown_PathWarningLabelMapping(t *testing.T) {
@@ -833,8 +840,17 @@ func TestRunReconcile_StampsVisualEvidence(t *testing.T) {
 	assert.Equal(t, 1, strings.Count(string(raw), `"visual_evidence"`))
 }
 
-func TestEsc_QuotesAmpersandAndGreaterThanReadAsWritten(t *testing.T) {
-	assert.Equal(t, `x' OR '1'='1" n >= len(xs) &name`, Esc(`x' OR '1'='1" n >= len(xs) &name`))
-	assert.Equal(t, "&lt;script>alert(1)&lt;/script>", Esc("<script>alert(1)</script>"))
-	assert.Equal(t, "a&#96;b c", Esc("a`b\nc"))
+func TestEsc_ActiveCharactersRenderLiterally(t *testing.T) {
+	// EST-11090: `<`, `>`, `&`, `|` and backticks must read back exactly as
+	// written — wrapped in a fence-extended code span, never HTML entities.
+	assert.Equal(t, "`i <= len(xs) & a|b > 0`", Esc("i <= len(xs) & a|b > 0"))
+	assert.Equal(t, "`x' OR '1'='1\" n >= len(xs) &name`", Esc(`x' OR '1'='1" n >= len(xs) &name`))
+	assert.Equal(t, "`<script>alert(1)</script>`", Esc("<script>alert(1)</script>"))
+	assert.Equal(t, "`` a`b c ``", Esc("a`b\nc"))
+	// A field with no active character renders plain, byte-identical to the
+	// pre-EST-11090 output, and newlines still flatten.
+	assert.Equal(t, "plain text", Esc("plain text"))
+	assert.Equal(t, "line one line two", Esc("line one\nline two"))
+	// Long backtick runs get a longer fence so they can never close the span.
+	assert.Equal(t, "``` a``b ```", Esc("a``b"))
 }
