@@ -457,9 +457,10 @@ func sortedKeys(set map[string]bool) []string {
 // routed through it — they always use esc/codeSpan/joinOrNone directly.
 //
 // Callers MUST supply a renderer that preserves the escaping contract used by
-// esc: newlines flattened to spaces, HTML metacharacters escaped, and backticks
-// escaped. A renderer that only truncates or transforms text without escaping
-// will introduce markdown-injection vulnerabilities in the rendered output.
+// esc: newlines flattened to spaces, and a field carrying a markdown/HTML-active
+// character wrapped in a fence-extended code span. A renderer that only
+// truncates or transforms text without that escaping will introduce
+// markdown-injection vulnerabilities in the rendered output.
 type RadarTextRenderer func(string) string
 
 // WriteRadarSection appends the "## Disagreements" section (header + ranked

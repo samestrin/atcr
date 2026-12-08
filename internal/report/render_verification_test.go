@@ -152,7 +152,7 @@ func TestRenderReport_MixedVerifiedAndUnverified(t *testing.T) {
 // TestRenderReport_SkepticTextEscaped — skeptic name and notes are free text and
 // must be HTML-escaped + newline-flattened so they cannot inject markup or escape
 // the collapsed Refuted section (AC 06-01 Security Considerations).
-func TestRenderReport_SkepticTextEscaped(t *testing.T) {
+func TestRenderReport_SkepticTextRendersInert(t *testing.T) {
 	findings := []reconcile.JSONFinding{
 		{Severity: "HIGH", File: "a.go", Line: 1, Problem: "p", Confidence: "LOW",
 			Verification: &reclib.Verification{
@@ -162,12 +162,19 @@ func TestRenderReport_SkepticTextEscaped(t *testing.T) {
 	var b strings.Builder
 	require.NoError(t, Render(&b, findings, FormatMarkdown))
 	out := b.String()
-	assert.NotContains(t, out, "<script>", "skeptic notes HTML-escaped")
+	// EST-11090: the payload renders literally INSIDE a code span, so it is inert
+	// to every markdown renderer and free of HTML entities.
+	assert.Contains(t, out, "Reasoning: `<script>alert(1)</script> </details> ## Forged Heading`",
+		"skeptic notes must render inside a code span")
+	assert.NotContains(t, out, "&lt;", "no HTML entities in the markdown report")
 	assert.NotContains(t, out, "\n## Forged Heading", "newline-injected heading flattened")
-	// The escaped </details> must not prematurely close the collapsed section: the
-	// real closing tag is the LAST </details> in the output.
-	assert.Equal(t, strings.LastIndex(out, "</details>"), strings.Index(out, "</details>"),
-		"exactly one real </details> tag — injected one was escaped")
+	// The injected </details> inside the span must not prematurely close the
+	// collapsed section: the real closing tag is the LAST </details> in the
+	// output, and the first occurrence is span-wrapped (inert) text.
+	assert.Less(t, strings.Index(out, "</details>"), strings.LastIndex(out, "</details>"),
+		"the injected </details> must appear (inertly) before the real closing tag")
+	assert.True(t, strings.HasSuffix(strings.TrimSpace(out), "</details>"),
+		"the real closing tag closes the section")
 }
 
 // TestRenderReport_AllRefuted — when every finding is refuted the main Findings

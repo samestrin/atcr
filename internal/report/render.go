@@ -257,8 +257,11 @@ func RenderReviewSummaryAXI(w io.Writer, s ReviewSummaryAXI, fields Fields) erro
 }
 
 // renderMarkdown writes a human report: a severity x confidence summary grid then
-// findings grouped by severity. Free text is HTML-escaped and newline-flattened
-// (so neither raw HTML nor markdown structure can be injected) and truncated to
+// findings grouped by severity. Free text is newline-flattened (so markdown
+// structure cannot be injected) and rendered literally: a field carrying a
+// markdown/HTML-active character (`<`, `>`, `&`, `|` or a backtick) is wrapped in
+// a fence-extended code span (see reconcile.Esc), never HTML-escaped — markdown
+// readers would show `&lt;` verbatim (EST-11090). Long text is truncated to
 // maxTextLen; file paths render verbatim inside backtick code spans (no escape,
 // no truncation — preserving unicode paths byte-for-byte, AC 01-06 Edge Case 3).
 func renderMarkdown(w io.Writer, findings []reconcile.JSONFinding, df reconcile.DisagreementsFile) error {
@@ -543,9 +546,11 @@ func isRefuted(f reconcile.JSONFinding) bool {
 // file failed existence validation (Epic 5.0). A no-op when the path is valid or
 // was never validated (PathWarning empty). When the candidate index produced a
 // correction (Epic 5.4), a "(did you mean …)" clause points at the real file
-// while the original cited path is preserved. Both paths are HTML-escaped so a
-// reviewer-controlled path cannot inject markup; this single helper backs every
-// report view (markdown, checklist, and the refuted section).
+// while the original cited path is preserved. Both paths go through esc (reconcile.Esc),
+// which renders them literally inside a fence-extended code span when they carry
+// an active character, so a reviewer-controlled path cannot inject markup; this
+// single helper backs every report view (markdown, checklist, and the refuted
+// section).
 func writePathWarning(b *bytes.Buffer, f reconcile.JSONFinding) {
 	if f.PathWarning == "" {
 		return
@@ -570,13 +575,14 @@ func writePathWarning(b *bytes.Buffer, f reconcile.JSONFinding) {
 // reasoning (omitted when empty, AC 06-01 Edge Case 3). For findings that
 // survived cross-examination (ChallengeSurvived) the agent is the judge and is
 // labelled "Judge" so it is not mistaken for a skeptic-produced verdict.
-// All free text is HTML-escaped and newline-flattened so reviewer-controlled
-// fields cannot inject markup or escape the section.
+// All free text goes through esc, which flattens newlines and wraps
+// active-character fields in code spans so reviewer-controlled fields cannot
+// inject markup or escape the section.
 // writeReproducedBlock renders the execution-reproduction evidence (Epic 11.0)
 // as a "Reproduced" badge: the command that was run, its exit code, and a
 // truncated output excerpt. It is rendered as a LABEL (not a new verdict tier) —
 // a reproduced finding is already VERIFIED via its confirmed verdict — so the
-// library Verification type stays unchanged. The output excerpt is escaped and
+// library Verification type stays unchanged. The output excerpt is flattened and
 // truncated like every other free-text field.
 func writeReproducedBlock(b *bytes.Buffer, e *reconcile.EvidenceExec) {
 	fmt.Fprintf(b, "  - ✅ Reproduced: %s (exit %d)\n", codeSpanText(e.Command), e.ExitCode)
@@ -652,8 +658,10 @@ func skepticName(v *reclib.Verification) string {
 	return v.Skeptic
 }
 
-// esc delegates to reconcile.Esc so the reconciled-report and display-report
-// escaping contracts share a single source of truth and cannot drift apart.
+// esc delegates to reconcile.Esc (newlines flattened; active-character fields
+// wrapped in a fence-extended code span) so the reconciled-report and
+// display-report escaping contracts share a single source of truth and cannot
+// drift apart.
 func esc(s string) string { return reconcile.Esc(s) }
 
 // escTrunc truncates to maxTextLen runes (with an ellipsis) then escapes.
@@ -678,9 +686,9 @@ func truncate(s string, n int) string {
 
 // codeSpan renders FILE:LINE inside a backtick code span so a normal path is
 // byte-identical (unicode-safe). A path containing a backtick (a valid filename
-// character) would close the span and let trailing text inject live
-// markdown/HTML, so such paths — and any with CR/LF — fall back to HTML-escaping
-// instead. Byte-identity is preserved for every path that does not contain a
+// character) would close the span, and one with CR/LF would break it, so such
+// paths fall back to esc, which wraps the whole field in a fence-extended code
+// span instead. Byte-identity is preserved for every path that does not contain a
 // backtick or newline (the overwhelming common case).
 func codeSpan(file string, line int) string {
 	if strings.ContainsRune(file, '`') || strings.ContainsAny(file, "\r\n") {
@@ -690,8 +698,9 @@ func codeSpan(file string, line int) string {
 }
 
 // codeSpanText renders s inside a backtick code span, mirroring codeSpan. It
-// keeps the raw text for the common case and falls back to HTML-escaping only
-// when s contains a backtick or newline (which would break the span).
+// keeps the raw text for the common case and falls back to esc (a fence-extended
+// code span) only when s contains a backtick or newline (which would break the
+// span).
 func codeSpanText(s string) string {
 	if strings.ContainsRune(s, '`') || strings.ContainsAny(s, "\r\n") {
 		return esc(s)

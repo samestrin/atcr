@@ -17,8 +17,11 @@ func TestRenderMarkdownWithRoles_LabelsReviewers(t *testing.T) {
 	require.NoError(t, RenderMarkdownWithRoles(&b, sample(), reconcile.DisagreementsFile{}, ContestedReport{}, roles))
 	out := b.String()
 	assert.Contains(t, out, "reviewers: greta (algorithmic correctness reviewer), host\n")
-	assert.Contains(t, out, "reviewers: otto (style &lt;b>reviewer&lt;/b>)\n",
-		"a role read from a user prompt file is escaped like every other free-text field")
+	// A role carrying markup renders literally inside a code span (EST-11090), so
+	// a role read from a user prompt file stays inert — no HTML entities.
+	assert.Contains(t, out, "reviewers: `otto (style <b>reviewer</b>)`\n",
+		"a role with markup must render in a code span")
+	assert.NotContains(t, out, "&lt;", "no HTML entities in the markdown report")
 }
 
 // No roles is the report as before: the same bytes as RenderMarkdownWithContested.

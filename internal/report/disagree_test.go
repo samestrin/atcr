@@ -122,7 +122,7 @@ func TestRenderDisagreements_ShowsVerificationSkepticSplit(t *testing.T) {
 	assert.Contains(t, out, "Skeptics split: skeptic-a, skeptic-b")
 }
 
-func TestRenderDisagreements_EscapesFreeText(t *testing.T) {
+func TestRenderDisagreements_InjectionRendersInert(t *testing.T) {
 	findings := []reconcile.JSONFinding{
 		{Severity: "HIGH", File: "x.go", Line: 1, Problem: "<script>alert(1)</script>",
 			Reviewers: []string{"a"}, Confidence: "MEDIUM"},
@@ -130,10 +130,13 @@ func TestRenderDisagreements_EscapesFreeText(t *testing.T) {
 	df := reconcile.BuildDisagreements(findings, nil)
 	var buf bytes.Buffer
 	require.NoError(t, RenderDisagreements(&buf, df))
-	assert.NotContains(t, buf.String(), "<script>", "free text must be HTML-escaped")
+	// EST-11090: free text renders literally inside a code span — inert to every
+	// markdown renderer, free of HTML entities.
+	assert.Contains(t, buf.String(), "`<script>alert(1)</script>`", "payload must render inside a code span")
+	assert.NotContains(t, buf.String(), "&lt;", "no HTML entities in the disagreement radar")
 }
 
-func TestRenderDisagreements_EscapesBackticksInFreeText(t *testing.T) {
+func TestRenderDisagreements_BackticksRenderInFenceExtendedSpans(t *testing.T) {
 	findings := []reconcile.JSONFinding{
 		{Severity: "HIGH", File: "x.go", Line: 1, Problem: "problem",
 			Reviewers: []string{"reviewer`name"}, Confidence: "MEDIUM", Disagreement: "a`b"},
@@ -142,11 +145,12 @@ func TestRenderDisagreements_EscapesBackticksInFreeText(t *testing.T) {
 	var buf bytes.Buffer
 	require.NoError(t, RenderDisagreements(&buf, df))
 	out := buf.String()
-	// Backticks in reviewer-controlled free text must be escaped so they cannot
-	// open an inline code span; file-path code spans still use literal backticks.
-	assert.Contains(t, out, "&#96;", "backtick must be HTML-escaped")
-	assert.NotContains(t, out, "reviewer`name", "literal backtick must not appear in free text")
-	assert.NotContains(t, out, "a`b", "literal backtick must not appear in free text")
+	// Backticks in reviewer-controlled free text are re-fenced with a longer
+	// fence so they can render literally without opening or closing a span.
+	assert.Contains(t, out, "`` reviewer`name ``", "backtick field renders inside a fence-extended span")
+	assert.Contains(t, out, "`` a`b ``", "backtick field renders inside a fence-extended span")
+	assert.NotContains(t, out, "&#96;", "no HTML entities in the disagreement radar")
+	assert.NotContains(t, out, "&lt;", "no HTML entities in the disagreement radar")
 }
 
 func TestRenderDisagreements_GrayZoneEscapesAndTruncates(t *testing.T) {
@@ -170,17 +174,21 @@ func TestRenderDisagreements_GrayZoneEscapesAndTruncates(t *testing.T) {
 	require.NoError(t, RenderDisagreements(&buf, df))
 	out := buf.String()
 
-	// Injection defense: script tags and backticks must not render literally in
-	// free-text fields (file-path code spans legitimately contain backticks).
-	assert.NotContains(t, out, "<script>", "free text must be HTML-escaped")
-	assert.NotContains(t, out, "gre`ta", "literal backtick must not appear in free text")
-	assert.NotContains(t, out, "skep`tic", "literal backtick must not appear in free text")
-	assert.NotContains(t, out, "a`b", "literal backtick must not appear in free text")
+	// EST-11090 injection defense: script tags and backticks render literally but
+	// INSIDE code spans (fence-extended for backticked text), so they are inert to
+	// every markdown renderer — and no HTML entity appears anywhere.
+	assert.NotContains(t, out, "&lt;", "no HTML entities in the disagreement radar")
+	assert.NotContains(t, out, "&#96;", "no HTML entities in the disagreement radar")
+	assert.Contains(t, out, "- Problem: `<script>alert(1)</script>buffer overrun risk`",
+		"script payload must render inside a code span")
+	assert.Contains(t, out, "`` gre`ta ``", "backticked reviewer renders in a fence-extended span")
+	assert.Contains(t, out, "`` a`b ``", "backticked disagreement renders in a fence-extended span")
 
 	// escTrunc caps long fields at maxTextLen=500 total runes (497 content + "...").
 	assert.Contains(t, out, strings.Repeat("A", 497)+"...", "escTrunc caps at 500 total runes")
 	assert.NotContains(t, out, strings.Repeat("A", 498), "problem content must not exceed 497 runes before the ellipsis")
 
 	// Structural pairing: each position line pairs reviewer, severity, and problem.
-	assert.Contains(t, out, "gre&#96;ta — HIGH:", "reviewer must be paired with severity on one line")
+	assert.Contains(t, out, "`` gre`ta `` — HIGH: `<script>alert(1)</script>buffer overrun risk`",
+		"reviewer must be paired with severity and problem on one line")
 }

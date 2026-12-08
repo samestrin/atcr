@@ -69,12 +69,26 @@ var goldenCases = []struct {
 	findings []reconcile.JSONFinding // nil → use sample()
 }{
 	{"markdown", FormatMarkdown, "report.md", nil},
+	{"markdown-escaping", FormatMarkdown, "report-escaping.md", sampleEscaping()},
 	{"json", FormatJSON, "findings.json", nil},
 	{"checklist", FormatChecklist, "checklist.md", nil},
 	{"sarif", FormatSarif, "report.sarif.json", sampleSarif()},
 	{"axi", FormatAXI, "report.axi", withFindingIDs(sample())},
 	{"markdown-visual", FormatMarkdown, "report-visual.md", sampleVisual()},
 	{"sarif-visual", FormatSarif, "report-visual.sarif.json", sampleVisual()},
+}
+
+// sampleEscaping returns one finding whose free-text fields exercise every
+// character class the EST-11090 fix must render literally: "<", ">", "&", "|",
+// a backtick and a newline. It drives the markdown-escaping golden and the
+// special-character behaviour tests.
+func sampleEscaping() []reconcile.JSONFinding {
+	return []reconcile.JSONFinding{
+		{Severity: "HIGH", File: "bounds.go", Line: 12,
+			Problem: "loop guard is i <= len(xs) & masks |x| > 0\nwith `code` and <b>markup</b>",
+			Fix:     "use i < len(xs)", Category: "correctness", EstMinutes: 10,
+			Reviewers: []string{"greta"}, Confidence: "HIGH"},
+	}
 }
 
 // sampleVisual is sample() plus an out-of-scope browser finding carrying the
@@ -118,7 +132,7 @@ func TestRenderMarkdown_ShowsFixReview(t *testing.T) {
 }
 
 // FixReview is untrusted-adjacent (it embeds evidence text lifted from a
-// model-generated diff), so it must be escaped and truncated exactly like
+// model-generated diff), so it must be flattened and span-wrapped exactly like
 // FixWarning, and a finding without one must render no review line at all.
 func TestRenderMarkdown_FixReviewEscapedAndOmitted(t *testing.T) {
 	findings := []reconcile.JSONFinding{
@@ -130,7 +144,9 @@ func TestRenderMarkdown_FixReviewEscapedAndOmitted(t *testing.T) {
 	var b strings.Builder
 	require.NoError(t, Render(&b, findings, FormatMarkdown))
 	out := b.String()
-	assert.NotContains(t, out, "<script>", "fix-review text must be HTML-escaped")
+	assert.Contains(t, out, "Fix review: `NEEDS_REVIEW: <script>alert(1)</script>`",
+		"fix-review payload must render inside a code span")
+	assert.NotContains(t, out, "&lt;", "no HTML entities in the markdown report")
 	assert.Equal(t, 1, strings.Count(out, "Fix review:"), "only the annotated finding renders a review line")
 }
 
@@ -315,6 +331,61 @@ func TestRender_LongTextTruncatedInMdNotJSON(t *testing.T) {
 	assert.Contains(t, js.String(), long, "json is never truncated")
 }
 
+// TestRender_MarkdownSpecialCharactersRenderLiterally is the EST-11090
+// regression test: a finding whose problem text carries "<", ">", "&", "|",
+// backticks and a newline must render with every character intact — inside a
+// code span (fence-extended when the text itself contains backticks), never as
+// HTML entities, and with the newline flattened so it cannot forge structure.
+// The same finding must also survive the other text formats: json and sarif as
+// real characters after parsing (they are marshaled by encoding/json, whose
+// \u escapes decode back to the original characters), and the checklist view
+// with the same literal rendering.
+func TestRender_MarkdownSpecialCharactersRenderLiterally(t *testing.T) {
+	findings := sampleEscaping()
+	wantProblem := "loop guard is i <= len(xs) & masks |x| > 0 with `code` and <b>markup</b>" // newline flattened
+
+	var md strings.Builder
+	require.NoError(t, Render(&md, findings, FormatMarkdown))
+	out := md.String()
+	assert.Contains(t, out, "Problem: `` "+wantProblem+" ``",
+		"problem text must render literally inside a fence-extended code span")
+	assert.Contains(t, out, "Fix: `use i < len(xs)`", "fix text must render literally inside a code span")
+	for _, entity := range []string{"&lt;", "&gt;", "&amp;", "&#96;"} {
+		assert.NotContains(t, out, entity, "no HTML entities in the markdown report")
+	}
+	assert.NotContains(t, out, "\nwith `code`", "newline in problem text must be flattened")
+
+	var cl strings.Builder
+	require.NoError(t, Render(&cl, findings, FormatChecklist))
+	assert.Contains(t, cl.String(), "`` "+wantProblem+" ``",
+		"checklist view must render the same literal code span")
+	assert.NotContains(t, cl.String(), "&lt;", "no HTML entities in the checklist view")
+
+	var js strings.Builder
+	require.NoError(t, Render(&js, findings, FormatJSON))
+	var parsed []reconcile.JSONFinding
+	require.NoError(t, json.Unmarshal([]byte(js.String()), &parsed), "json output must stay valid JSON")
+	require.Len(t, parsed, 1)
+	assert.Equal(t, "loop guard is i <= len(xs) & masks |x| > 0\nwith `code` and <b>markup</b>",
+		parsed[0].Problem, "json must carry the real characters after parsing")
+
+	var sf strings.Builder
+	require.NoError(t, Render(&sf, findings, FormatSarif))
+	var doc struct {
+		Runs []struct {
+			Results []struct {
+				Message struct{ Text string } `json:"message"`
+			} `json:"results"`
+		} `json:"runs"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(sf.String()), &doc), "sarif output must stay valid JSON")
+	require.NotEmpty(t, doc.Runs)
+	require.NotEmpty(t, doc.Runs[0].Results)
+	assert.Equal(t, "loop guard is i <= len(xs) & masks |x| > 0\nwith `code` and <b>markup</b>",
+		doc.Runs[0].Results[0].Message.Text,
+		"sarif must carry the real characters (verbatim, newline included) after parsing")
+}
+
 func TestRender_UnicodeFilePathByteIdentical(t *testing.T) {
 	findings := []reconcile.JSONFinding{
 		{Severity: "HIGH", File: "src/café/main.go", Line: 3, Problem: "p", Confidence: "MEDIUM"},
@@ -326,7 +397,7 @@ func TestRender_UnicodeFilePathByteIdentical(t *testing.T) {
 	}
 }
 
-func TestRender_HTMLInjectionEscapedInMarkdown(t *testing.T) {
+func TestRender_HTMLInjectionRendersInertInMarkdown(t *testing.T) {
 	findings := []reconcile.JSONFinding{
 		{Severity: "HIGH", File: "a.go", Line: 1, Confidence: "MEDIUM",
 			Problem: "<script>alert(1)</script>\n## Forged"},
@@ -334,15 +405,19 @@ func TestRender_HTMLInjectionEscapedInMarkdown(t *testing.T) {
 	var b strings.Builder
 	require.NoError(t, Render(&b, findings, FormatMarkdown))
 	out := b.String()
-	assert.NotContains(t, out, "<script>")
+	// EST-11090: the payload renders literally inside a code span — inert in
+	// every markdown renderer, and free of HTML entities.
+	assert.Contains(t, out, "Problem: `<script>alert(1)</script> ## Forged`",
+		"injection payload must render inside a code span")
+	assert.NotContains(t, out, "&lt;", "no HTML entities in the markdown report")
 	assert.NotContains(t, out, "\n## Forged", "newline-injected heading flattened")
 }
 
 // FixWarning is parser-derived text that can echo attacker-controlled fix content, so
-// the markdown renderer must escape and truncate it via escTrunc (render.go:167) like
-// every other free-text field. Mirrors TestRender_HTMLInjectionEscapedInMarkdown but
-// for FixWarning, and additionally exercises the >maxTextLen truncation path.
-func TestRender_FixWarningInjectionAndTruncationEscapedInMarkdown(t *testing.T) {
+// the markdown renderer must flatten and span-wrap it via escTrunc (render.go) like
+// every other free-text field. Mirrors TestRender_HTMLInjectionRendersInertInMarkdown
+// but for FixWarning, and additionally exercises the >maxTextLen truncation path.
+func TestRender_FixWarningInjectionAndTruncationRendersInertInMarkdown(t *testing.T) {
 	long := strings.Repeat("x", 600) // exceeds maxTextLen (500) to force truncation
 	findings := []reconcile.JSONFinding{
 		{Severity: "HIGH", File: "a.go", Line: 1, Problem: "p", Confidence: "MEDIUM",
@@ -352,13 +427,17 @@ func TestRender_FixWarningInjectionAndTruncationEscapedInMarkdown(t *testing.T) 
 	require.NoError(t, Render(&b, findings, FormatMarkdown))
 	out := b.String()
 	assert.Contains(t, out, "Fix warning:", "the fix-warning line must render")
-	assert.NotContains(t, out, "<script>", "a script tag in FixWarning must be HTML-escaped")
+	// The embedded backtick forces a fence-extended span; the script tag inside it
+	// is literal and inert, and no HTML entity may appear (EST-11090).
+	assert.Contains(t, out, "`` <script>alert(1)</script> ## Forged `code` ",
+		"the FixWarning payload must render inside a fence-extended code span")
+	assert.NotContains(t, out, "&lt;", "no HTML entities in the markdown report")
 	assert.NotContains(t, out, "\n## Forged", "a newline-injected heading in FixWarning must be flattened")
 	assert.Contains(t, out, "...", "an over-maxTextLen FixWarning must be truncated with an ellipsis")
 }
 
 func TestCodeSpan_BacktickPathCannotBreakOut(t *testing.T) {
-	// A path with a backtick must not close the code span and inject HTML.
+	// A path with a backtick must not close a single-fence code span and inject HTML.
 	findings := []reconcile.JSONFinding{
 		{Severity: "HIGH", File: "a`<script>`b.go", Line: 1, Problem: "p", Confidence: "MEDIUM"},
 	}
@@ -366,8 +445,11 @@ func TestCodeSpan_BacktickPathCannotBreakOut(t *testing.T) {
 		var b strings.Builder
 		require.NoError(t, Render(&b, findings, format))
 		out := b.String()
-		assert.NotContains(t, out, "<script>", "backtick path must not inject HTML in %s", format)
-		assert.NotContains(t, out, "`a`<script>`b.go", "no raw backtick breakout in %s", format)
+		// The whole path re-fences with a longer fence so the embedded backticks can
+		// never close the span; the <script> inside it is literal and inert.
+		assert.Contains(t, out, "`` a`<script>`b.go:1 ``", "path renders inside a fence-extended span in %s", format)
+		assert.NotContains(t, out, "`a`<script>`b.go:1`", "no single-fence span the backtick could close in %s", format)
+		assert.NotContains(t, out, "&lt;", "no HTML entities in %s", format)
 	}
 }
 
