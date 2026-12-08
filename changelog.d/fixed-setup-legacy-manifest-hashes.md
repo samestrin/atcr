@@ -1,1 +1,0 @@
-- `atcr setup` now records the sha256 of a skill file an older setup created (listed in `atcr-setup.json` without a hash) when the file still matches atcr's copy, so a later atcr updates it and `--uninstall` removes it instead of keeping it forever. A file you edited, or one that was there before setup ran, is still left alone. (epic 176)

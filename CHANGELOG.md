@@ -16,6 +16,19 @@ Development notes from before the first tagged release (`v0.1.0`, 2026-07-24) ar
 
 Changes not yet released are in [`changelog.d/`](changelog.d/), one file per change.
 
+## [1.4.2] - 2026-12-07
+
+### Changed
+
+- Re-checked the AXI audit at v1.4.1 and pinned its draft catalog entry to the release commit. (epic 165.1.1)
+- Under `secret_guard: redact`, a tool loop's secret-scan cache no longer stops caching once it holds 256 texts: it now evicts the oldest text, so later turns stay cached, and it logs one warning the first time it evicts. (epic 170)
+- `atcr setup` now installs OpenCode's user-level plugin and skill under `$XDG_CONFIG_HOME/opencode` when `XDG_CONFIG_HOME` is set to a directory inside your home, and warns when it is set elsewhere; `atcr skill export --harness opencode --user` resolves the same directory. A refused target's error now says nothing was written (or, with `--uninstall`, changed) and gives the full command that skips it, `--target` included. (epic 176)
+
+### Fixed
+
+- `atcr setup` now records the sha256 of a skill file an older setup created (listed in `atcr-setup.json` without a hash) when the file still matches atcr's copy, so a later atcr updates it and `--uninstall` removes it instead of keeping it forever. A file you edited, or one that was there before setup ran, is still left alone. (epic 176)
+- Corrected the technical-debt guide's migration placeholders, import provenance and rejection rules, status tie-breaking, report heading, and GitHub Actions installation example. (epic 177 T1)
+
 ## [1.4.1] - 2026-12-04
 
 ### Fixed
@@ -1358,7 +1371,8 @@ Changes not yet released are in [`changelog.d/`](changelog.d/), one file per cha
 
 - Updated stale `cmd/atcr/...` comment cross-references and the `newRootCmd` symbol name to `cli/...`/`NewRootCmdWithClient` in ~12 non-relocated files, closing out documentation drift left by the Sprint 34.0 CLI relocation.
 
-[Unreleased]: https://github.com/samestrin/atcr/compare/v1.4.1...HEAD
+[Unreleased]: https://github.com/samestrin/atcr/compare/v1.4.2...HEAD
+[1.4.2]: https://github.com/samestrin/atcr/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/samestrin/atcr/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/samestrin/atcr/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/samestrin/atcr/compare/v1.2.0...v1.3.0
