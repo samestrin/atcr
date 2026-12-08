@@ -1496,26 +1496,51 @@ func TestInvokeSlot_TruncatedZeroFindings_AllTruncate_FailsWithTheDoubledCap(t *
 }
 
 // A salvaged truncation (the answer channel was empty and the cut-off reasoning
-// was promoted) is retried too: it is the same reasoning model running out of
-// output tokens.
-func TestInvokeSlot_SalvagedTruncation_IsRetriedOnThePrimary(t *testing.T) {
+// was promoted) is NOT retried on the primary at a larger cap (EST-11089): the
+// promoted text is reasoning, not an answer the bigger cap completes — for
+// Synthetic's GLM-5.3, which answers on the reasoning channel only, the doubled
+// cap bought more reasoning and truncated again in two of three live runs — so
+// the slot walks the chain immediately and the backup serves at the primary's
+// resolved cap. The primary is called exactly once.
+func TestInvokeSlot_SalvagedTruncation_IsNotRetriedOnThePrimary(t *testing.T) {
 	c := &sequenceMetaCompleter{byModel: map[string][]llmclient.Completion{
 		"primary": {
 			{Content: "HIGH|a.go:1|draft from abandoned reasoning|f|correctness|5|e", Salvaged: true, SalvagedTruncated: true, Truncated: true},
-			{Content: retryFinding},
+		},
+		"fallback": {{Content: retryFinding}},
+	}}
+	slot := Slot{
+		Primary:   sizedPrimary(8192, 131072),
+		Fallbacks: []Agent{{Name: "bruce-fb", Invocation: llmclient.Invocation{Model: "fallback"}}},
+	}
+	ctx, buf := failoverLogCapture()
+	r := NewEngine(c, WithTruncationFailover()).invokeSlot(ctx, slot)
+
+	require.Equal(t, StatusOK, r.Status, "the backup rescued the slot")
+	assert.True(t, r.FallbackUsed)
+	assert.Equal(t, []int{8192}, c.maxTokens["primary"], "the primary is asked once, at its resolved cap — no larger-cap retry on a promoted reasoning draft")
+	assert.Equal(t, 1, c.calls["primary"])
+	assert.Equal(t, 1, c.calls["fallback"])
+	assert.Equal(t,
+		`level=WARN msg="reviewer response truncated with zero findings; failing over" agent=bruce model=primary `+
+			`salvaged=true reason="truncated reply was a promoted reasoning draft"`+"\n",
+		buf.String(), "the failover line still names the salvage, and no retry line is logged")
+}
+
+// The same salvaged truncation on a slot with no fallback fails the slot without
+// a second call: the promoted draft never becomes a clean review by being re-asked.
+func TestInvokeSlot_SalvagedTruncation_WithoutFallback_FailsAfterOneCall(t *testing.T) {
+	c := &sequenceMetaCompleter{byModel: map[string][]llmclient.Completion{
+		"primary": {
+			{Content: "draft from abandoned reasoning", Salvaged: true, SalvagedTruncated: true, Truncated: true},
 		},
 	}}
-	ctx, buf := failoverLogCapture()
-	r := NewEngine(c, WithTruncationFailover()).invokeSlot(ctx, Slot{Primary: sizedPrimary(8192, 131072)})
+	r := NewEngine(c, WithTruncationFailover()).invokeSlot(context.Background(), Slot{Primary: sizedPrimary(8192, 131072)})
 
-	require.Equal(t, StatusOK, r.Status)
-	assert.Equal(t, []int{8192, 16384}, c.maxTokens["primary"])
-	assert.False(t, r.Salvaged, "the served reply is the retry's, not the salvage")
-	assert.Equal(t,
-		`level=WARN msg="reviewer response truncated with zero findings; retrying on the primary at a larger output cap" `+
-			`agent=bruce model=primary max_tokens=8192 retry_max_tokens=16384 `+
-			`salvaged=true reason="truncated reply was a promoted reasoning draft"`+"\n",
-		buf.String())
+	assert.Equal(t, StatusFailed, r.Status)
+	assert.ErrorIs(t, r.Err, errTruncatedZeroFindings)
+	assert.Equal(t, 1, c.calls["primary"], "no larger-cap retry on a promoted reasoning draft")
+	assert.Equal(t, []int{8192}, c.maxTokens["primary"])
 }
 
 // The doubled cap is clamped: by registry.MaxTokensCap, and by the context

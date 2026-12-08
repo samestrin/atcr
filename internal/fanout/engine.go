@@ -1413,12 +1413,21 @@ func (e *Engine) invokeSlotWithRetry(ctx context.Context, s Slot, holdRateLimit 
 		// over, ask the primary ONCE more at twice its resolved output cap. A
 		// reasoning model that ran out of max_tokens mid-thought is the commonest
 		// shape of this reply, and the same model with room to finish is a better
-		// answer than a backup that never saw the problem. A salvaged truncation is
-		// included: it is the same model cut off on the reasoning channel. Only the
-		// primary is retried, and only once; the retry's reply then meets the gate
-		// below like any other attempt, so a second truncation fails over exactly
-		// as it did before this retry existed.
-		if i == 0 && e.truncationFailover && r.truncatedWithZeroFindings() && ctx.Err() == nil {
+		// answer than a backup that never saw the problem. Only the primary is
+		// retried, and only once; the retry's reply then meets the gate below like
+		// any other attempt, so a second truncation fails over exactly as it did
+		// before this retry existed.
+		//
+		// A SALVAGED truncation is excluded (EST-11089): its content was empty and
+		// the cut-off reasoning was promoted in its place, so the reply the gate
+		// read as "truncated with zero findings" was never an answer at all — it
+		// was reasoning text. A larger cap does not complete it, it buys more
+		// reasoning: on Synthetic's GLM-5.3 (which answers on the reasoning channel
+		// only) the doubled reply truncated again in two of three live runs, so the
+		// retry burned the primary's budget for nothing and the fallback still
+		// served. It fails over below instead, where its line already names the
+		// salvage.
+		if i == 0 && e.truncationFailover && r.truncatedWithZeroFindings() && !r.Salvaged && ctx.Err() == nil {
 			if retryMax, ok := truncationRetryMaxTokens(a, r); ok {
 				args := []any{"agent", a.Name, "model", a.Invocation.Model,
 					"max_tokens", a.ResolvedMaxTokens, "retry_max_tokens", retryMax}
