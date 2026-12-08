@@ -188,15 +188,22 @@ func RegistryYAML(m *Manifest, roster []string) string {
 		model := modelFor(m.Models, i, persona)
 		writeAgent(&b, persona, persona, m.Provider.Name, model)
 		if isGLM(model) {
-			// GLM reasoning spends the whole default output cap (and the doubled
-			// retry) before it writes a finding, so the agent contributes nothing.
-			// Thinking off is the documented first fix (docs/registry.md).
-			b.WriteString("    thinking: \"off\"\n")
+			// Synthetic's GLM-5.3 has no thinking-off: its template ignores the
+			// glm-style thinking object, so reasoning is always on. Declaring off
+			// would send `thinking: {"type":"disabled"}` the endpoint provably
+			// ignores, and `atcr doctor` reports exactly that (thinking not honored,
+			// declared off but the reply still carried reasoning — EST-11089), so a
+			// fresh quickstart warned on its default panel. Declare the real behavior
+			// instead: thinking on, never a level (glm has none, and low loops on
+			// Synthetic's GLM-5.3).
+			b.WriteString("    thinking: \"on\"\n")
 			b.WriteString("    thinking_style: glm\n")
-			// Thinking off does not always hold on Synthetic's GLM-5.3: in the
-			// EST-10463 rerun bruce truncated twice and contributed nothing. GLM
-			// stays primary; the same persona on the next non-GLM model serves the
-			// slot when it fails, so every roster agent contributes.
+			// GLM's always-on reasoning can spend the whole output cap before it
+			// writes a finding (in the EST-10463 rerun bruce truncated twice and
+			// contributed nothing), and a truncated reply whose content was promoted
+			// reasoning is no longer retried at a larger cap. GLM stays primary; the
+			// same persona on the next non-GLM model serves the slot when it fails,
+			// so every roster agent contributes.
 			if next := nextNonGLM(m.Models, i); next != "" {
 				fmt.Fprintf(&b, "    timeout_secs: %d\n", glmTimeoutSecs)
 				fmt.Fprintf(&b, "    fallback: %s-fallback\n", persona)
