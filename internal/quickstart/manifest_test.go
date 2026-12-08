@@ -227,7 +227,7 @@ func TestRegistryYAML_GLMAgentsFallBackToANonGLMModel(t *testing.T) {
 	out := RegistryYAML(m, []string{"bruce", "greta", "kai", "mira", "dax", "sasha", "penny", "ingrid", "otto"})
 	for _, p := range []string{"bruce", "penny"} {
 		assert.Contains(t, out, "  "+p+":\n    persona: "+p+"\n    provider: synthetic\n    model: hf:zai-org/GLM-5.3\n"+
-			"    thinking: \"off\"\n    thinking_style: glm\n"+
+			"    thinking: \"on\"\n    thinking_style: glm\n"+
 			"    timeout_secs: 200\n    fallback: "+p+"-fallback\n")
 		assert.Contains(t, out, "  "+p+"-fallback:\n    persona: "+p+"\n    provider: synthetic\n    model: hf:moonshotai/Kimi-K3\n")
 	}
@@ -236,25 +236,41 @@ func TestRegistryYAML_GLMAgentsFallBackToANonGLMModel(t *testing.T) {
 	assert.LessOrEqual(t, 2*glmTimeoutSecs, 600-200, "two bounded GLM calls leave the backup 200 s of the default slot deadline")
 }
 
-func TestModelFor_MiraSkipsGLMToTheNextNonGLMModel(t *testing.T) {
-	models := []string{"hf:moonshotai/Kimi-K3", "hf:zai-org/GLM-5.3", "hf:zai-org/GLM-5.2", "hf:deepseek-ai/DeepSeek-V4.1-Flash"}
-	assert.Equal(t, "hf:deepseek-ai/DeepSeek-V4.1-Flash", modelFor(models, 1, "mira"), "skips both GLM entries")
-	assert.Equal(t, "hf:zai-org/GLM-5.3", modelFor(models, 1, "bruce"), "other personas keep the rotation")
-	assert.Equal(t, "hf:moonshotai/Kimi-K3", modelFor(models, 0, "mira"), "a non-GLM slot is unchanged")
+// Synthetic's GLM-5.3 has no thinking-off: its template ignores the glm-style
+// thinking object, so reasoning is always on. Quickstart therefore declares the
+// real behavior — thinking: "on" — never "off" (a declaration the endpoint
+// provably ignores, which `atcr doctor` reports as not_honored on a fresh
+// install) and never a thinking_level (glm has no level, and level low loops on
+// Synthetic's GLM-5.3).
+func TestRegistryYAML_GLMThinkingDeclaresTheRealAlwaysOnBehavior(t *testing.T) {
+	m, err := LoadManifest()
+	require.NoError(t, err)
+	out := RegistryYAML(m, []string{"bruce", "greta", "kai", "mira", "dax", "sasha", "penny", "ingrid", "otto"})
+	assert.Equal(t, 2, strings.Count(out, "thinking: \"on\""), "each GLM agent declares thinking on")
+	assert.Equal(t, 2, strings.Count(out, "thinking_style: glm"), "each GLM agent declares the glm style")
+	assert.NotContains(t, out, "thinking: \"off\"", "GLM-5.3 on Synthetic has no honored off, so off is never declared")
+	assert.NotContains(t, out, "thinking_level", "never a level: glm has none, and low loops on Synthetic's GLM-5.3")
 }
 
 // A manifest that lists only GLM models still binds every agent, mira
-// included, with thinking declared off (the refresh job could ship such a list).
-func TestRegistryYAML_GLMOnlyManifestKeepsMiraWithThinkingOff(t *testing.T) {
+// included, with thinking declared on (the refresh job could ship such a list).
+func TestRegistryYAML_GLMOnlyManifestKeepsMiraWithThinkingOn(t *testing.T) {
 	m := &Manifest{
 		Provider: Provider{Name: "synthetic", BaseURL: "https://x/y", APIKeyEnv: "K"},
 		Models:   []string{"hf:zai-org/GLM-5.3"},
 	}
 	out := RegistryYAML(m, []string{"bruce", "mira"})
 	assert.Equal(t, 2, strings.Count(out, "model: hf:zai-org/GLM-5.3"))
-	assert.Equal(t, 2, strings.Count(out, "thinking: \"off\""))
+	assert.Equal(t, 2, strings.Count(out, "thinking: \"on\""))
 	assert.Equal(t, 2, strings.Count(out, "thinking_style: glm"))
-	assert.Less(t, strings.Index(out, "model: hf:zai-org/GLM-5.3"), strings.Index(out, "thinking: \"off\""))
+	assert.Less(t, strings.Index(out, "model: hf:zai-org/GLM-5.3"), strings.Index(out, "thinking: \"on\""))
 	assert.NotContains(t, out, "fallback:", "no non-GLM model to fall back to")
 	assert.NotContains(t, out, "timeout_secs:", "without a backup the GLM call keeps the whole slot deadline")
+}
+
+func TestModelFor_MiraSkipsGLMToTheNextNonGLMModel(t *testing.T) {
+	models := []string{"hf:moonshotai/Kimi-K3", "hf:zai-org/GLM-5.3", "hf:zai-org/GLM-5.2", "hf:deepseek-ai/DeepSeek-V4.1-Flash"}
+	assert.Equal(t, "hf:deepseek-ai/DeepSeek-V4.1-Flash", modelFor(models, 1, "mira"), "skips both GLM entries")
+	assert.Equal(t, "hf:zai-org/GLM-5.3", modelFor(models, 1, "bruce"), "other personas keep the rotation")
+	assert.Equal(t, "hf:moonshotai/Kimi-K3", modelFor(models, 0, "mira"), "a non-GLM slot is unchanged")
 }
