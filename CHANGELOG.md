@@ -16,6 +16,14 @@ Development notes from before the first tagged release (`v0.1.0`, 2026-07-24) ar
 
 Changes not yet released are in [`changelog.d/`](changelog.d/), one file per change.
 
+## [1.4.3] - 2026-12-08
+
+### Fixed
+
+- `atcr quickstart` declares `thinking: "on"` (still `thinking_style: glm`) for its GLM-5.3 agents instead of `thinking: "off"`: Synthetic's GLM-5.3 has no thinking-off, so the old declaration was ignored, reasoning always ran, and `atcr doctor` warned `thinking not honored` on a fresh install. Declaring the real behavior gives a fresh quickstart a clean doctor, and no thinking level is ever sent (low loops on that model). (EST-11089)
+- A truncated review reply whose content was promoted reasoning (the reply came back with an empty answer channel and its cut-off reasoning in its place) is no longer retried once on the primary at a larger output cap: the promoted text is reasoning, not an answer a bigger cap completes, so the slot now fails over to the fallback model directly instead of burning the doubled cap first. (EST-11089)
+- `atcr report --format md` no longer HTML-escapes finding text: a problem like `i <= len(xs)` now renders as `i <= len(xs)` inside a code span instead of `i &lt;= len(xs)`, which markdown readers showed verbatim. The same applies to the checklist view, the disagreement radar and the reconciled `report.md`: `<`, `>`, `&`, `|` and backticks in model-authored text render literally inside code spans (newlines still flatten, so a finding cannot forge headings or bullets), and the json and sarif formats still parse back to the real characters. (EST-11090)
+
 ## [1.4.2] - 2026-12-07
 
 ### Changed
@@ -1371,7 +1379,8 @@ Changes not yet released are in [`changelog.d/`](changelog.d/), one file per cha
 
 - Updated stale `cmd/atcr/...` comment cross-references and the `newRootCmd` symbol name to `cli/...`/`NewRootCmdWithClient` in ~12 non-relocated files, closing out documentation drift left by the Sprint 34.0 CLI relocation.
 
-[Unreleased]: https://github.com/samestrin/atcr/compare/v1.4.2...HEAD
+[Unreleased]: https://github.com/samestrin/atcr/compare/v1.4.3...HEAD
+[1.4.3]: https://github.com/samestrin/atcr/compare/v1.4.2...v1.4.3
 [1.4.2]: https://github.com/samestrin/atcr/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/samestrin/atcr/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/samestrin/atcr/compare/v1.3.0...v1.4.0
