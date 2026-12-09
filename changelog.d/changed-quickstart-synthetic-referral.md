@@ -1,0 +1,1 @@
+- `atcr quickstart` now shows the Synthetic signup link with the maintainer's referral code (`https://synthetic.new/?referral=ugceNlJ08A3Eeww`). It costs you nothing, and the README Quickstart section says so. (EST-11598)
