@@ -476,7 +476,7 @@ func TestQuickstart_Open_InvokesOpenFn(t *testing.T) {
 		out: &bytes.Buffer{}, errOut: &bytes.Buffer{},
 		openFn: func(u string) error { opened = u; return nil },
 	}))
-	assert.Equal(t, "https://synthetic.new/", opened, "--open passes the signup link to the opener")
+	assert.Equal(t, "https://synthetic.new/?referral=ugceNlJ08A3Eeww", opened, "--open passes the signup link to the opener")
 }
 
 func TestQuickstart_KeyEntry_ExportAndProfileAppend(t *testing.T) {

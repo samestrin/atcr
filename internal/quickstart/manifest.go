@@ -136,9 +136,9 @@ func isSafeYAMLScalar(s string) bool {
 }
 
 // SignupLink returns the signup URL with the referral code appended as a query
-// param when set. A blank referral yields the bare URL — atcr ships without
-// claiming anyone's referral credit; set "referral" in synthetic.json to enable
-// tracking.
+// param when set. A blank referral yields the bare URL. atcr ships with the
+// maintainer's standard Synthetic referral code in synthetic.json (it costs
+// the user nothing); the README discloses it.
 func (m *Manifest) SignupLink() string {
 	if strings.TrimSpace(m.Referral) == "" {
 		return m.SignupURL

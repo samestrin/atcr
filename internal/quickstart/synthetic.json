@@ -1,6 +1,6 @@
 {
   "signup_url": "https://synthetic.new/",
-  "referral": "",
+  "referral": "ugceNlJ08A3Eeww",
   "provider": {
     "name": "synthetic",
     "base_url": "https://api.synthetic.new/openai/v1",
