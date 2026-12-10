@@ -1385,7 +1385,8 @@ Changes not yet released are in [`changelog.d/`](changelog.d/), one file per cha
 
 - Updated stale `cmd/atcr/...` comment cross-references and the `newRootCmd` symbol name to `cli/...`/`NewRootCmdWithClient` in ~12 non-relocated files, closing out documentation drift left by the Sprint 34.0 CLI relocation.
 
-[Unreleased]: https://github.com/samestrin/atcr/compare/v1.4.3...HEAD
+[Unreleased]: https://github.com/samestrin/atcr/compare/v1.4.4...HEAD
+[1.4.4]: https://github.com/samestrin/atcr/compare/v1.4.3...v1.4.4
 [1.4.3]: https://github.com/samestrin/atcr/compare/v1.4.2...v1.4.3
 [1.4.2]: https://github.com/samestrin/atcr/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/samestrin/atcr/compare/v1.4.0...v1.4.1
