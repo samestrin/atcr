@@ -16,6 +16,12 @@ Development notes from before the first tagged release (`v0.1.0`, 2026-07-24) ar
 
 Changes not yet released are in [`changelog.d/`](changelog.d/), one file per change.
 
+## [1.4.4] - 2026-12-09
+
+### Changed
+
+- `atcr quickstart` now shows the Synthetic signup link with the maintainer's referral code (`https://synthetic.new/?referral=ugceNlJ08A3Eeww`). It costs you nothing, and the README Quickstart section says so. (EST-11598)
+
 ## [1.4.3] - 2026-12-08
 
 ### Fixed
