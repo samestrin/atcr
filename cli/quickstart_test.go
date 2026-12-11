@@ -452,7 +452,7 @@ func TestQuickstart_PrintsSignupLink(t *testing.T) {
 	require.NoError(t, runQuickstart(quickstartOpts{
 		dir: dir, in: strings.NewReader(quickstartInput), out: out, errOut: &bytes.Buffer{},
 	}))
-	assert.Contains(t, out.String(), "https://synthetic.new/", "signup link is shown")
+	assert.Contains(t, out.String(), "https://synthetic.new/?referral=ugceNlJ08A3Eeww", "signup link is shown")
 }
 
 // TestQuickstart_SignupLinkPlainWhenNotTTY: an OSC 8 hyperlink is a terminal
@@ -463,7 +463,7 @@ func TestQuickstart_SignupLinkPlainWhenNotTTY(t *testing.T) {
 	require.NoError(t, runQuickstart(quickstartOpts{
 		dir: t.TempDir(), in: strings.NewReader(quickstartInput), out: out, errOut: &bytes.Buffer{},
 	}))
-	assert.Contains(t, out.String(), "https://synthetic.new/")
+	assert.Contains(t, out.String(), "https://synthetic.new/?referral=ugceNlJ08A3Eeww")
 	assert.NotContains(t, out.String(), "\x1b", "no OSC 8 escape when stdout is not a terminal")
 }
 
