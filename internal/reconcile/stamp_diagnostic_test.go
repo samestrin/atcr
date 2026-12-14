@@ -90,8 +90,13 @@ func TestStampJustifications_AllElidedIsNotReportedAsFormatDrift(t *testing.T) {
 
 	require.Empty(t, jf[0].Justification, "a fully fenced section carries no reviewer prose to stamp")
 
-	note, ok := h.note(slog.LevelWarn)
-	require.True(t, ok, "a zero-match run must still warn")
+	// Every finding explained by a quoted section is expected behavior with nothing
+	// for the operator to do, so it is reported at Debug, not Warn (EST-12214: a
+	// fresh quickstart review printed it as a WARN on a 25-line diff).
+	_, warned := h.note(slog.LevelWarn)
+	require.False(t, warned, "a shortfall wholly explained by quoted sections is not a warning")
+	note, ok := h.note(slog.LevelDebug)
+	require.True(t, ok, "the diagnostic is still emitted at Debug")
 	// Matched on the ACCUSATION, not the phrase: the replacement message names
 	// "format drift" precisely in order to rule it out, so a bare substring check
 	// would fail on the correct wording.
@@ -102,6 +107,30 @@ func TestStampJustifications_AllElidedIsNotReportedAsFormatDrift(t *testing.T) {
 
 	elided, ok := h.attr("elided")
 	require.True(t, ok, "the elided count is what distinguishes this case; it must be reported")
+	require.Equal(t, int64(1), elided.Int64())
+}
+
+// A shortfall only partly explained by quoted sections still warns: the rest of
+// it is the drift case, which the operator may need to act on.
+func TestStampJustifications_PartlyElidedStillWarns(t *testing.T) {
+	reviewDir := t.TempDir()
+	writeReview(t, reviewDir, "host", "# Host review\n\n"+
+		"## Findings\n\n"+
+		"```\n"+
+		"internal/auth/token.go:42 HIGH JWT signature not verified\n"+
+		"```\n")
+
+	jf := []JSONFinding{
+		{File: "internal/auth/token.go", Line: 42, Problem: "JWT sig", Reviewers: []string{"host"}},
+		{File: "internal/other.go", Line: 7, Problem: "unsigned", Reviewers: []string{"host"}},
+	}
+	h := captureStampLogs(t, jf, reviewDir)
+
+	note, ok := h.note(slog.LevelWarn)
+	require.True(t, ok, "an unexplained remainder keeps the warning")
+	require.Contains(t, note, "entirely quoted")
+	elided, ok := h.attr("elided")
+	require.True(t, ok)
 	require.Equal(t, int64(1), elided.Int64())
 }
 

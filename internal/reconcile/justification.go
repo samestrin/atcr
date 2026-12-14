@@ -182,8 +182,16 @@ func stampJustifications(jf []JSONFinding, reviewDir string) {
 		if salvageSkipped > 0 {
 			attrs = append(attrs, "salvage_skipped", salvageSkipped)
 		}
-		slog.Warn("justifications stamped", append(attrs,
-			"note", "findings matched an anchor whose section was entirely quoted; extractSection suppresses those, so this is not format drift")...)
+		attrs = append(attrs, "note", "findings matched an anchor whose section was entirely quoted; extractSection suppresses those, so this is not format drift")
+		// When elision explains every finding and no source was refused, nothing
+		// went wrong and the operator has nothing to do: a fresh quickstart review
+		// printed this as a WARN on a 25-line diff (EST-12214). An unexplained
+		// remainder or a salvage skip keeps the warning.
+		if elided == len(jf) && salvageSkipped == 0 {
+			slog.Debug("justifications stamped", attrs...)
+		} else {
+			slog.Warn("justifications stamped", attrs...)
+		}
 	default:
 		// No salvage_skipped append here, and none is reachable: arriving in this arm
 		// means matched == 0 and elided == 0, and the arm above fires on exactly

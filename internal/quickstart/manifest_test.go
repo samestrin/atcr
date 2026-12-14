@@ -227,9 +227,11 @@ func TestRegistryYAML_GLMAgentsFallBackToANonGLMModel(t *testing.T) {
 	out := RegistryYAML(m, []string{"bruce", "greta", "kai", "mira", "dax", "sasha", "penny", "ingrid", "otto"})
 	for _, p := range []string{"bruce", "penny"} {
 		assert.Contains(t, out, "  "+p+":\n    persona: "+p+"\n    provider: synthetic\n    model: hf:zai-org/GLM-5.3\n"+
+			"    max_tokens: 16384\n    context_window_tokens: 40960\n"+
 			"    thinking: \"on\"\n    thinking_style: glm\n"+
 			"    timeout_secs: 200\n    fallback: "+p+"-fallback\n")
-		assert.Contains(t, out, "  "+p+"-fallback:\n    persona: "+p+"\n    provider: synthetic\n    model: hf:moonshotai/Kimi-K3\n")
+		assert.Contains(t, out, "  "+p+"-fallback:\n    persona: "+p+"\n    provider: synthetic\n    model: hf:moonshotai/Kimi-K3\n"+
+			"    max_tokens: 32768\n    context_window_tokens: 57344\n")
 	}
 	assert.Equal(t, 2, strings.Count(out, "fallback: "), "only the GLM agents carry a fallback")
 	assert.Equal(t, 2, strings.Count(out, "timeout_secs: "), "only the GLM agents bound their calls")
