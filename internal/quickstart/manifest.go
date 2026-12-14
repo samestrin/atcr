@@ -223,6 +223,44 @@ func writeAgent(b *strings.Builder, name, persona, provider, model string) {
 	fmt.Fprintf(b, "    persona: %s\n", persona)
 	fmt.Fprintf(b, "    provider: %s\n", provider)
 	fmt.Fprintf(b, "    model: %s\n", model)
+	maxTokens := maxTokensFor(model)
+	fmt.Fprintf(b, "    max_tokens: %d\n", maxTokens)
+	fmt.Fprintf(b, "    context_window_tokens: %d\n", maxTokens+inputWindowTokens)
+}
+
+// Every quickstart model thinks before it answers, and the reasoning counts
+// against the output cap. In the v1.4.4 fresh-install review (EST-12214) otto on
+// DeepSeek-V4.1-Flash and bruce and penny on GLM-5.3 spent the whole undeclared
+// 8192-token default on reasoning, on a 25-line diff, and truncated with zero
+// findings. A truncation whose reply was promoted reasoning is not retried at a
+// larger cap, so the cap has to be declared up front. Thinking off is not an
+// option either: Synthetic lists DeepSeek's off as reasoning_effort "none",
+// which no thinking_style sends, and GLM-5.3 has no off at all.
+//
+// Synthetic publishes a 65536-token output limit for all three default models.
+// A non-GLM agent gets half of it. A GLM agent gets 16384, double the old cap:
+// its calls stay bounded by glmTimeoutSecs so its backup keeps the same time in
+// the slot, and at about 60 tokens/s that bound ends a call near 12000 tokens,
+// so a larger cap would buy nothing.
+const (
+	quickstartMaxTokens = 32768
+	glmMaxTokens        = 16384
+)
+
+// inputWindowTokens is the window an agent declares on top of its output cap.
+// The quickstart models resolve no table entry, so before EST-12214 they were
+// sized on the 32768-token default window less the 8192-token default cap:
+// 24576. Declaring cap+24576 keeps that input budget exactly, so a raised cap is
+// funded by the window and never shrinks how much of the diff an agent sees.
+// It stays well under the 524288-token context Synthetic publishes for each
+// model; declaring that instead would send far larger payloads to every agent.
+const inputWindowTokens = 32768 - 8192
+
+func maxTokensFor(model string) int {
+	if isGLM(model) {
+		return glmMaxTokens
+	}
+	return quickstartMaxTokens
 }
 
 // glmTimeoutSecs bounds each call of a GLM agent that has a backup. The
