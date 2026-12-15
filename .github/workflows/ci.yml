@@ -258,7 +258,7 @@ jobs:
           name: coverage-${{ matrix.name }}
           path: coverage-${{ matrix.name }}.out
           if-no-files-found: warn
-          retention-days: 7
+          retention-days: 3
 
   # Reports the three required checks, Go Test (cli|heavy|rest). Each passes
   # only when every shard above passed, so a failing shard blocks the merge
