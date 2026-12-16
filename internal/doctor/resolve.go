@@ -139,9 +139,9 @@ func ResolveWithCap(reg *registry.Registry, proj *registry.ProjectConfig, overri
 	agentSeen := map[string]bool{}
 
 	addTarget := func(ac registry.AgentConfig) (int, error) {
-		prov, ok := reg.Providers[ac.Provider]
-		if !ok {
-			return 0, fmt.Errorf("references unknown provider %q", ac.Provider)
+		prov, err := reg.Endpoint(ac)
+		if err != nil {
+			return 0, err
 		}
 		// The cap this agent will actually be probed at: the override wins, exactly as
 		// probe() resolves it. Keeping the two in step is what makes the key honest.
@@ -156,7 +156,7 @@ func ResolveWithCap(reg *registry.Registry, proj *registry.ProjectConfig, overri
 		// declared cap joins the key because it changes the invocation being probed —
 		// see Target.MaxTokens for why merging sharers onto one cap made the probe
 		// evidence about a call no agent makes.
-		key := ac.Provider + "\x00" + ac.Model + "\x00" + prov.BaseURL + "\x00" + strconv.Itoa(declared)
+		key := prov.Provider + "\x00" + prov.Model + "\x00" + prov.BaseURL + "\x00" + strconv.Itoa(declared)
 		// response_format and the tool loop change the invocation only for a declared
 		// agent, so only a declared agent's key grows: an undeclared agent keeps
 		// today's key exactly, and that agent's OWN doctor row is unchanged. The run
@@ -183,8 +183,8 @@ func ResolveWithCap(reg *registry.Registry, proj *registry.ProjectConfig, overri
 		}
 		idx := len(res.Targets)
 		res.Targets = append(res.Targets, Target{
-			Provider:         ac.Provider,
-			Model:            ac.Model,
+			Provider:         prov.Provider,
+			Model:            prov.Model,
 			BaseURL:          prov.BaseURL,
 			APIKeyEnv:        prov.APIKeyEnv,
 			MaxTokens:        declared,
