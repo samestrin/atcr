@@ -30,8 +30,10 @@ type quickstartOpts struct {
 	dir            string
 	force          bool
 	open           bool
-	fetchCommunity bool   // fetch-and-pin community personas; false scaffolds from embedded built-ins only (the safe default for tests). The command layer sets this from !--offline.
-	preset         string // "" for the synthetic cloud funnel, or a local preset (presetLocal, presetLocal32GB, presetLocal64GB)
+	fetchCommunity bool                                         // fetch-and-pin community personas; false scaffolds from embedded built-ins only (the safe default for tests). The command layer sets this from !--offline.
+	offline        bool                                         // --offline: write the bundled models without a lookup, and say so on stderr
+	lookupModels   func(baseURL, apiKey string) ([]byte, error) // fetch the provider's /models body; nil skips the live lookup silently (the safe default for tests, like fetchCommunity)
+	preset         string                                       // "" for the synthetic cloud funnel, or a local preset (presetLocal, presetLocal32GB, presetLocal64GB)
 	in             io.Reader
 	out            io.Writer
 	errOut         io.Writer
@@ -88,10 +90,14 @@ func newQuickstartCmd() *cobra.Command {
 				force:          force,
 				open:           open,
 				fetchCommunity: !offline,
-				preset:         preset,
-				in:             cmd.InOrStdin(),
-				out:            cmd.OutOrStdout(),
-				errOut:         cmd.ErrOrStderr(),
+				offline:        offline,
+				lookupModels: func(baseURL, apiKey string) ([]byte, error) {
+					return quickstart.FetchModels(cmd.Context(), nil, baseURL, apiKey)
+				},
+				preset: preset,
+				in:     cmd.InOrStdin(),
+				out:    cmd.OutOrStdout(),
+				errOut: cmd.ErrOrStderr(),
 			}
 			// On the agent path stdout carries one TOON receipt (epic 165.2 T3):
 			// the human wizard prose is suppressed and no prompt is ever shown.
@@ -114,7 +120,7 @@ func newQuickstartCmd() *cobra.Command {
 	})
 	cmd.Flags().Bool("force", false, "overwrite existing configuration and workflow files")
 	cmd.Flags().Bool("open", false, "open the provider signup page in a browser")
-	cmd.Flags().Bool("offline", false, "skip the community persona fetch; scaffold from embedded built-ins only")
+	cmd.Flags().Bool("offline", false, "skip the community persona fetch and the live model lookup; scaffold from embedded built-ins and the bundled models only")
 	cmd.Flags().String("preset", "", `"local-32gb" or "local-64gb": set up local models (Ollama) for that much GPU or unified memory, with no network, no API key and telemetry off; "local" is "local-32gb"`)
 	return cmd
 }
@@ -298,7 +304,7 @@ func runQuickstart(o quickstartOpts) error {
 	// The project roster init just wrote lists the persona names; define one
 	// synthetic-bound agent per persona so the roster resolves.
 	roster := builtins.Names()
-	regYAML := quickstart.RegistryYAML(manifest, roster)
+	regYAML := quickstart.RegistryYAML(liveModels(o, manifest), roster)
 	if err := writeUserRegistry(o, regYAML, "synthetic provider + agents", roster); err != nil {
 		return err
 	}
@@ -311,6 +317,47 @@ func runQuickstart(o quickstartOpts) error {
 		return err
 	}
 	return nil
+}
+
+// liveModels returns the manifest with its models replaced by the newest
+// eligible id of each family on the provider's live /models list, so a fresh
+// install never starts on an id the provider only aliases. On any failure it
+// returns the manifest unchanged (the bundled ids, never a mix of live and
+// bundled) and prints one stderr line naming the reason. A nil lookup skips
+// the lookup silently.
+func liveModels(o quickstartOpts, m *quickstart.Manifest) *quickstart.Manifest {
+	reason := ""
+	switch {
+	case o.offline:
+		reason = "live lookup skipped: --offline"
+	case o.lookupModels == nil:
+		return m
+	default:
+		body, err := o.lookupModels(m.Provider.BaseURL, os.Getenv(m.Provider.APIKeyEnv))
+		if err != nil {
+			reason = "live lookup failed: " + quickstart.LookupFailure(err)
+			break
+		}
+		ids, missing, err := quickstart.SelectFamilies(body, m.Families)
+		switch {
+		case err != nil:
+			reason = "live lookup failed: bad /models response"
+		case len(missing) > 0:
+			reason = fmt.Sprintf("live lookup failed: no %s model on /models", strings.Join(missing, ", "))
+		case len(ids) == 0:
+			reason = "live lookup failed: no families to pick"
+		default:
+			live := *m
+			live.Models = ids
+			return &live
+		}
+	}
+	name := m.Provider.Name
+	if name != "" {
+		name = strings.ToUpper(name[:1]) + name[1:]
+	}
+	_, _ = fmt.Fprintf(o.errOut, "using the bundled %s models (%s)\n", name, reason)
+	return m
 }
 
 // runQuickstartLocal is `atcr quickstart --preset local-32gb|local-64gb|local`.

@@ -76,11 +76,13 @@ flag and `ATCR_API_KEY`. Never sent in the background; simply do not pass
 index and persona files from the public community repo
 (`https://raw.githubusercontent.com/samestrin/atcr/main/personas/community`)
 unless told otherwise, and `atcr personas search` / `install` / `upgrade`
-fetch from the same place. To stay offline:
+fetch from the same place. The default `atcr quickstart` also reads the
+provider's `/models` list to pick current model ids, falling back to the
+bundled ids when it cannot. To stay offline:
 
 ```sh
 atcr init --offline       # scaffold from the embedded built-in personas only
-atcr quickstart --offline # same, for the default preset
+atcr quickstart --offline # same, for the default preset, with the bundled model ids
 ```
 
 `atcr quickstart --preset local-32gb` (or `local-64gb`; `local` aliases
