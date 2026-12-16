@@ -274,8 +274,8 @@ var hydrateDebtListIDs = hydrateDebtIDs
 //
 // A read that could not finish a conversion is told on stderr by the command
 // (noteConversionUnfinished), so a JSON stdout (`debt group`, `debt validate`)
-// stays one document. `debt list` calls readDebtForList and places the note
-// itself.
+// stays one document. `debt list` calls readDebtForList and writes the note to
+// stderr itself, skipping it for an empty listing.
 func selectDebtForList(cmd *cobra.Command, f debtFilter, sortKey string, limit int) ([]localdebt.Record, error) {
 	var res localdebt.ReadResult
 	recs, err := readDebtForList(cmd, f, sortKey, limit, &res)
@@ -514,16 +514,14 @@ func runDebtList(cmd *cobra.Command, _ []string) error {
 // renderDebtListing writes `debt list`'s human-readable output: the table, or
 // the empty-result message.
 //
-// The unfinished-conversion note belongs HERE, under the table, and not to the
+// The unfinished-conversion note is decided HERE, with the table, and not by the
 // caller after this returns (TD d3571b531ada3206): the note says "some items may
-// be counted twice", which is a statement about the rows above it. Hung off the
-// whole non-JSON branch it was printed on the EMPTY path too — "No matching
+// be counted twice", which is a statement about the rows of the table. Hung off
+// the whole non-JSON branch it was printed on the EMPTY path too — "No matching
 // technical-debt items in <dir>." followed by a note about items, prose that
-// contradicts the line above and reads like a bug — and it was glued to
-// whatever this function produced rather than to the table specifically, so any
-// future stdout renderer reached through this branch would inherit a trailing
-// prose line. Placing it here means a renderer either renders the table (and
-// gets the note) or does not (and cannot).
+// contradicts the line above and reads like a bug. It is written to stderr, as
+// in the --json and AXI branches (TD fbfd7372b8af644b), so stdout carries the
+// listing and no diagnostic in every mode.
 func renderDebtListing(cmd *cobra.Command, out io.Writer, recs []localdebt.Record, unfinishedConversion bool) error {
 	if len(recs) == 0 {
 		// Name the store the way `debt add` does ("Added ... to <dir>."): an
@@ -538,7 +536,7 @@ func renderDebtListing(cmd *cobra.Command, out io.Writer, recs []localdebt.Recor
 		return err
 	}
 	if unfinishedConversion {
-		noteConversionUnfinished(out)
+		noteConversionUnfinished(cmd.ErrOrStderr())
 	}
 	return nil
 }

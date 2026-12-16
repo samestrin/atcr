@@ -1,0 +1,1 @@
+- `atcr debt list` now writes its note about an unfinished conversion to stderr in the table view too, as it already did with `--json` and in agent (AXI) mode, so stdout carries only the listing (epic 178)
