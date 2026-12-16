@@ -3730,9 +3730,9 @@ func renderAgent(ctx context.Context, cfg *ReviewConfig, name string, ac registr
 	// text is the full text a fallback starts from before re-keying the swap on
 	// its own flag.
 	prompt, formatSwap := promptForResponseFormatWithSpan(prompt, payloadStart, ac.ResponseFormat)
-	prov, ok := cfg.Registry.Providers[ac.Provider]
-	if !ok {
-		return Agent{}, fmt.Errorf("agent %q references unknown provider %q", name, ac.Provider)
+	prov, err := cfg.Registry.Endpoint(ac)
+	if err != nil {
+		return Agent{}, fmt.Errorf("agent %q %w", name, err)
 	}
 	// Reserved output cap (Epic 19.10 F8) is recorded only for an agent whose
 	// effective budget actually funds it. A bare/unsized caller (agentSizing{})
@@ -4087,9 +4087,9 @@ func buildFallbackAgent(ctx context.Context, cfg *ReviewConfig, primary Agent, n
 	if !ok {
 		return Agent{}, false, fmt.Errorf("fallback agent %q not found in registry", name)
 	}
-	prov, ok := cfg.Registry.Providers[ac.Provider]
-	if !ok {
-		return Agent{}, false, fmt.Errorf("fallback agent %q references unknown provider %q", name, ac.Provider)
+	prov, err := cfg.Registry.Endpoint(ac)
+	if err != nil {
+		return Agent{}, false, fmt.Errorf("fallback agent %q %w", name, err)
 	}
 	// A fallback answers in the primary's place, so the primary's review
 	// constraints (min_severity, max_findings, scope) govern — the fallback's
