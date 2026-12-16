@@ -314,6 +314,9 @@ type chatChoice struct {
 }
 
 type chatResponse struct {
+	// Model is the model the endpoint says it served, which a router or alias
+	// can make differ from the one requested. Empty when the reply omits it.
+	Model   string       `json:"model"`
 	Choices []chatChoice `json:"choices"`
 	Usage   UsageData    `json:"usage"`
 }
@@ -423,6 +426,10 @@ type Completion struct {
 	// or not Content is empty. The empty-Content salvage still copies it into
 	// Content; this field does not change that.
 	Reasoning string
+	// ServedModel is the response's `model` field as reported, empty when the
+	// provider omits it. It is not compared with the requested model here: a
+	// caller that only cares about a substitution makes that comparison itself.
+	ServedModel string
 }
 
 // completeGuardMessages is the guard CompleteWithMeta runs on the prompt,
@@ -519,9 +526,9 @@ func (c *Client) CompleteWithMeta(ctx context.Context, inv Invocation) (Completi
 		// said nothing. Fail loudly so callers cannot mistake silence for a
 		// clean/empty review. Non-retryable — a re-request with the same budget
 		// would repeat the result.
-		return Completion{Usage: parsed.Usage, CallRecords: records, Truncated: truncated}, atcrerrors.NewSystemError(fmt.Errorf("provider returned an empty completion (no content or reasoning)"))
+		return Completion{Usage: parsed.Usage, CallRecords: records, Truncated: truncated, ServedModel: parsed.Model}, atcrerrors.NewSystemError(fmt.Errorf("provider returned an empty completion (no content or reasoning)"))
 	}
-	return Completion{Content: content, Usage: parsed.Usage, CallRecords: records, Truncated: truncated, Salvaged: salvaged, SalvagedTruncated: salvaged && truncated, SalvagedOnStop: salvaged && !truncated, Reasoning: reasoningOf(ch.Message.ReasoningContent, ch.Message.Reasoning)}, nil
+	return Completion{Content: content, Usage: parsed.Usage, CallRecords: records, Truncated: truncated, Salvaged: salvaged, SalvagedTruncated: salvaged && truncated, SalvagedOnStop: salvaged && !truncated, Reasoning: reasoningOf(ch.Message.ReasoningContent, ch.Message.Reasoning), ServedModel: parsed.Model}, nil
 }
 
 // resolveKey reads the invocation's API key env var; the value is never logged.

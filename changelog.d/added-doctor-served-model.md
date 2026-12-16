@@ -1,0 +1,1 @@
+- `atcr doctor --json` reports `served_model` when the endpoint says it served a different model than the one requested (for example a router or alias), and omits it otherwise. (epic 175)
