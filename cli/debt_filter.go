@@ -14,6 +14,7 @@ import (
 
 	"github.com/samestrin/atcr/internal/localdebt"
 	"github.com/samestrin/atcr/internal/report"
+	reclib "github.com/samestrin/atcr/reconcile"
 )
 
 // Mode thresholds, in est_minutes, as `llm-support td-filter` defines them:
@@ -58,7 +59,7 @@ func newDebtFilterCmd() *cobra.Command {
 	}
 	addDebtStoreFlag(cmd)
 	cmd.Flags().String("severity", "", "comma list of severities to keep (CRITICAL|HIGH|MEDIUM|LOW; empty = all)")
-	cmd.Flags().String("confidence", "", "comma list of confidences to keep (low|medium|high; empty = all)")
+	cmd.Flags().String("confidence", "", "comma list of confidences to keep ("+debtFilterConfidenceList+"; empty = all)")
 	cmd.Flags().String("status", statusOpen, "status to select (exact: "+debtListStatusList()+")")
 	cmd.Flags().String("mode", filterModeQuickWins, "quick-wins (est < 30) | backlog (30 <= est < 2880) | all")
 	cmd.Flags().Int("max", 10, "cap on how many items are returned, most severe first (0 = no cap)")
@@ -79,6 +80,16 @@ func newDebtFilterCmd() *cobra.Command {
 // noLegacyPipeAnnotation marks a command whose --axi has no legacy pipe encoding,
 // so the root does not announce a deprecated encoder that will never run.
 const noLegacyPipeAnnotation = "atcr.noLegacyPipe"
+
+// debtFilterConfidences are the --confidence words, lower-cased: the tiers a
+// record carries, VERIFIED included (reclib.ConfidenceVerified, which reconcile
+// writes for a skeptic-confirmed finding and `debt add` accepts).
+var debtFilterConfidences = []string{
+	strings.ToLower(reclib.ConfLow), strings.ToLower(reclib.ConfMedium),
+	strings.ToLower(reclib.ConfHigh), strings.ToLower(reclib.ConfidenceVerified),
+}
+
+var debtFilterConfidenceList = strings.Join(debtFilterConfidences, "|")
 
 func runDebtFilter(cmd *cobra.Command, _ []string) error {
 	if legacy, _ := cmd.Flags().GetBool("legacy-pipe"); legacy {
@@ -101,8 +112,8 @@ func runDebtFilter(cmd *cobra.Command, _ []string) error {
 		}
 	}
 	for _, c := range splitFilterList(mustFlag(cmd, "confidence")) {
-		if l := strings.ToLower(c); l != "low" && l != "medium" && l != "high" {
-			return usageError(fmt.Errorf("invalid --confidence %q: expected low|medium|high", c))
+		if !slices.Contains(debtFilterConfidences, strings.ToLower(c)) {
+			return usageError(fmt.Errorf("invalid --confidence %q: expected %s", c, debtFilterConfidenceList))
 		}
 	}
 	if st := strings.ToLower(strings.TrimSpace(mustFlag(cmd, "status"))); !debtListStatuses[st] {
@@ -136,10 +147,16 @@ func runDebtFilter(cmd *cobra.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
+	// Only this first read reports the read result, as in readDebtForList; an
+	// unfinished conversion is told on stderr so stdout stays one document.
 	opts := localdebt.ReadOpts{Writer: cmd.ErrOrStderr()}
-	sums, err := localdebt.ReadSummaries(dir, opts)
+	var res localdebt.ReadResult
+	sums, err := localdebt.ReadSummaries(dir, localdebt.ReadOpts{Writer: opts.Writer, Result: &res})
 	if err != nil {
 		return fmt.Errorf("read local debt store: %w", err)
+	}
+	if res.ConversionUnfinished {
+		noteConversionUnfinished(cmd.ErrOrStderr())
 	}
 	summary, selected := summarizeDebtFilter(localdebt.FoldSummaries(sums), f)
 	summary.Max, summary.Mode = limit, mode

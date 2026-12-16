@@ -603,7 +603,7 @@ type debtFilter struct {
 	// The remaining fields serve `debt filter` only; `debt list` leaves them zero.
 	// All stay comparable so selectDebtForList's pass-through check holds.
 	SeverityList string // comma list, case-insensitive (CRITICAL|HIGH|MEDIUM|LOW); `debt list` matches Severity exactly (board answer filter-only, EST-8439)
-	Confidence   string // comma list, case-insensitive (low|medium|high)
+	Confidence   string // comma list, case-insensitive (low|medium|high|verified)
 	EstFloor     int    // keep est_minutes >= EstFloor
 	EstCeil      int    // keep est_minutes < EstCeil; 0 = no ceiling
 }
