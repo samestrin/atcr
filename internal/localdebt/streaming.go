@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // Summary is the minimal projection of a Record that the two hot read paths need:
@@ -220,7 +221,7 @@ func decodeSummary(line []byte, shard string, w io.Writer) (Summary, bool) {
 	return Summary{
 		ID:         s.ID,
 		Status:     s.Status,
-		Severity:   s.Severity,
+		Severity:   strings.TrimSpace(s.Severity), // as decodeRecord trims it
 		Timestamp:  s.Timestamp,
 		HasFile:    s.File != "",
 		File:       s.File,

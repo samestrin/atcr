@@ -1,0 +1,1 @@
+- `atcr debt list` (table and `--json`), `debt dashboard` and `debt resolve` print a stored severity with surrounding spaces (a hand-edited store) trimmed, as `HIGH`, and every debt reader sees it that way. (epic 178)

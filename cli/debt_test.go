@@ -1494,6 +1494,65 @@ func TestDebtList_StoredSeverityIsTrimmedBeforeMatching(t *testing.T) {
 	assert.Equal(t, padded.ID, listed[0].ID, "the padded HIGH sorts above LOW")
 }
 
+// Row d5409f6b8460cad2 (epic 178): a stored severity with surrounding space is
+// trimmed once, where localdebt decodes a record or a summary, so every reader
+// sees HIGH: ReadAll and ReadSummaries return it, and debt list (table and
+// --json), report, dashboard and resolve print it.
+func TestDebtReaders_StoredSeverityIsTrimmedAtDecode(t *testing.T) {
+	padded := localdebt.Record{
+		SchemaVersion: localdebt.SchemaVersion, RunID: "2026-11-sev", Timestamp: "2026-11-01T09:00:00Z",
+		Severity: " HIGH ", File: "pkg/a.go", Line: 1,
+		Problem: "p", Fix: "f", Category: "correctness", EstMinutes: 10,
+	}
+	padded.StampID()
+	dir := writeLocalDebt(t, padded)
+
+	recs, err := localdebt.ReadAll(dir, localdebt.ReadOpts{})
+	require.NoError(t, err)
+	require.Len(t, recs, 1)
+	assert.Equal(t, "HIGH", recs[0].Severity, "ReadAll")
+	sums, err := localdebt.ReadSummaries(dir, localdebt.ReadOpts{})
+	require.NoError(t, err)
+	require.Len(t, sums, 1)
+	assert.Equal(t, "HIGH", sums[0].Severity, "ReadSummaries")
+
+	// columnAt returns the text of out's first data row from the header
+	// column's start, so a padded value shows as leading space.
+	columnAt := func(out, header string) string {
+		lines := strings.Split(out, "\n")
+		require.GreaterOrEqual(t, len(lines), 2, out)
+		col := strings.Index(lines[0], header)
+		require.GreaterOrEqual(t, col, 0, out)
+		require.Greater(t, len(lines[1]), col, out)
+		return lines[1][col:]
+	}
+
+	out, err := runDebt(t, "list", "--store", dir)
+	require.NoError(t, err)
+	assert.True(t, strings.HasPrefix(columnAt(out, "SEVERITY"), "HIGH "), "debt list table:\n%s", out)
+
+	out, err = runDebt(t, "list", "--store", dir, "--json")
+	require.NoError(t, err)
+	var listed []localdebt.Record
+	require.NoError(t, json.Unmarshal([]byte(out), &listed))
+	require.Len(t, listed, 1)
+	assert.Equal(t, "HIGH", listed[0].Severity, "debt list --json")
+
+	row := "| " + padded.ID + " | open | HIGH |"
+	out, err = runDebt(t, "report", "--store", dir)
+	require.NoError(t, err)
+	assert.Contains(t, out, row, "debt report")
+
+	out, err = runDebt(t, "dashboard", "--store", dir)
+	require.NoError(t, err)
+	assert.Contains(t, out, "| "+padded.ID+" | HIGH |", "debt dashboard top priority")
+	assert.Contains(t, out, "| HIGH | 1 |", "debt dashboard by severity")
+
+	out, err = runDebt(t, "resolve", "--dir", dir)
+	require.NoError(t, err)
+	assert.True(t, strings.HasPrefix(columnAt(out, "SEVERITY"), "HIGH "), "debt resolve:\n%s", out)
+}
+
 // unfinishableConversion writes a store holding a committed conversion whose
 // journal cannot be parsed, so a read cannot finish it and reads the store as it
 // stands (localdebt.ReadResult.ConversionUnfinished).
