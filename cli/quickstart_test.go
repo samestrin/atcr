@@ -2,10 +2,12 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io/fs"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -1169,4 +1171,225 @@ func TestQuickstart_UnknownLocalPresetOpt(t *testing.T) {
 	err := runQuickstart(quickstartOpts{dir: t.TempDir(), preset: "local-16gb", in: strings.NewReader(quickstartInput), out: &bytes.Buffer{}, errOut: &bytes.Buffer{}})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `unknown preset "local-16gb"`)
+}
+
+// liveModelsBody is a /models list whose newest member of each family differs
+// from every embedded id, so a registry that holds them proves the live picks
+// were used.
+const liveModelsBody = `{"data":[
+ {"id":"hf:zai-org/GLM-6","created":1900000000},
+ {"id":"hf:zai-org/GLM-6-Flash","created":1900000001},
+ {"id":"hf:moonshotai/Kimi-K4","created":1900000000},
+ {"id":"hf:deepseek-ai/DeepSeek-V5","created":1900000000},
+ {"id":"syn:large:text","created":1900000002,"alias_of":"hf:zai-org/GLM-6"}
+]}`
+
+var liveModelPicks = []string{"hf:zai-org/GLM-6", "hf:moonshotai/Kimi-K4", "hf:deepseek-ai/DeepSeek-V5"}
+
+// modelsServer answers /models with status and body, recording each request's
+// Authorization header ("<none>" when absent).
+func modelsServer(t *testing.T, status int, body string, auth *[]string) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/models" {
+			http.NotFound(w, r)
+			return
+		}
+		if auth != nil {
+			if _, ok := r.Header["Authorization"]; ok {
+				*auth = append(*auth, r.Header.Get("Authorization"))
+			} else {
+				*auth = append(*auth, "<none>")
+			}
+		}
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// lookupAt is a quickstart model lookup that sends the manifest's request to
+// srvURL instead of the real base_url, through the shared fetcher, so no test
+// touches the network.
+func lookupAt(t *testing.T, srvURL string, timeout time.Duration) func(string, string) ([]byte, error) {
+	t.Helper()
+	return func(baseURL, apiKey string) ([]byte, error) {
+		m, err := quickstart.LoadManifest()
+		require.NoError(t, err)
+		assert.Equal(t, m.Provider.BaseURL, baseURL, "the lookup asks the manifest's base_url")
+		ctx, cancel := context.WithTimeout(context.Background(), timeout)
+		defer cancel()
+		return quickstart.FetchModels(ctx, nil, srvURL, apiKey)
+	}
+}
+
+// runQuickstartModels runs a quickstart with o's lookup fields set and returns
+// the written registry and stderr.
+func runQuickstartModels(t *testing.T, o quickstartOpts) (string, string) {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	errOut := &bytes.Buffer{}
+	o.dir = t.TempDir()
+	o.in = strings.NewReader(quickstartInput)
+	o.out = &bytes.Buffer{}
+	o.errOut = errOut
+	require.NoError(t, runQuickstart(o))
+	raw, err := os.ReadFile(filepath.Join(home, ".config", "atcr", "registry.yaml"))
+	require.NoError(t, err)
+	_, err = registry.LoadRegistry(filepath.Join(home, ".config", "atcr", "registry.yaml"))
+	require.NoError(t, err, "the registry parses")
+	return string(raw), errOut.String()
+}
+
+// registryModels is the set of model: values in a registry.
+func registryModels(t *testing.T, reg string) []string {
+	t.Helper()
+	var doc struct {
+		Agents map[string]struct {
+			Model string `yaml:"model"`
+		} `yaml:"agents"`
+	}
+	require.NoError(t, yaml.Unmarshal([]byte(reg), &doc))
+	var models []string
+	for _, a := range doc.Agents {
+		if !slices.Contains(models, a.Model) {
+			models = append(models, a.Model)
+		}
+	}
+	slices.Sort(models)
+	return models
+}
+
+// reasonLines are the stderr lines that announce the bundled fallback.
+func reasonLines(stderr string) []string {
+	var out []string
+	for _, l := range strings.Split(stderr, "\n") {
+		if strings.Contains(l, "bundled") || strings.Contains(l, "live lookup") {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+func TestQuickstart_LiveModels_RegistryHoldsLivePicks(t *testing.T) {
+	t.Setenv("LLM_SYNTHETIC_API_KEY", "")
+	srv := modelsServer(t, http.StatusOK, liveModelsBody, nil)
+	reg, stderr := runQuickstartModels(t, quickstartOpts{lookupModels: lookupAt(t, srv.URL, time.Second)})
+
+	want := slices.Clone(liveModelPicks)
+	slices.Sort(want)
+	assert.Equal(t, want, registryModels(t, reg), "every agent is on a live pick, none on an embedded id")
+	assert.Empty(t, reasonLines(stderr), "a live lookup prints no fallback line")
+}
+
+func TestQuickstart_LiveModels_FallbackReasons(t *testing.T) {
+	m, err := quickstart.LoadManifest()
+	require.NoError(t, err)
+	embedded := slices.Clone(m.Models)
+	slices.Sort(embedded)
+
+	missingGLM := `{"data":[{"id":"hf:moonshotai/Kimi-K4","created":1},{"id":"hf:deepseek-ai/DeepSeek-V5","created":1}]}`
+	cases := []struct {
+		name   string
+		opts   func(t *testing.T) quickstartOpts
+		reason string
+	}{
+		{"offline", func(t *testing.T) quickstartOpts {
+			return quickstartOpts{offline: true, lookupModels: func(string, string) ([]byte, error) {
+				t.Fatal("--offline must not look up the models")
+				return nil, nil
+			}}
+		}, "using the bundled Synthetic models (live lookup skipped: --offline)"},
+		{"401", func(t *testing.T) quickstartOpts {
+			return quickstartOpts{lookupModels: lookupAt(t, modelsServer(t, http.StatusUnauthorized, `{"error":"no key"}`, nil).URL, time.Second)}
+		}, "using the bundled Synthetic models (live lookup failed: HTTP 401)"},
+		{"500", func(t *testing.T) quickstartOpts {
+			return quickstartOpts{lookupModels: lookupAt(t, modelsServer(t, http.StatusInternalServerError, "", nil).URL, time.Second)}
+		}, "using the bundled Synthetic models (live lookup failed: HTTP 500)"},
+		{"timeout", func(t *testing.T) quickstartOpts {
+			release := make(chan struct{})
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				select {
+				case <-release:
+				case <-r.Context().Done():
+				}
+			}))
+			t.Cleanup(srv.Close)
+			t.Cleanup(func() { close(release) })
+			return quickstartOpts{lookupModels: lookupAt(t, srv.URL, 50*time.Millisecond)}
+		}, "using the bundled Synthetic models (live lookup failed: timed out)"},
+		{"no network", func(t *testing.T) quickstartOpts {
+			srv := httptest.NewServer(http.NotFoundHandler())
+			url := srv.URL
+			srv.Close()
+			return quickstartOpts{lookupModels: lookupAt(t, url, time.Second)}
+		}, "using the bundled Synthetic models (live lookup failed: no network)"},
+		{"bad JSON", func(t *testing.T) quickstartOpts {
+			return quickstartOpts{lookupModels: lookupAt(t, modelsServer(t, http.StatusOK, `{"data":[`, nil).URL, time.Second)}
+		}, "using the bundled Synthetic models (live lookup failed: bad /models response)"},
+		{"missing family", func(t *testing.T) quickstartOpts {
+			return quickstartOpts{lookupModels: lookupAt(t, modelsServer(t, http.StatusOK, missingGLM, nil).URL, time.Second)}
+		}, "using the bundled Synthetic models (live lookup failed: no GLM model on /models)"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("LLM_SYNTHETIC_API_KEY", "")
+			reg, stderr := runQuickstartModels(t, tc.opts(t))
+			assert.Equal(t, embedded, registryModels(t, reg), "the registry holds only the embedded ids")
+			assert.Equal(t, []string{tc.reason}, reasonLines(stderr), "exactly one reason line")
+		})
+	}
+}
+
+func TestQuickstart_LiveModels_KeyHeaderOnlyWhenEnvSet(t *testing.T) {
+	var auth []string
+	srv := modelsServer(t, http.StatusOK, liveModelsBody, &auth)
+
+	t.Setenv("LLM_SYNTHETIC_API_KEY", "sk-live")
+	runQuickstartModels(t, quickstartOpts{lookupModels: lookupAt(t, srv.URL, time.Second)})
+	t.Setenv("LLM_SYNTHETIC_API_KEY", "")
+	runQuickstartModels(t, quickstartOpts{lookupModels: lookupAt(t, srv.URL, time.Second)})
+
+	assert.Equal(t, []string{"Bearer sk-live", "<none>"}, auth)
+}
+
+// TestQuickstart_LiveModels_NilLookupIsSilent: a nil lookup (tests, like a
+// false fetchCommunity) writes the embedded ids and prints no fallback line.
+func TestQuickstart_LiveModels_NilLookupIsSilent(t *testing.T) {
+	m, err := quickstart.LoadManifest()
+	require.NoError(t, err)
+	embedded := slices.Clone(m.Models)
+	slices.Sort(embedded)
+
+	reg, stderr := runQuickstartModels(t, quickstartOpts{})
+	assert.Equal(t, embedded, registryModels(t, reg))
+	assert.Empty(t, reasonLines(stderr))
+}
+
+// TestQuickstart_LiveModels_WorkflowUsesLivePicks: the CI workflow embeds the
+// same registry the live lookup produced.
+func TestQuickstart_LiveModels_WorkflowUsesLivePicks(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("LLM_SYNTHETIC_API_KEY", "")
+	srv := modelsServer(t, http.StatusOK, liveModelsBody, nil)
+	dir := t.TempDir()
+	require.NoError(t, runQuickstart(quickstartOpts{
+		dir: dir, in: strings.NewReader(quickstartInput), out: &bytes.Buffer{}, errOut: &bytes.Buffer{},
+		lookupModels: lookupAt(t, srv.URL, time.Second),
+	}))
+	wf, err := os.ReadFile(filepath.Join(dir, ".github", "workflows", "atcr.yml"))
+	require.NoError(t, err)
+	for _, id := range liveModelPicks {
+		assert.Contains(t, string(wf), id)
+	}
+}
+
+// TestQuickstart_OfflineFlag_NamesModelLookup: --offline's help says it skips
+// the model lookup too, and the command layer wires the flag and the fetcher.
+func TestQuickstart_OfflineFlag_NamesModelLookup(t *testing.T) {
+	f := newQuickstartCmd().Flags().Lookup("offline")
+	require.NotNil(t, f)
+	assert.Contains(t, f.Usage, "model lookup")
 }
