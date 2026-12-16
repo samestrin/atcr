@@ -1878,3 +1878,11 @@ func TestRenderResolveList_UndiscountedProblemUnchanged(t *testing.T) {
 		assert.NotContains(t, lines[1], "confidence discounted")
 	}
 }
+
+// Row 6909a6086a58ff6d: the `debt resolve` worklist says on stderr when its
+// read could not finish a conversion, and its table or JSON on stdout is
+// unchanged.
+func TestDebtResolve_SaysOnStderrWhenAConversionIsUnfinished(t *testing.T) {
+	t.Run("table", func(t *testing.T) { assertConversionNoteOnStderrOnly(t, "resolve") })
+	t.Run("json", func(t *testing.T) { assertConversionNoteOnStderrOnly(t, "resolve", "--json") })
+}
