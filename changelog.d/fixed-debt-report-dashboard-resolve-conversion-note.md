@@ -1,0 +1,1 @@
+- `atcr debt report`, `debt dashboard` and the `debt resolve` worklist now say on stderr, in their own words, when the store holds a conversion they could not finish, since some items may then be counted twice, and name `atcr debt convert` to finish it. Their stdout is unchanged. (technical debt, 2026-12-16)

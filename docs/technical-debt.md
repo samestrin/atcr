@@ -927,7 +927,9 @@ Flags: `--store`, `--dry-run`.
   committed. So does the next command that reads the store (`atcr debt list`,
   `filter`, `compact` and the others), so a record is never counted twice in the
   meantime; if it cannot finish the conversion it warns that some records may be
-  counted twice and reads the store as it stands. A journal it cannot even check
+  counted twice and reads the store as it stands; `debt report`, `debt dashboard`
+  and the `debt resolve` worklist add their own note naming `atcr debt convert`
+  on stderr, so their stdout is unchanged. A journal it cannot even check
   (`.convert/COMMIT` unreadable, for example a permission error) is an error,
   not a warning: the command cannot tell whether a record would be counted twice.
   If a conversion fails after it opted the store in to the event layout, it says

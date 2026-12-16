@@ -295,9 +295,14 @@ func runDebtResolve(cmd *cobra.Command, args []string) error {
 		return usageError(fmt.Errorf("invalid --max %d: expected a non-negative number", limit))
 	}
 
-	open, err := selectOpenDebt(dir, sev, limit, localdebt.ReadOpts{Writer: cmd.ErrOrStderr()})
+	// An unfinished conversion is told on stderr so stdout stays the worklist.
+	var res localdebt.ReadResult
+	open, err := selectOpenDebt(dir, sev, limit, localdebt.ReadOpts{Writer: cmd.ErrOrStderr(), Result: &res})
 	if err != nil {
 		return fmt.Errorf("atcr debt resolve: failed to read local debt store: %w", err)
+	}
+	if res.ConversionUnfinished {
+		noteConversionUnfinished(cmd.ErrOrStderr())
 	}
 
 	if jsonOut, _ := cmd.Flags().GetBool("json"); jsonOut {

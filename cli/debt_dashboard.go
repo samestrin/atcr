@@ -114,9 +114,15 @@ func runDebtDashboard(cmd *cobra.Command, _ []string) error {
 	diag := newLineDedupWriter(cmd.ErrOrStderr())
 	defer diag.Flush()
 	opts := localdebt.ReadOpts{Writer: diag}
-	sums, err := localdebt.ReadSummaries(dir, opts)
+	// Only pass 1 reports the read result, as in readDebtForList; an unfinished
+	// conversion is told on stderr so stdout stays the dashboard.
+	var res localdebt.ReadResult
+	sums, err := localdebt.ReadSummaries(dir, localdebt.ReadOpts{Writer: diag, Result: &res})
 	if err != nil {
 		return fmt.Errorf("read local debt store: %w", err)
+	}
+	if res.ConversionUnfinished {
+		noteConversionUnfinished(diag)
 	}
 	render := renderDebtDashboard
 	if jsonOut {
