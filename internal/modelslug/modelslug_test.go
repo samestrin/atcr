@@ -43,3 +43,18 @@ func TestSanitize_DropsUnsafeSlugs(t *testing.T) {
 		}
 	}
 }
+
+// IsPreviewToken matches one whole token in any case; the persona catalog asks
+// it per slug segment and the quickstart model selection per word.
+func TestIsPreviewToken(t *testing.T) {
+	for _, tok := range []string{"beta", "Beta", "PREVIEW", "alpha", "experimental", "exp", "rc"} {
+		if !IsPreviewToken(tok) {
+			t.Errorf("IsPreviewToken(%q) = false, want true", tok)
+		}
+	}
+	for _, tok := range []string{"", "betamax", "alphabet", "latest", "pro", "flash"} {
+		if IsPreviewToken(tok) {
+			t.Errorf("IsPreviewToken(%q) = true, want false", tok)
+		}
+	}
+}

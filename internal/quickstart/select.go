@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/samestrin/atcr/internal/personas"
+	"github.com/samestrin/atcr/internal/modelslug"
 )
 
 // modelEntry is the part of one OpenAI-compatible /models entry the family
@@ -77,7 +77,7 @@ func isAlias(e *modelEntry) bool {
 }
 
 // isPreRelease reports a beta category, or a preview token (the list
-// personas.IsPreviewToken holds) as a whole word in the id, display_name or
+// modelslug.IsPreviewToken holds) as a whole word in the id, display_name or
 // description. Whole words only: "Alphabet" and "betamax" are not marked.
 func isPreRelease(e *modelEntry) bool {
 	for _, c := range e.Categories {
@@ -88,7 +88,7 @@ func isPreRelease(e *modelEntry) bool {
 	for _, s := range []string{e.ID, e.DisplayName, e.Description} {
 		words := strings.FieldsFunc(s, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
 		for _, w := range words {
-			if personas.IsPreviewToken(w) {
+			if modelslug.IsPreviewToken(w) {
 				return true
 			}
 		}

@@ -851,14 +851,3 @@ func TestCatalogSnapshot_CoversIneligibleCreatedUnderScanPrefix(t *testing.T) {
 			"a created<=0 member must never be selected under %s", channel)
 	}
 }
-
-// IsPreviewToken matches one whole token in any case; the quickstart model
-// selection splits names and descriptions into words and asks it per word.
-func TestIsPreviewToken(t *testing.T) {
-	for _, tok := range []string{"beta", "Beta", "PREVIEW", "alpha", "experimental", "exp", "rc"} {
-		assert.True(t, IsPreviewToken(tok), tok)
-	}
-	for _, tok := range []string{"", "betamax", "alphabet", "latest", "pro", "flash"} {
-		assert.False(t, IsPreviewToken(tok), tok)
-	}
-}

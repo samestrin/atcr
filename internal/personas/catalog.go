@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	"github.com/samestrin/atcr/internal/modelslug"
 )
 
 // CatalogBaseURL is OpenRouter's public API base. The model catalog lives at
@@ -250,17 +252,6 @@ func resolveNewestInPrefix(prefix string, b Binding, models []CatalogModel) (str
 	return best.ID, nil
 }
 
-// previewTokenSet is the set of hyphen-delimited slug segments that mark a model
-// as preview/pre-release, excluded under @stable. Derived from the Phase 1 spike
-// (`-preview`, `-exp` observed live; the rest retained as forward-looking watch
-// tokens). Matched as whole segments, never bare substrings, so stable models are
-// not over-excluded on collisions (e.g. "latest" contains "test", "search"
-// contains "rc").
-var previewTokenSet = map[string]bool{
-	"preview": true, "beta": true, "exp": true, "alpha": true,
-	"rc": true, "experimental": true, "nightly": true, "snapshot": true,
-}
-
 // normalizeChannel resolves a binding's channel to one of the two known literals,
 // defaulting an empty/whitespace channel to "@stable" (the documented default).
 // It returns ok=false for any other value so the resolver fails closed on an
@@ -306,7 +297,7 @@ func isDeprecated(m CatalogModel) bool {
 // preview segment token. The slug is normalized before tokenizing (TD-001): the
 // `:variant` suffix (e.g. `:free`, `:thinking`) and the vendor prefix are stripped
 // first, then the remainder is split on "-" and each segment checked against
-// previewTokenSet — so `deepseek/deepseek-v5-preview:free` is correctly excluded
+// modelslug.IsPreviewToken — so `deepseek/deepseek-v5-preview:free` is correctly excluded
 // while `~anthropic/claude-opus-latest` (segment "latest") is not.
 func hasPreviewToken(m CatalogModel) bool {
 	return slugHasPreviewSegment(m.ID) || slugHasPreviewSegment(m.CanonicalSlug)
@@ -320,18 +311,11 @@ func slugHasPreviewSegment(slug string) bool {
 		slug = slug[i+1:] // strip vendor prefix
 	}
 	for _, seg := range strings.Split(slug, "-") {
-		if IsPreviewToken(seg) {
+		if modelslug.IsPreviewToken(seg) {
 			return true
 		}
 	}
 	return false
-}
-
-// IsPreviewToken reports whether one whole token (a slug segment or a word)
-// marks a model as preview/pre-release. Case is ignored. It is the one token
-// list shared with the quickstart model selection.
-func IsPreviewToken(tok string) bool {
-	return previewTokenSet[strings.ToLower(tok)]
 }
 
 // newerCandidate reports whether cand should replace cur as the newest: a larger

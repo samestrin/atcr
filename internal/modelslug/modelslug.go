@@ -1,8 +1,11 @@
 // Package modelslug validates the unhashed model slug carried by the outbound
-// telemetry payloads (epic 35.17 AC6). It is a stdlib-only leaf so both
-// internal/scorecard and internal/telemetry can share one validator without either
-// depending on the other.
+// telemetry payloads (epic 35.17 AC6), and holds the one list of tokens that
+// mark a model as pre-release. It is a stdlib-only leaf so internal/scorecard,
+// internal/telemetry, internal/personas and internal/quickstart can share them
+// without depending on each other.
 package modelslug
+
+import "strings"
 
 // MaxLen is the longest model slug sent on the wire, in bytes.
 const MaxLen = 128
@@ -34,4 +37,20 @@ func allowed(c byte) bool {
 		return true
 	}
 	return false
+}
+
+// previewTokens mark a model as preview/pre-release. Derived from the persona
+// catalog's Phase 1 spike (`-preview`, `-exp` observed live; the rest retained
+// as forward-looking watch tokens). Callers match them as whole tokens, never
+// bare substrings, so stable models are not over-excluded on collisions (e.g.
+// "latest" contains "test", "search" contains "rc").
+var previewTokens = map[string]bool{
+	"preview": true, "beta": true, "exp": true, "alpha": true,
+	"rc": true, "experimental": true, "nightly": true, "snapshot": true,
+}
+
+// IsPreviewToken reports whether one whole token (a slug segment or a word)
+// marks a model as preview/pre-release. Case is ignored.
+func IsPreviewToken(tok string) bool {
+	return previewTokens[strings.ToLower(tok)]
 }
