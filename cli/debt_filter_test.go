@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/samestrin/atcr/internal/localdebt"
+	reclib "github.com/samestrin/atcr/reconcile"
 )
 
 // debtFilterFixture is the store twin of testdata/debt_filter/fixture_README.md:
@@ -217,4 +218,63 @@ func TestDebtFilter_OneReadSummaryMatchesItems(t *testing.T) {
 	require.NoError(t, json.Unmarshal(out.Bytes(), &got))
 	assert.Equal(t, got.Summary.Matched, len(got.Items), "summary.matched and items come from one read")
 	assert.Equal(t, []string{"e.go", "a.go"}, filesOf(got.Items), "the record written after the read is in neither")
+}
+
+// Row cd0713ba94d7d49b (epic 178): --confidence admits verified, the top tier
+// reconcile writes for a skeptic-confirmed finding and `debt add` accepts, so a
+// VERIFIED row can be selected. Any other word is still a usage error.
+func TestDebtFilter_ConfidenceVerified(t *testing.T) {
+	r := localdebt.Record{
+		SchemaVersion: localdebt.SchemaVersion, RunID: "2026-10-01T10:00:00Z-x", Timestamp: "2026-10-01T10:00:00Z",
+		Severity: "HIGH", File: "v.go", Line: 1, EstMinutes: 5,
+		Confidence: reclib.ConfidenceVerified, Problem: "p", Fix: "f", Category: "cat",
+	}
+	r.StampID()
+	h := r
+	h.File, h.Confidence = "h.go", "high"
+	h.StampID()
+	dir := writeLocalDebt(t, r, h)
+
+	for _, conf := range []string{"verified", "VERIFIED"} {
+		out, err := runDebt(t, "filter", "--dir", dir, "--confidence", conf)
+		require.NoError(t, err, conf)
+		var got debtFilterDoc
+		require.NoError(t, json.Unmarshal([]byte(out), &got))
+		assert.Equal(t, []string{"v.go"}, filesOf(got.Items), conf)
+		assert.Equal(t, 1, got.Summary.ExcludedByConfidence, conf)
+	}
+
+	_, err := runDebt(t, "filter", "--dir", dir, "--confidence", "bogus")
+	require.Error(t, err)
+	assert.Equal(t, exitUsage, exitCode(err))
+	assert.Contains(t, err.Error(), "low|medium|high|verified")
+}
+
+// Row 6909a6086a58ff6d (epic 178, the filter part): filter reads the store as
+// debt list does, so a read that cannot finish a conversion says so once on
+// stderr, and stdout is the same document the store gives without it.
+func TestDebtFilter_SaysWhenAConversionIsUnfinished(t *testing.T) {
+	const note = "could not be finished, so some items may be counted twice"
+	unfinished := func(t *testing.T) string {
+		dir := debtFilterStore(t)
+		require.NoError(t, os.MkdirAll(filepath.Join(dir, ".convert"), 0o700))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, ".convert", "COMMIT"), []byte("{not json"), 0o600))
+		return dir
+	}
+
+	for _, extra := range [][]string{nil, {"--axi"}} {
+		t.Run("filter "+strings.Join(extra, " "), func(t *testing.T) {
+			clean := append([]string{"debt", "filter", "--mode", "all", "--dir", debtFilterStore(t)}, extra...)
+			code, want, wantErr := execCmdSplit(t, clean...)
+			require.Equal(t, 0, code)
+			require.NotContains(t, wantErr, note, "a store with no conversion has no note")
+
+			broken := append([]string{"debt", "filter", "--mode", "all", "--dir", unfinished(t)}, extra...)
+			code, stdout, stderr := execCmdSplit(t, broken...)
+			require.Equal(t, 0, code)
+			assert.Equal(t, want, stdout, "stdout is unchanged")
+			assert.Equal(t, 1, strings.Count(stderr, note), "the note is printed once: %s", stderr)
+			assert.Contains(t, stderr, "atcr debt convert")
+		})
+	}
 }

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
@@ -1565,8 +1566,9 @@ func unfinishableConversion(t *testing.T) string {
 
 // Row dec3579b5ad9cce8 (epic 138): a debt read that cannot finish a conversion
 // says so in the command's own output, not only in localdebt's one diagnostic
-// line: the table gets a note under it, and a machine-readable stdout stays
-// clean with the note on stderr.
+// line. Row fbfd7372b8af644b: the note is a diagnostic, so it goes to stderr
+// exactly once in every mode (table, --json, AXI) and stdout carries only the
+// listing.
 func TestDebtList_SaysWhenAConversionIsUnfinished(t *testing.T) {
 	const note = "could not be finished, so some items may be counted twice"
 
@@ -1580,10 +1582,25 @@ func TestDebtList_SaysWhenAConversionIsUnfinished(t *testing.T) {
 			cmd.SetIn(&bytes.Buffer{})
 			cmd.SetArgs(append(args, "--store", dir))
 			require.NoError(t, cmd.Execute())
-			assert.Contains(t, out.String(), note, "the note is in the listing itself")
-			assert.Contains(t, out.String(), "atcr debt convert")
+			assert.Contains(t, out.String(), "SEVERITY", "the table still renders")
+			assert.NotContains(t, out.String(), note, "the table's stdout carries no diagnostic")
+			assert.Equal(t, 1, strings.Count(errOut.String(), note), "stderr carries the note once")
+			assert.Contains(t, errOut.String(), "atcr debt convert")
 		})
 	}
+
+	t.Run("list in AXI mode", func(t *testing.T) {
+		dir := unfinishableConversion(t)
+		cmd := newDebtCmd()
+		var out, errOut bytes.Buffer
+		cmd.SetOut(&out)
+		cmd.SetErr(&errOut)
+		cmd.SetIn(&bytes.Buffer{})
+		cmd.SetArgs([]string{"list", "--store", dir})
+		require.NoError(t, cmd.ExecuteContext(newAXIContext(context.Background(), true)))
+		assert.NotContains(t, out.String(), note, "the AXI stdout carries no diagnostic")
+		assert.Equal(t, 1, strings.Count(errOut.String(), note), "stderr carries the note once")
+	})
 
 	t.Run("list --json", func(t *testing.T) {
 		dir := unfinishableConversion(t)
@@ -1596,7 +1613,7 @@ func TestDebtList_SaysWhenAConversionIsUnfinished(t *testing.T) {
 		require.NoError(t, cmd.Execute())
 		var listed []localdebt.Record
 		require.NoError(t, json.Unmarshal(out.Bytes(), &listed), "stdout stays one JSON document")
-		assert.Contains(t, errOut.String(), note)
+		assert.Equal(t, 1, strings.Count(errOut.String(), note), "stderr carries the note once")
 	})
 
 	t.Run("group (a selectDebtForList reader)", func(t *testing.T) {

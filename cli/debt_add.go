@@ -86,9 +86,9 @@ var debtAddStatuses = map[string]bool{
 // VERIFIED is admitted because a skeptic-confirmed finding carries it, and
 // refusing it here would leave `debt add` unable to re-file such a finding with
 // its confidence intact — exactly the loss of review facts these flags exist to
-// prevent. (`debt filter --confidence` still selects only low|medium|high, which
-// is a pre-existing gap for every VERIFIED row reconcile writes, not one this
-// enum introduces.)
+// prevent. `debt filter --confidence verified` selects such a row, as it does
+// every VERIFIED row reconcile writes, so a confidence filed here can always be
+// selected again.
 //
 // Like the status enum, it is validated here because localdebt.Append performs
 // no schema validation and `debt filter` selects on this field: an off-enum
