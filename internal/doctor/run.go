@@ -273,6 +273,15 @@ type Report struct {
 	// cli/doctor.go after Run, advisory like StalePersonas, so the exit code is
 	// unchanged. False (omitted) when the stamp is missing or valid.
 	PersonaStampDamaged bool `json:"persona_stamp_damaged,omitempty"`
+	// ModelWarnings names each configured model id the Synthetic endpoint's live
+	// /models list does not carry (CheckModels). Populated by cli/doctor.go after
+	// Run and advisory, so the exit code is unchanged. Empty (omitted) when every
+	// checked id is listed or nothing was checked.
+	ModelWarnings []ModelWarning `json:"model_warnings,omitempty"`
+	// ModelNotes says why a base_url's ids were NOT checked (the /models fetch
+	// failed, or its body was not a model list), so an empty ModelWarnings is
+	// not read as "every id is served". Empty (omitted) otherwise.
+	ModelNotes []string `json:"model_notes,omitempty"`
 }
 
 // StalePersona is the --json shape of one stale persona copy. It restates

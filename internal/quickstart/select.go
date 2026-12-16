@@ -53,7 +53,7 @@ func SelectFamilies(body []byte, families []Family) (ids []string, missing []str
 		var best *modelEntry
 		for i := range entries {
 			e := &entries[i]
-			if !f.matches(e.ID) || isAlias(e) || isPreRelease(e) {
+			if !f.Matches(e.ID) || isAlias(e) || isPreRelease(e) {
 				continue
 			}
 			if best == nil || e.Created > best.Created || (e.Created == best.Created && e.ID > best.ID) {

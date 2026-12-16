@@ -40,8 +40,8 @@ type Family struct {
 	Exclude []string `json:"exclude,omitempty"`
 }
 
-// matches reports whether id belongs to the family.
-func (f Family) matches(id string) bool {
+// Matches reports whether id belongs to the family.
+func (f Family) Matches(id string) bool {
 	if !strings.HasPrefix(id, f.Prefix) {
 		return false
 	}
@@ -127,7 +127,7 @@ func (m *Manifest) validate() error {
 		}
 		var in []string
 		for _, f := range m.Families {
-			if f.matches(model) {
+			if f.Matches(model) {
 				in = append(in, f.Name)
 			}
 		}
