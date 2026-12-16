@@ -397,6 +397,10 @@ func decodeRecord(line []byte, shard string, w io.Writer) (Record, decodeOutcome
 		_, _ = fmt.Fprintf(w, "localdebt: "+MsgMalformedSkip+" in %s: missing required field (run_id or id)\n", shard)
 		return Record{}, decodeMalformed
 	}
+	// A hand-edited or foreign-written store can pad the severity (Append stores
+	// it verbatim); trim it once here so no reader matches, sorts or prints it
+	// padded. decodeSummary trims the same way.
+	r.Severity = strings.TrimSpace(r.Severity)
 	return r, decodeOK
 }
 
