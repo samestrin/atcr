@@ -1,8 +1,11 @@
 # Scheduled refresh of the bundled synthetic model manifest
-# (internal/quickstart/synthetic.json) used by `atcr quickstart`. The synthetic
-# model list changes semi-frequently; this job pulls the live /models list and
-# opens a PR when the committed manifest drifts. It is a no-op when the
-# LLM_SYNTHETIC_API_KEY repo secret is not configured.
+# (internal/quickstart/synthetic.json) used by `atcr quickstart`. The manifest
+# keeps one curated id per model family it lists (GLM, Kimi, DeepSeek): this
+# job pulls the live /models list, picks the newest eligible id of each family,
+# and opens a PR when a pick differs from the committed manifest. A family with
+# no eligible id fails the job, naming the family, so it opens no PR rather
+# than a broken one. It is a no-op when the LLM_SYNTHETIC_API_KEY repo secret
+# is not configured.
 name: Refresh synthetic manifest
 
 on:

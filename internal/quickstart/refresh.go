@@ -4,40 +4,34 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 )
 
-// modelsResponse is the subset of an OpenAI-compatible /models response the
-// refresh job needs: the list of model ids under "data".
-type modelsResponse struct {
-	Data []struct {
-		ID string `json:"id"`
-	} `json:"data"`
-}
-
 // BuildManifestFromModels rebuilds the synthetic manifest JSON from an
-// OpenAI-compatible /models API response, preserving the base manifest's
-// signup_url, referral, and provider (none of which come from /models). It
-// refuses an empty model list so a transient/misconfigured API response can
-// never ship a zero-model manifest that breaks the wizard. Output is 2-space
-// indented with a trailing newline to match the committed synthetic.json.
+// OpenAI-compatible /models API response. SelectFamilies picks one id per
+// family of the base manifest, and those picks, in family order, become
+// models; signup_url, referral, provider and families are copied from the base
+// unchanged (none of them come from /models). A family with no eligible id
+// fails the build with the family named, so a transient or changed /models
+// list can never ship a manifest missing a model line the wizard offers.
+// Output is 2-space indented with a trailing newline to match the committed
+// synthetic.json.
 func BuildManifestFromModels(apiResp []byte, base *Manifest) ([]byte, error) {
-	var resp modelsResponse
-	if err := json.Unmarshal(apiResp, &resp); err != nil {
-		return nil, fmt.Errorf("parsing /models response: %w", err)
+	ids, missing, err := SelectFamilies(apiResp, base.Families)
+	if err != nil {
+		return nil, err
 	}
-	models := make([]string, 0, len(resp.Data))
-	for _, d := range resp.Data {
-		if strings.TrimSpace(d.ID) != "" {
-			models = append(models, d.ID)
+	if len(missing) > 0 {
+		quoted := make([]string, len(missing))
+		for i, name := range missing {
+			quoted[i] = strconv.Quote(name)
 		}
-	}
-	if len(models) == 0 {
-		return nil, fmt.Errorf("refusing to write manifest: /models returned no usable model ids")
+		return nil, fmt.Errorf("refusing to write manifest: /models has no eligible model for family %s", strings.Join(quoted, ", "))
 	}
 
 	updated := *base
-	updated.Models = models
+	updated.Models = ids
 	if err := updated.validate(); err != nil {
 		return nil, err
 	}
