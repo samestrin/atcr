@@ -6,9 +6,26 @@
     "base_url": "https://api.synthetic.new/openai/v1",
     "api_key_env": "LLM_SYNTHETIC_API_KEY"
   },
+  "families": [
+    {
+      "name": "GLM",
+      "prefix": "hf:zai-org/GLM-",
+      "exclude": [
+        "-Flash"
+      ]
+    },
+    {
+      "name": "Kimi",
+      "prefix": "hf:moonshotai/Kimi-"
+    },
+    {
+      "name": "DeepSeek",
+      "prefix": "hf:deepseek-ai/DeepSeek-"
+    }
+  ],
   "models": [
     "hf:zai-org/GLM-5.3",
-    "hf:moonshotai/Kimi-K3",
-    "hf:deepseek-ai/DeepSeek-V4.1-Flash"
+    "hf:moonshotai/Kimi-K3.1-Pro",
+    "hf:deepseek-ai/DeepSeek-V4.1-Flash-1214"
   ]
 }

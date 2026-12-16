@@ -357,3 +357,14 @@ func TestLoadManifest_EmbeddedModelsAreTheLivePicks(t *testing.T) {
 	assert.Empty(t, missing)
 	assert.Equal(t, ids, m.Models)
 }
+
+// The refresh job writes synthetic.json with json.MarshalIndent, so the
+// committed file must already be in that form: a refresh with no change in
+// the picks is then byte-identical and opens no PR.
+func TestSyntheticJSON_IsInRefreshOutputForm(t *testing.T) {
+	m, err := LoadManifest()
+	require.NoError(t, err)
+	out, err := json.MarshalIndent(m, "", "  ")
+	require.NoError(t, err)
+	assert.Equal(t, string(syntheticManifest), string(out)+"\n")
+}

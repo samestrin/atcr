@@ -320,11 +320,18 @@ func slugHasPreviewSegment(slug string) bool {
 		slug = slug[i+1:] // strip vendor prefix
 	}
 	for _, seg := range strings.Split(slug, "-") {
-		if previewTokenSet[strings.ToLower(seg)] {
+		if IsPreviewToken(seg) {
 			return true
 		}
 	}
 	return false
+}
+
+// IsPreviewToken reports whether one whole token (a slug segment or a word)
+// marks a model as preview/pre-release. Case is ignored. It is the one token
+// list shared with the quickstart model selection.
+func IsPreviewToken(tok string) bool {
+	return previewTokenSet[strings.ToLower(tok)]
 }
 
 // newerCandidate reports whether cand should replace cur as the newest: a larger
