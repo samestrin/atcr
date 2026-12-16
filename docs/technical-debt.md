@@ -694,12 +694,16 @@ the resolved store, `<repo root>/.atcr/debt` unless `debt.store` sets another).
 
 | Command | Replaces | Output | Flags |
 |---------|----------|--------|-------|
-| `atcr debt filter` | `llm-support td-filter` | `{items, summary}` | `--severity`, `--confidence`, `--status` (default `open`), `--mode quick-wins\|backlog\|all` (default `quick-wins`), `--max` (default 10, `0` = no cap) |
+| `atcr debt filter` | `llm-support td-filter` | `{items, summary}` | `--severity`, `--confidence low\|medium\|high\|verified` (comma list, any case), `--status` (default `open`), `--mode quick-wins\|backlog\|all` (default `quick-wins`), `--max` (default 10, `0` = no cap) |
 | `atcr debt clean` | `llm-support td-clean` | `{items, summary}` | none beyond `--store`, `--json`, `--axi` |
 | `atcr debt group` | `llm-support group-td` | `{groups, ungrouped, summary}` | `--group-by path\|category\|file` (default `path`), `--path-depth` (default 2), `--min-group-size` (default 3) |
 
 Items are ordered most severe first. `--mode quick-wins` keeps estimates under
 30 minutes and `backlog` keeps 30 up to 2880; `all` keeps both.
+
+When the store holds a conversion that could not be finished, `debt filter` and
+`debt clean` say so on stderr (some items may be counted twice; run `atcr debt
+convert` to finish it), so stdout stays one JSON or TOON document.
 
 With `--axi`, each item row (in `items`, a group's `items` and `ungrouped`)
 carries four fields by default: `id`, `severity`, `file:line` and `problem`.

@@ -1,0 +1,2 @@
+- `atcr debt filter --confidence verified` selects VERIFIED items (the tier a skeptic-confirmed finding carries); it used to reject the word, so those items could not be selected. (epic 178)
+- `atcr debt filter` says on stderr when the store holds a conversion that could not be finished, as `debt list` does, so its items may count a record twice; stdout stays one JSON or TOON document. (epic 178)
