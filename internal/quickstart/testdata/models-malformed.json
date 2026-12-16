@@ -1,0 +1,29 @@
+{
+  "data": [
+    {
+      "provider": "synthetic",
+      "display_name": "DeepSeek V4.1 Flash 10/17",
+      "categories": [],
+      "always_on": true,
+      "id": "infinite:small:vision",
+      "hugging_face_id": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+      "name": "infinite:small:vision",
+      "reasoning_parameters": {
+        "efforts": [
+          "none",
+          "low",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      },
+      "description": "An efficient near-Fable model with vision.",
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "context_length": 524288,
+      "max_output_length": 

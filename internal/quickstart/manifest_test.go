@@ -1,6 +1,7 @@
 package quickstart
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -111,6 +112,7 @@ func TestValidate_RequiresValidSignupURL(t *testing.T) {
 	m := &Manifest{
 		SignupURL: "",
 		Provider:  Provider{Name: "synthetic", BaseURL: "https://api.synthetic.new/openai/v1", APIKeyEnv: "LLM_SYNTHETIC_API_KEY"},
+		Families:  []Family{{Name: "M", Prefix: "m"}},
 		Models:    []string{"m0"},
 	}
 	err := m.validate()
@@ -127,12 +129,14 @@ func TestValidate_RejectsControlCharInProviderFields(t *testing.T) {
 	base := Manifest{
 		SignupURL: "https://synthetic.new/",
 		Provider:  Provider{Name: "synthetic", BaseURL: "https://api.synthetic.new/openai/v1", APIKeyEnv: "LLM_SYNTHETIC_API_KEY"},
+		Families:  []Family{{Name: "M", Prefix: "m"}},
 		Models:    []string{"m0"},
 	}
 
 	// A newline in provider.name is emitted verbatim into registry.yaml and would
 	// forge entirely new YAML keys/agents — reject it at the load boundary, the
 	// same defense already applied to model ids.
+	require.NoError(t, base.validate())
 	m := base
 	m.Provider.Name = "synthetic\nagents:\n  evil: {}"
 	err := m.validate()
@@ -153,16 +157,20 @@ func TestValidate_RejectsUnsafeYAMLScalars(t *testing.T) {
 	base := Manifest{
 		SignupURL: "https://synthetic.new/",
 		Provider:  Provider{Name: "synthetic", BaseURL: "https://api.synthetic.new/openai/v1", APIKeyEnv: "LLM_SYNTHETIC_API_KEY"},
+		Families:  []Family{{Name: "M", Prefix: "m"}},
 		Models:    []string{"m0"},
 	}
 
 	// A model id emitted as a bare `model: <id>` scalar can break YAML (`: `),
 	// silently truncate (` #`), or change type (`[a,b]` becomes a list). Reject
 	// them at the load boundary rather than shipping a broken registry.yaml.
+	require.NoError(t, base.validate())
 	for _, bad := range []string{"gpt: evil", "gpt # x", "[a,b]", "*alias", "&anchor", "a:"} {
 		m := base
 		m.Models = []string{bad}
-		assert.Errorf(t, m.validate(), "unsafe model id %q must be rejected", bad)
+		err := m.validate()
+		require.Errorf(t, err, "unsafe model id %q must be rejected", bad)
+		assert.Contains(t, err.Error(), "not a safe plain YAML scalar", bad)
 	}
 
 	// The same guard applies to the provider fields, which are also emitted bare.
@@ -173,6 +181,7 @@ func TestValidate_RejectsUnsafeYAMLScalars(t *testing.T) {
 	// A colon NOT followed by a space is a valid plain scalar — real provider ids
 	// use them (hf:org/model), and base_url has one (https://…). Do not over-reject.
 	m = base
+	m.Families = []Family{{Name: "Llama", Prefix: "hf:meta-llama/"}}
 	m.Models = []string{"hf:meta-llama/Llama-3.3-70B"}
 	assert.NoError(t, m.validate(), "colon-without-space id must be accepted")
 }
@@ -199,20 +208,20 @@ func TestRegistryYAML_SkipsAgentsHeaderWhenRosterEmpty(t *testing.T) {
 func TestRegistryYAML_MovesMiraOffGLMAndKeepsAllThreeFamilies(t *testing.T) {
 	m, err := LoadManifest()
 	require.NoError(t, err)
-	require.Equal(t, []string{"hf:zai-org/GLM-5.3", "hf:moonshotai/Kimi-K3", "hf:deepseek-ai/DeepSeek-V4.1-Flash"}, m.Models)
+	require.Equal(t, []string{"hf:zai-org/GLM-5.3", "hf:moonshotai/Kimi-K3.1-Pro", "hf:deepseek-ai/DeepSeek-V4.1-Flash-1214"}, m.Models)
 	roster := []string{"bruce", "greta", "kai", "mira", "dax", "sasha", "penny", "ingrid", "otto"}
 	out := RegistryYAML(m, roster)
 	agent := func(name, model string) string {
 		return "  " + name + ":\n    persona: " + name + "\n    provider: synthetic\n    model: " + model + "\n"
 	}
-	assert.Contains(t, out, agent("mira", "hf:moonshotai/Kimi-K3"))
+	assert.Contains(t, out, agent("mira", "hf:moonshotai/Kimi-K3.1-Pro"))
 	assert.Contains(t, out, agent("bruce", "hf:zai-org/GLM-5.3"))
 	assert.Contains(t, out, agent("penny", "hf:zai-org/GLM-5.3"))
 	// Roster agents: GLM 2, Kimi 4, DeepSeek 3. The two GLM backups add two Kimi
 	// lines; they serve a slot only when GLM fails and are not in the roster.
 	assert.Equal(t, 2, strings.Count(out, "model: hf:zai-org/GLM-5.3"))
-	assert.Equal(t, 4+2, strings.Count(out, "model: hf:moonshotai/Kimi-K3"))
-	assert.Equal(t, 3, strings.Count(out, "model: hf:deepseek-ai/DeepSeek-V4.1-Flash"))
+	assert.Equal(t, 4+2, strings.Count(out, "model: hf:moonshotai/Kimi-K3.1-Pro"))
+	assert.Equal(t, 3, strings.Count(out, "model: hf:deepseek-ai/DeepSeek-V4.1-Flash-1214"))
 	assert.Equal(t, len(roster)+2, strings.Count(out, "    model: "), "every agent gets a model")
 }
 
@@ -230,7 +239,7 @@ func TestRegistryYAML_GLMAgentsFallBackToANonGLMModel(t *testing.T) {
 			"    max_tokens: 16384\n    context_window_tokens: 40960\n"+
 			"    thinking: \"on\"\n    thinking_style: glm\n"+
 			"    timeout_secs: 200\n    fallback: "+p+"-fallback\n")
-		assert.Contains(t, out, "  "+p+"-fallback:\n    persona: "+p+"\n    provider: synthetic\n    model: hf:moonshotai/Kimi-K3\n"+
+		assert.Contains(t, out, "  "+p+"-fallback:\n    persona: "+p+"\n    provider: synthetic\n    model: hf:moonshotai/Kimi-K3.1-Pro\n"+
 			"    max_tokens: 32768\n    context_window_tokens: 57344\n")
 	}
 	assert.Equal(t, 2, strings.Count(out, "fallback: "), "only the GLM agents carry a fallback")
@@ -275,4 +284,87 @@ func TestModelFor_MiraSkipsGLMToTheNextNonGLMModel(t *testing.T) {
 	assert.Equal(t, "hf:deepseek-ai/DeepSeek-V4.1-Flash", modelFor(models, 1, "mira"), "skips both GLM entries")
 	assert.Equal(t, "hf:zai-org/GLM-5.3", modelFor(models, 1, "bruce"), "other personas keep the rotation")
 	assert.Equal(t, "hf:moonshotai/Kimi-K3", modelFor(models, 0, "mira"), "a non-GLM slot is unchanged")
+}
+
+func familiesManifest() Manifest {
+	return Manifest{
+		SignupURL: "https://synthetic.new/",
+		Provider:  Provider{Name: "synthetic", BaseURL: "https://api.synthetic.new/openai/v1", APIKeyEnv: "LLM_SYNTHETIC_API_KEY"},
+		Families: []Family{
+			{Name: "GLM", Prefix: "hf:zai-org/GLM-", Exclude: []string{"-Flash"}},
+			{Name: "Kimi", Prefix: "hf:moonshotai/Kimi-"},
+		},
+		Models: []string{"hf:zai-org/GLM-5.3", "hf:moonshotai/Kimi-K3.1-Pro"},
+	}
+}
+
+func TestValidate_Families(t *testing.T) {
+	base := familiesManifest()
+	require.NoError(t, base.validate())
+
+	cases := map[string]struct {
+		edit func(m *Manifest)
+		want string
+	}{
+		"no families":        {func(m *Manifest) { m.Families = nil }, `models[0] "hf:zai-org/GLM-5.3" matches no family`},
+		"empty name":         {func(m *Manifest) { m.Families[1].Name = " " }, "families[1]: name is required"},
+		"empty prefix":       {func(m *Manifest) { m.Families[0].Prefix = "" }, "families[0]: prefix is required"},
+		"empty exclude":      {func(m *Manifest) { m.Families[0].Exclude = []string{"-Flash", ""} }, "families[0]: exclude[1] is empty"},
+		"duplicate name":     {func(m *Manifest) { m.Families[1].Name = "GLM" }, `families[1]: name "GLM" is used twice`},
+		"id in no family":    {func(m *Manifest) { m.Models = append(m.Models, "hf:openai/gpt-oss-120b") }, `models[2] "hf:openai/gpt-oss-120b" matches no family`},
+		"excluded id":        {func(m *Manifest) { m.Models[0] = "hf:zai-org/GLM-5.3-Flash" }, `models[0] "hf:zai-org/GLM-5.3-Flash" matches no family`},
+		"id in two families": {func(m *Manifest) { m.Families[1].Prefix = "hf:" }, `models[0] "hf:zai-org/GLM-5.3" matches more than one family (GLM, Kimi)`},
+		"control char name":  {func(m *Manifest) { m.Families[0].Name = "GLM\nx" }, "families[0]: name contains a control character"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			m := familiesManifest()
+			tc.edit(&m)
+			err := m.validate()
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tc.want)
+		})
+	}
+}
+
+// LoadManifest itself refuses an embedded manifest whose models id is in no
+// family, so a bad refresh can never reach quickstart.
+func TestLoadManifest_RejectsIdInNoFamily(t *testing.T) {
+	saved := syntheticManifest
+	t.Cleanup(func() { syntheticManifest = saved })
+
+	var m Manifest
+	require.NoError(t, json.Unmarshal(saved, &m))
+	m.Models = append(m.Models, "hf:openai/gpt-oss-120b")
+	b, err := json.Marshal(m)
+	require.NoError(t, err)
+	syntheticManifest = b
+
+	_, err = LoadManifest()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `"hf:openai/gpt-oss-120b" matches no family`)
+}
+
+// The embedded fallback is the live pick of 2026-12-16, so an offline
+// quickstart and an online one write the same models.
+func TestLoadManifest_EmbeddedModelsAreTheLivePicks(t *testing.T) {
+	m, err := LoadManifest()
+	require.NoError(t, err)
+	require.Len(t, m.Families, 3)
+	assert.Equal(t, []string{"GLM", "Kimi", "DeepSeek"}, []string{m.Families[0].Name, m.Families[1].Name, m.Families[2].Name})
+	ids, missing, err := SelectFamilies(readModelsFixture(t, "models-2026-12-16.json"), m.Families)
+	require.NoError(t, err)
+	assert.Empty(t, missing)
+	assert.Equal(t, ids, m.Models)
+}
+
+// The refresh job writes synthetic.json with json.MarshalIndent, so the
+// committed file must already be in that form: a refresh with no change in
+// the picks is then byte-identical and opens no PR.
+func TestSyntheticJSON_IsInRefreshOutputForm(t *testing.T) {
+	m, err := LoadManifest()
+	require.NoError(t, err)
+	out, err := json.MarshalIndent(m, "", "  ")
+	require.NoError(t, err)
+	assert.Equal(t, string(syntheticManifest), string(out)+"\n")
 }

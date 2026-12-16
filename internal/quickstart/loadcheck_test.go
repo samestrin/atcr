@@ -45,7 +45,7 @@ func TestRegistryYAML_GLMFallbackLoadsInRegistry(t *testing.T) {
 	backup, ok := reg.Agents["bruce-fallback"]
 	require.True(t, ok)
 	require.Equal(t, "bruce", backup.Persona)
-	require.Equal(t, "hf:moonshotai/Kimi-K3", backup.Model)
+	require.Equal(t, "hf:moonshotai/Kimi-K3.1-Pro", backup.Model)
 	require.Empty(t, backup.Fallback)
 	require.Empty(t, reg.Agents["greta"].Fallback, "non-GLM agents need no backup")
 }
