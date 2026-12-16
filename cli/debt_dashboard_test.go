@@ -587,3 +587,11 @@ func TestLineDedupWriter_WriteErrorIsReturned(t *testing.T) {
 	require.ErrorContains(t, err, "stderr broken")
 	assert.Empty(t, fw.buf.String(), "no later line is written after the failed one")
 }
+
+// Row 6909a6086a58ff6d: `debt dashboard` says on stderr when its read could not
+// finish a conversion, once even though it reads the store twice, and its
+// Markdown or JSON on stdout is unchanged.
+func TestDebtDashboard_SaysOnStderrWhenAConversionIsUnfinished(t *testing.T) {
+	t.Run("markdown", func(t *testing.T) { assertConversionNoteOnStderrOnly(t, "dashboard") })
+	t.Run("json", func(t *testing.T) { assertConversionNoteOnStderrOnly(t, "dashboard", "--json") })
+}

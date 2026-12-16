@@ -1564,6 +1564,33 @@ func unfinishableConversion(t *testing.T) string {
 	return dir
 }
 
+// unfinishedConversionNote is the part of noteConversionUnfinished's line the
+// tests look for.
+const unfinishedConversionNote = "could not be finished, so some items may be counted twice"
+
+// assertConversionNoteOnStderrOnly runs `atcr debt <args> --store <store>` on a
+// store, then again after making its conversion unfinishable, and asserts the
+// second run prints the unfinished-conversion note exactly once on stderr and
+// writes the same stdout as the first (row 6909a6086a58ff6d).
+func assertConversionNoteOnStderrOnly(t *testing.T, args ...string) {
+	t.Helper()
+	dir := writeLocalDebt(t)
+	run := func() (string, string) {
+		out, errOut, err := runDebtSplit(t, append(args, "--store", dir)...)
+		require.NoError(t, err)
+		return out, errOut
+	}
+	cleanOut, cleanErr := run()
+	require.NotContains(t, cleanErr, unfinishedConversionNote, "a store with no conversion has no note")
+
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, ".convert"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".convert", "COMMIT"), []byte("{not json"), 0o600))
+	out, errOut := run()
+	assert.Equal(t, cleanOut, out, "the note does not change the stdout payload")
+	assert.Equal(t, 1, strings.Count(errOut, unfinishedConversionNote), "the note is on stderr exactly once:\n%s", errOut)
+	assert.Contains(t, errOut, "atcr debt convert")
+}
+
 // Row dec3579b5ad9cce8 (epic 138): a debt read that cannot finish a conversion
 // says so in the command's own output, not only in localdebt's one diagnostic
 // line. Row fbfd7372b8af644b: the note is a diagnostic, so it goes to stderr

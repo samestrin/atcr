@@ -81,9 +81,14 @@ func runDebtReport(cmd *cobra.Command, _ []string) error {
 	}
 	// Every record is rendered, so every record is read in full and held at once: peak memory is O(all stored records).
 	// The full read is deliberate: the report renders Problem, Fix, ReportedBy and SourceReport, which Summary lacks.
-	recs, err := localdebt.ReadAll(dir, localdebt.ReadOpts{Writer: cmd.ErrOrStderr()})
+	// An unfinished conversion is told on stderr so the report stays the payload.
+	var res localdebt.ReadResult
+	recs, err := localdebt.ReadAll(dir, localdebt.ReadOpts{Writer: cmd.ErrOrStderr(), Result: &res})
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("read local debt store: %w", localdebt.RedactPathErr(err))
+	}
+	if res.ConversionUnfinished {
+		noteConversionUnfinished(cmd.ErrOrStderr())
 	}
 	folded := localdebt.FoldRecords(recs)
 	content := renderDebtReport(folded)

@@ -403,3 +403,9 @@ func TestDebtReport_SourceRoundTripsThroughImportParser(t *testing.T) {
 	assert.Equal(t, "paperclip-cto", items[0].Source)
 	assert.Equal(t, 2, items[0].Attempts)
 }
+
+// Row 6909a6086a58ff6d: `debt report` says on stderr when its read could not
+// finish a conversion, and its Markdown on stdout is unchanged.
+func TestDebtReport_SaysOnStderrWhenAConversionIsUnfinished(t *testing.T) {
+	assertConversionNoteOnStderrOnly(t, "report")
+}
