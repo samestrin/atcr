@@ -204,6 +204,11 @@ type AgentResult struct {
 	// wire without parsing ThinkingDetail prose. Empty (omitted) exactly when
 	// ThinkingPolarity is — the flag only matters when a verdict was reached.
 	ThinkingPreserve string `json:"thinking_preserve,omitempty"`
+	// ServedModel is the model the endpoint's marker reply says it served, when
+	// that differs from Model: a router or alias answered with something other
+	// than what was asked for. Empty (omitted) when the reply named no model,
+	// named the requested one, or no call was placed.
+	ServedModel string `json:"served_model,omitempty"`
 }
 
 // The outcomes ResponseFormatStatus can name.
@@ -462,10 +467,20 @@ func Run(ctx context.Context, c Completer, res *Resolution, opts Options) *Repor
 			ThinkingDetail:       pr.thinkingDetail,
 			ThinkingPolarity:     thinkingDeclaredForm(tgt, pr.thinkingStatus),
 			ThinkingPreserve:     thinkingPreserveForm(tgt, pr.thinkingStatus),
+			ServedModel:          servedModel(tgt.Model, pr.comp.ServedModel),
 		})
 	}
 	rep.ExitCode = exitVerdict(res, results)
 	return rep
+}
+
+// servedModel is the served model worth reporting: empty when the endpoint
+// named none or named the model that was requested.
+func servedModel(requested, served string) string {
+	if served == requested {
+		return ""
+	}
+	return served
 }
 
 // zeroBudgetRemedy names the two declarations that can close an agent's input budget.
