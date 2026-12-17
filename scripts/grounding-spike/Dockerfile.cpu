@@ -1,0 +1,19 @@
+# CPU image for the grounding spike (epic 115). Built and run only by
+# run.sh --host gauntlet, which caps it at 8 CPUs and 16 GB and runs the
+# scorer under nice -n 19. Same Python, packages and model revision as
+# Dockerfile.gpu; only the torch wheel differs (the CPU build of 2.14.1).
+FROM python:3.13.5-slim-bookworm@sha256:4c2cf9917bd1cbacc5e9b07320025bdb7cdf2df7b0ceaccb55e9dd7e30987419
+
+ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONDONTWRITEBYTECODE=1
+
+RUN pip install torch==2.14.1+cpu --index-url https://download.pytorch.org/whl/cpu
+
+COPY requirements.txt /tmp/requirements.txt
+RUN pip install --no-deps -r /tmp/requirements.txt lettucedetect==0.2.3 && pip check
+
+ARG MODEL=KRLabsOrg/lettucedect-v2-mmbert-base
+ARG MODEL_REVISION=e4b105921ef7e58340279ebd0b4d24af428ca197
+RUN python -c "import sys; from huggingface_hub import snapshot_download; snapshot_download(sys.argv[1], revision=sys.argv[2], local_dir='/opt/model')" "$MODEL" "$MODEL_REVISION" \
+ && chmod -R a+rX /opt/model
+ENV GROUNDING_MODEL=$MODEL GROUNDING_MODEL_REVISION=$MODEL_REVISION GROUNDING_MODEL_PATH=/opt/model \
+    HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1

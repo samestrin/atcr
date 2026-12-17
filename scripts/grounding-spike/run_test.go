@@ -63,19 +63,27 @@ exit 0
 const nvidiaSmiStub = `#!/usr/bin/env bash
 printf 'nvidia-smi %s\n' "$*" >>"$STUB_LOG"
 [ -n "${STUB_NVSMI_FAIL:-}" ] && { echo "NVIDIA-SMI has failed" >&2; exit 9; }
-echo "${STUB_GPU_FREE_MIB:-9000}"
+# STUB_GPU_FREE_MIB_LATER: what every call after the first reports.
+if [ -n "${STUB_GPU_FREE_MIB_LATER:-}" ] && [ "$(grep -c '^nvidia-smi ' "$STUB_LOG")" -gt 1 ]; then
+  echo "$STUB_GPU_FREE_MIB_LATER"; exit 0
+fi
+echo "${STUB_GPU_FREE_MIB-9000}"
 `
 
 const pgrepStub = `#!/usr/bin/env bash
 printf 'pgrep %s\n' "$*" >>"$STUB_LOG"
 n=${STUB_RUNNERS:-0}
+# STUB_RUNNERS_LATER: what every call after the first reports.
+if [ -n "${STUB_RUNNERS_LATER:-}" ] && [ "$(grep -c '^pgrep ' "$STUB_LOG")" -gt 1 ]; then
+  n=$STUB_RUNNERS_LATER
+fi
 echo "$n"
 [ "$n" -gt 0 ]
 `
 
 type env struct {
 	dir, log, state, results string
-	extra               []string
+	extra                    []string
 }
 
 func newEnv(t *testing.T) *env {
@@ -283,6 +291,28 @@ func TestGauntletAcceptsFourRunners(t *testing.T) {
 		t.Errorf("runner jobs not counted: %s", e.calls(t))
 	}
 	e.assertNoContainer(t)
+}
+
+// The image build can take minutes; a neighbour that grows meanwhile must
+// still stop the run before the scorer container starts.
+func TestRecheckBeforeScorer(t *testing.T) {
+	for host, kv := range map[string]string{
+		"orchestrator": "STUB_GPU_FREE_MIB_LATER=1000",
+		"gauntlet":     "STUB_RUNNERS_LATER=6",
+	} {
+		e := newEnv(t)
+		e.set(kv)
+		out, code := e.run(t, "--host", host)
+		if code == 0 {
+			t.Fatalf("%s: scorer started after the recheck failed: %s", host, out)
+		}
+		for _, r := range runCalls(t, e) {
+			if strings.Contains(r, "score.py") {
+				t.Errorf("%s: scorer ran: %q", host, r)
+			}
+		}
+		e.assertNoContainer(t)
+	}
 }
 
 func TestOrchestratorHappyPath(t *testing.T) {

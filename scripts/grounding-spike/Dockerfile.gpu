@@ -1,0 +1,36 @@
+# GPU image for the grounding spike (epic 115), for a Pascal (sm_61) card.
+# Built and run only by run.sh --host orchestrator.
+#
+# Why torch 2.14.1+cu126:
+# - From PyTorch 2.8 on, the CUDA 12.8 and newer wheels no longer carry Maxwell
+#   or Pascal kernels; the CUDA 12.6 wheels kept them:
+#   https://dev-discuss.pytorch.org/t/cuda-toolkit-version-and-architecture-support-update-maxwell-and-pascal-architecture-support-removed-in-cuda-12-8-and-12-9-builds/3128
+# - CUDA 12.6 wheels stop with 2.15, so 2.14 is the last release with a
+#   prebuilt Pascal wheel, and 2.14.1 its latest patch:
+#   https://dev-discuss.pytorch.org/t/notice-cuda-12-6-wheels-will-no-longer-be-published-from-pytorch-2-15-drops-maxwell-pascal-volta/3432
+# - Its compiled arch list (torch._C._cuda_getArchFlags(), checked 2026-12-17)
+#   is "sm_50 sm_60 sm_70 sm_75 sm_80 sm_86 sm_90". There is no separate sm_61
+#   entry: sm_60 machine code runs on any 6.x device, so the sm_60 kernels are
+#   the ones a 6.1 card runs. The arch check below fails the build if a later
+#   pin loses them; run.sh's smoke test then proves it on the card itself.
+# - The CUDA 12.6 libraries come from the wheel. The host needs an NVIDIA
+#   driver of 525.60.13 or newer (CUDA 12 minor-version compatibility) and the
+#   NVIDIA container toolkit.
+# Pascal has no bf16 and slow fp16, so the scorer runs in fp32 (run.sh sets
+# GROUNDING_DTYPE=float32 and the 0.25 GPU memory fraction).
+FROM python:3.13.5-slim-bookworm@sha256:4c2cf9917bd1cbacc5e9b07320025bdb7cdf2df7b0ceaccb55e9dd7e30987419
+
+ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONDONTWRITEBYTECODE=1
+
+RUN pip install torch==2.14.1+cu126 --index-url https://download.pytorch.org/whl/cu126
+RUN python -c "import torch; f = torch._C._cuda_getArchFlags().split(); print(torch.__version__, torch.version.cuda, f); assert torch.version.cuda == '12.6'; assert 'sm_60' in f or 'sm_61' in f, 'no kernels that run on sm_61'"
+
+COPY requirements.txt /tmp/requirements.txt
+RUN pip install --no-deps -r /tmp/requirements.txt lettucedetect==0.2.3 && pip check
+
+ARG MODEL=KRLabsOrg/lettucedect-v2-mmbert-base
+ARG MODEL_REVISION=e4b105921ef7e58340279ebd0b4d24af428ca197
+RUN python -c "import sys; from huggingface_hub import snapshot_download; snapshot_download(sys.argv[1], revision=sys.argv[2], local_dir='/opt/model')" "$MODEL" "$MODEL_REVISION" \
+ && chmod -R a+rX /opt/model
+ENV GROUNDING_MODEL=$MODEL GROUNDING_MODEL_REVISION=$MODEL_REVISION GROUNDING_MODEL_PATH=/opt/model \
+    HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
