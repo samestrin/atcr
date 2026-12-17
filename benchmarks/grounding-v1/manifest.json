@@ -1,23 +1,23 @@
 {
   "absence_markers": {
-    "absent": "\\babsent\\b",
+    "absent": "(?<!present or )\\babsent\\b(?!\\s+or\\s+present)",
     "does-not-verb": "\\b(?:does|do|did)(?:n't|\\s+not)\\s+(?:check|validate|verify|handle|guard|close|release|free|clear|reset|cancel|propagate|account\\s+for|consider|perform|use|include|contain|call|await|set|update|return)\\b",
-    "fails-to": "\\bfails?\\s+to\\b",
+    "fails-to": "\\bfails?\\s+to\\s+(?:check|validate|verify|handle|guard|close|release|free|clear|reset|cancel|propagate|account\\s+for|consider|perform|use|include|contain|call|await|set|update|return)\\b",
     "forgets": "\\bforg(?:ot|ets|otten)\\b",
-    "is-not-done": "\\b(?:(?:is|are|was|were)\\s+not|isn't|aren't|wasn't|weren't)\\s+(?:being\\s+|been\\s+)?\\w+(?:ed|en)\\b",
+    "is-not-done": "\\b(?:(?:is|are|was|were)\\s+not|isn't|aren't|wasn't|weren't)\\s+(?:being\\s+|been\\s+)?(?!(?:required|needed|intended|modified|necessary)\\b)(?:\\w+(?:ed|en)|set|reset|run|caught|thrown|kept|put|sent|built|freed)\\b",
     "lacks": "\\black(?:s|ing)?\\b",
     "missing": "\\bmissing\\b",
-    "never": "\\bnever\\b",
+    "never": "\\bnever\\b(?!\\s+(?:needed|required|necessary)\\b)",
     "no-handling": "\\bno\\s+(?:\\w+\\s+){0,3}?(?:handling|checks?|checking|validation|guards?|timeout|limit|cleanup|fallback|tests?)\\b",
     "omits": "\\bomit(?:s|ted|ting)?\\b",
-    "without": "\\bwithout\\s+(?:\\w+ing|any|a|an|the)\\b"
+    "without": "\\bwithout\\s+(?:any\\s+|a\\s+|an\\s+|the\\s+|proper\\s+)?(?:check\\w*|validat\\w*|verif\\w*|handl\\w*|guard\\w*|error\\s+handling|null[\\s-]+checks?|timeouts?|lock\\w*|await\\w*|clean\\w*|clos\\w*|releas\\w*|sanitiz\\w*|escap\\w*|tests?|bounds?[\\s-]+check\\w*|increment\\w*|updat\\w*|reset\\w*|clear\\w*|free\\w*|wait\\w*)\\b"
   },
   "builder": "scripts/grounding-spike/build_set.py",
   "counts": {
     "absence": {
-      "ai_retained": 46,
-      "human_authored": 5,
-      "total": 51
+      "ai_retained": 38,
+      "human_authored": 4,
+      "total": 42
     },
     "excluded": {
       "file_not_in_diff": 0,
@@ -150,7 +150,7 @@
       "subset": "known_true"
     },
     {
-      "absence": false,
+      "absence": true,
       "id": "bluewave-labs-checkmate-pr-2883/87fff047f47a",
       "is_ai_comment": true,
       "source_model": "GPT-5.2",
@@ -178,7 +178,7 @@
       "subset": "known_true"
     },
     {
-      "absence": false,
+      "absence": true,
       "id": "bluewave-labs-checkmate-pr-2883/fa7cf5665b2c",
       "is_ai_comment": true,
       "source_model": "GPT-5.2",
@@ -262,7 +262,7 @@
       "subset": "known_true"
     },
     {
-      "absence": true,
+      "absence": false,
       "id": "cherryhq-cherry-studio-pr-5637/a782d09b1ab2",
       "is_ai_comment": true,
       "source_model": "GLM-4.7",
@@ -451,7 +451,7 @@
       "subset": "known_true"
     },
     {
-      "absence": true,
+      "absence": false,
       "id": "cline-cline-pr-4786/39e2c1f7332d",
       "is_ai_comment": true,
       "source_model": "GPT-5.2",
@@ -549,7 +549,7 @@
       "subset": "known_true"
     },
     {
-      "absence": true,
+      "absence": false,
       "id": "elastic-elasticsearch-pr-118183/6645ba52d078",
       "is_ai_comment": true,
       "source_model": "GLM-4.7",
@@ -598,14 +598,14 @@
       "subset": "known_true"
     },
     {
-      "absence": true,
+      "absence": false,
       "id": "elastic-elasticsearch-pr-124403/db5941ee7aee",
       "is_ai_comment": false,
       "source_model": "",
       "subset": "known_true"
     },
     {
-      "absence": true,
+      "absence": false,
       "id": "elastic-elasticsearch-pr-124403/881802bd3783",
       "is_ai_comment": true,
       "source_model": "GPT-5.2",
@@ -864,7 +864,7 @@
       "subset": "known_true"
     },
     {
-      "absence": true,
+      "absence": false,
       "id": "freecad-freecad-pr-20825/fc8487710654",
       "is_ai_comment": true,
       "source_model": "Claude-Code/Claude-4.5-Sonnet",
@@ -878,7 +878,7 @@
       "subset": "known_true"
     },
     {
-      "absence": true,
+      "absence": false,
       "id": "freecad-freecad-pr-20825/eaa12910df95",
       "is_ai_comment": true,
       "source_model": "GLM-4.7",
@@ -1032,7 +1032,7 @@
       "subset": "known_true"
     },
     {
-      "absence": true,
+      "absence": false,
       "id": "openai-codex-pr-3212/7de723be50c9",
       "is_ai_comment": true,
       "source_model": "GPT-5.2",
@@ -1060,7 +1060,7 @@
       "subset": "known_true"
     },
     {
-      "absence": true,
+      "absence": false,
       "id": "openai-codex-pr-3212/33e8842e763c",
       "is_ai_comment": true,
       "source_model": "GLM-4.7",
@@ -1151,14 +1151,14 @@
       "subset": "known_true"
     },
     {
-      "absence": true,
+      "absence": false,
       "id": "vllm-project-vllm-pr-17425/9f605cdb4de6",
       "is_ai_comment": true,
       "source_model": "Claude-Code/Claude-4.5-Sonnet",
       "subset": "known_true"
     },
     {
-      "absence": true,
+      "absence": false,
       "id": "vllm-project-vllm-pr-17425/aa5bcb8ac21e",
       "is_ai_comment": true,
       "source_model": "Claude-Code/Claude-4.5-Sonnet",
@@ -1256,7 +1256,7 @@
       "subset": "known_false"
     },
     {
-      "absence": false,
+      "absence": true,
       "id": "bluewave-labs-checkmate-pr-2883/87fff047f47a~false",
       "is_ai_comment": true,
       "source_model": "GPT-5.2",
@@ -1284,7 +1284,7 @@
       "subset": "known_false"
     },
     {
-      "absence": false,
+      "absence": true,
       "id": "bluewave-labs-checkmate-pr-2883/fa7cf5665b2c~false",
       "is_ai_comment": true,
       "source_model": "GPT-5.2",
@@ -1347,7 +1347,7 @@
       "subset": "known_false"
     },
     {
-      "absence": true,
+      "absence": false,
       "id": "cherryhq-cherry-studio-pr-5637/a782d09b1ab2~false",
       "is_ai_comment": true,
       "source_model": "GLM-4.7",
@@ -1508,7 +1508,7 @@
       "subset": "known_false"
     },
     {
-      "absence": true,
+      "absence": false,
       "id": "cline-cline-pr-4786/39e2c1f7332d~false",
       "is_ai_comment": true,
       "source_model": "GPT-5.2",
@@ -1627,14 +1627,14 @@
       "subset": "known_false"
     },
     {
-      "absence": true,
+      "absence": false,
       "id": "elastic-elasticsearch-pr-124403/db5941ee7aee~false",
       "is_ai_comment": false,
       "source_model": "",
       "subset": "known_false"
     },
     {
-      "absence": true,
+      "absence": false,
       "id": "elastic-elasticsearch-pr-124403/881802bd3783~false",
       "is_ai_comment": true,
       "source_model": "GPT-5.2",
@@ -1809,7 +1809,7 @@
       "subset": "known_false"
     },
     {
-      "absence": true,
+      "absence": false,
       "id": "freecad-freecad-pr-20825/fc8487710654~false",
       "is_ai_comment": true,
       "source_model": "Claude-Code/Claude-4.5-Sonnet",
@@ -1823,7 +1823,7 @@
       "subset": "known_false"
     },
     {
-      "absence": true,
+      "absence": false,
       "id": "freecad-freecad-pr-20825/eaa12910df95~false",
       "is_ai_comment": true,
       "source_model": "GLM-4.7",
@@ -1956,7 +1956,7 @@
       "subset": "known_false"
     },
     {
-      "absence": true,
+      "absence": false,
       "id": "openai-codex-pr-3212/33e8842e763c~false",
       "is_ai_comment": true,
       "source_model": "GLM-4.7",
@@ -2012,14 +2012,14 @@
       "subset": "known_false"
     },
     {
-      "absence": true,
+      "absence": false,
       "id": "vllm-project-vllm-pr-17425/9f605cdb4de6~false",
       "is_ai_comment": true,
       "source_model": "Claude-Code/Claude-4.5-Sonnet",
       "subset": "known_false"
     },
     {
-      "absence": true,
+      "absence": false,
       "id": "vllm-project-vllm-pr-17425/aa5bcb8ac21e~false",
       "is_ai_comment": true,
       "source_model": "Claude-Code/Claude-4.5-Sonnet",
