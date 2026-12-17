@@ -1,0 +1,2065 @@
+{
+  "absence_markers": {
+    "absent": "\\babsent\\b",
+    "does-not-verb": "\\b(?:does|do|did)(?:n't|\\s+not)\\s+(?:check|validate|verify|handle|guard|close|release|free|clear|reset|cancel|propagate|account\\s+for|consider|perform|use|include|contain|call|await|set|update|return)\\b",
+    "fails-to": "\\bfails?\\s+to\\b",
+    "forgets": "\\bforg(?:ot|ets|otten)\\b",
+    "is-not-done": "\\b(?:(?:is|are|was|were)\\s+not|isn't|aren't|wasn't|weren't)\\s+(?:being\\s+|been\\s+)?\\w+(?:ed|en)\\b",
+    "lacks": "\\black(?:s|ing)?\\b",
+    "missing": "\\bmissing\\b",
+    "never": "\\bnever\\b",
+    "no-handling": "\\bno\\s+(?:\\w+\\s+){0,3}?(?:handling|checks?|checking|validation|guards?|timeout|limit|cleanup|fallback|tests?)\\b",
+    "omits": "\\bomit(?:s|ted|ting)?\\b",
+    "without": "\\bwithout\\s+(?:\\w+ing|any|a|an|the)\\b"
+  },
+  "builder": "scripts/grounding-spike/build_set.py",
+  "counts": {
+    "absence": {
+      "ai_retained": 46,
+      "human_authored": 5,
+      "total": 51
+    },
+    "excluded": {
+      "file_not_in_diff": 0,
+      "no_known_false_twin": 38,
+      "outside_hunk": 6
+    },
+    "known_false": {
+      "ai_retained": 96,
+      "by_kind": {
+        "identifier": 120,
+        "number": 3
+      },
+      "by_source_model": {
+        "": 27,
+        "Claude-Code/Claude-4.5-Sonnet": 21,
+        "Deepseek-V3.2": 3,
+        "GLM-4.7": 17,
+        "GPT-5.2": 44,
+        "Gemini-3-Pro": 5,
+        "Qwen-Coder-480B": 6
+      },
+      "human_authored": 27,
+      "total": 123
+    },
+    "known_true": {
+      "ai_retained": 128,
+      "by_source_model": {
+        "": 33,
+        "Claude-Code/Claude-4.5-Sonnet": 24,
+        "Deepseek-V3.2": 14,
+        "GLM-4.7": 19,
+        "GPT-5.2": 47,
+        "Gemini-3-Pro": 6,
+        "Qwen-Coder-480B": 18
+      },
+      "human_authored": 33,
+      "total": 161
+    }
+  },
+  "items": [
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/d7a00149af50",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/724f4c9dc584",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/c470fbec571c",
+      "is_ai_comment": true,
+      "source_model": "Deepseek-V3.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/55e74469bc70",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/5409d60c83be",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/992f36404d78",
+      "is_ai_comment": true,
+      "source_model": "Gemini-3-Pro",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/c7fa33f305bb",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/fb339b277c85",
+      "is_ai_comment": true,
+      "source_model": "Qwen-Coder-480B",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/c7dc33202b37",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/90c66754fcbd",
+      "is_ai_comment": true,
+      "source_model": "Qwen-Coder-480B",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/2e097eac6d02",
+      "is_ai_comment": true,
+      "source_model": "Qwen-Coder-480B",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/87f3344519e2",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/6617239c5f91",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/87fff047f47a",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/f4e13ca603fc",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/3be9fb36301a",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/7d82122e48e2",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/fa7cf5665b2c",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/7d4e4e1944cc",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/bbc9c0324677",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/6c8c6dac218b",
+      "is_ai_comment": true,
+      "source_model": "Qwen-Coder-480B",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/f8327ac80cd2",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/478c690ff1c8",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/9077a90a6861",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/5e80e60425cf",
+      "is_ai_comment": true,
+      "source_model": "Deepseek-V3.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/ae682a99d750",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/9369ca0574e8",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/3abce164f106",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/ea5a6880aa14",
+      "is_ai_comment": true,
+      "source_model": "Deepseek-V3.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/a782d09b1ab2",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/bf647318cc89",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/18d49f2f9f04",
+      "is_ai_comment": true,
+      "source_model": "Gemini-3-Pro",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/2b9d4efcf29c",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/707de1477710",
+      "is_ai_comment": true,
+      "source_model": "Deepseek-V3.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/f980ac9c2bf2",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/d4289d98b910",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/e3d190a6b107",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/a543cfeec470",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/937504fd9cd0",
+      "is_ai_comment": true,
+      "source_model": "Qwen-Coder-480B",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/11837f374ed1",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/ab32de9c90f8",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/6419121c5f02",
+      "is_ai_comment": true,
+      "source_model": "Qwen-Coder-480B",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/fecebcfaecc1",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/1ee5f8c0cc78",
+      "is_ai_comment": true,
+      "source_model": "Gemini-3-Pro",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/9ddbcb0aa118",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/4af0e14ac755",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/d5bf53184dc4",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/63155b8047ce",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/b93216db32d5",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/3262bed1c873",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/4e8963664f27",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "cline-cline-pr-4786/7f28e03b6658",
+      "is_ai_comment": true,
+      "source_model": "Deepseek-V3.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "cline-cline-pr-4786/c3778f3aa8a5",
+      "is_ai_comment": true,
+      "source_model": "Deepseek-V3.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "cline-cline-pr-4786/e29bbcda33b7",
+      "is_ai_comment": true,
+      "source_model": "Qwen-Coder-480B",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-4786/4bf4512374e1",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-4786/888e3646a376",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "cline-cline-pr-4786/39e2c1f7332d",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-4786/e35a65416906",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/1ce0ab0068a9",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/08b438bde1ea",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/f08e2f096376",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/6ecc4f0bd6d4",
+      "is_ai_comment": true,
+      "source_model": "Deepseek-V3.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/f29a1e619a9d",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/d7ed795b726c",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/fd01c6f7ebfc",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/cf603393176b",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "dotnet-aspnetcore-pr-62734/9c0839a4c76f",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "dotnet-aspnetcore-pr-62734/2f4fc82ffb97",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "dotnet-aspnetcore-pr-62734/401b978c9c7f",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "elastic-elasticsearch-pr-118183/aa07480329df",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "elastic-elasticsearch-pr-118183/6645ba52d078",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "elastic-elasticsearch-pr-118183/070be056ce1d",
+      "is_ai_comment": true,
+      "source_model": "Qwen-Coder-480B",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "elastic-elasticsearch-pr-118183/a65ed9b95959",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "elastic-elasticsearch-pr-124403/2ab7c6ac1fa8",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "elastic-elasticsearch-pr-124403/c38a39adcb75",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "elastic-elasticsearch-pr-124403/0fe1a8f35772",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "elastic-elasticsearch-pr-124403/74078777679a",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "elastic-elasticsearch-pr-124403/db5941ee7aee",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "elastic-elasticsearch-pr-124403/881802bd3783",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "elastic-elasticsearch-pr-124403/f1da15b647c9",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "elastic-elasticsearch-pr-124403/1466ebafc930",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "electron-electron-pr-46982/f58eab68bb12",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "electron-electron-pr-46982/4800a98ce46a",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "electron-electron-pr-46982/b60542237cf8",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "electron-electron-pr-46982/d4a7b260487e",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "electron-electron-pr-46982/835738a6fd0a",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-18688/6451167356ab",
+      "is_ai_comment": true,
+      "source_model": "Qwen-Coder-480B",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-18688/6de6168de018",
+      "is_ai_comment": true,
+      "source_model": "Gemini-3-Pro",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-18688/8f170b2bcdd7",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-18688/bf8d98b32a07",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-18688/6a3fb4886780",
+      "is_ai_comment": true,
+      "source_model": "Deepseek-V3.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-18688/e9d96ca511e9",
+      "is_ai_comment": true,
+      "source_model": "Qwen-Coder-480B",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/7d749a436edd",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "freecad-freecad-pr-20825/97fa74c367a4",
+      "is_ai_comment": true,
+      "source_model": "Deepseek-V3.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/a075db8b175e",
+      "is_ai_comment": true,
+      "source_model": "Deepseek-V3.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/3504f2f437e6",
+      "is_ai_comment": true,
+      "source_model": "Deepseek-V3.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/b4110279ac2a",
+      "is_ai_comment": true,
+      "source_model": "Gemini-3-Pro",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/d7376cfba8e8",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/eb760e9d7bdd",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/6d0e64547b82",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/a01023f27018",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/dd88d455bee5",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/4edf2b9aeedf",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/53789e613656",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "freecad-freecad-pr-20825/5927e12c924f",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/dcb267ab5395",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/46b3f14a163b",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "freecad-freecad-pr-20825/3b9863ff00f7",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/d2d8b9b666b1",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/df8e45c48e86",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/2026dedc3373",
+      "is_ai_comment": true,
+      "source_model": "Deepseek-V3.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/2eafb38baabb",
+      "is_ai_comment": true,
+      "source_model": "Qwen-Coder-480B",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/fbbc4ebd54f3",
+      "is_ai_comment": true,
+      "source_model": "Gemini-3-Pro",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/d4ccff1a41c6",
+      "is_ai_comment": true,
+      "source_model": "Qwen-Coder-480B",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "freecad-freecad-pr-20825/57c0bba9604c",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "freecad-freecad-pr-20825/fc8487710654",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/bcf9f691d2ef",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "freecad-freecad-pr-20825/eaa12910df95",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/c34c2ebe7207",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/7f4a98fe5ce1",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/943db8cf1565",
+      "is_ai_comment": true,
+      "source_model": "Qwen-Coder-480B",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "freecad-freecad-pr-20825/4daecb7127d9",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/e7ba4fa7b650",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/b67a6e091905",
+      "is_ai_comment": true,
+      "source_model": "Qwen-Coder-480B",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "juspay-hyperswitch-pr-7353/9d4ca194cf77",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "juspay-hyperswitch-pr-7353/9a396edfd28b",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "juspay-hyperswitch-pr-7353/141b99febf99",
+      "is_ai_comment": true,
+      "source_model": "Qwen-Coder-480B",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "juspay-hyperswitch-pr-7353/4b588c6ae41e",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "juspay-hyperswitch-pr-7353/c8caefb2d347",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "juspay-hyperswitch-pr-7353/683dd451feab",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "juspay-hyperswitch-pr-7353/d63ac02d97a3",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "lvgl-lvgl-pr-7602/9d5ab4e39ab2",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "lvgl-lvgl-pr-7602/bb50c01b7b82",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "n8n-io-n8n-pr-20188/dcfb368e11f1",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "n8n-io-n8n-pr-20188/c87efae01774",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "n8n-io-n8n-pr-20188/deec881049ea",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "n8n-io-n8n-pr-20188/5d78e1d890d0",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "n8n-io-n8n-pr-20188/60d711e8f772",
+      "is_ai_comment": true,
+      "source_model": "Qwen-Coder-480B",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "n8n-io-n8n-pr-20188/ca354fad04a6",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "openai-codex-pr-3212/7de723be50c9",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "openai-codex-pr-3212/b6ce4f736e92",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "openai-codex-pr-3212/0479c764bc33",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "openai-codex-pr-3212/cd4a8b14fd69",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "openai-codex-pr-3212/33e8842e763c",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "openai-codex-pr-3212/c2ed894271f6",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "timescale-timescaledb-pr-7632/3cc15ec3f9e7",
+      "is_ai_comment": true,
+      "source_model": "Qwen-Coder-480B",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "timescale-timescaledb-pr-7632/fefd296df989",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-12608/51a37d2a7296",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-12608/ad87aa727b0b",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-12608/30bf371cc6b1",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-12608/bdea3b9d5f88",
+      "is_ai_comment": true,
+      "source_model": "Deepseek-V3.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-12608/9364e2fc6173",
+      "is_ai_comment": true,
+      "source_model": "Qwen-Coder-480B",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-12608/ab2e6e949ca8",
+      "is_ai_comment": true,
+      "source_model": "Deepseek-V3.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-17425/94e087aab7cd",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-17425/a864ec2a227d",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-17425/2a7d468c3334",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "vllm-project-vllm-pr-17425/9f605cdb4de6",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "vllm-project-vllm-pr-17425/aa5bcb8ac21e",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-17425/723541073000",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-17425/dc32d2b4b85e",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-17425/c383710322b2",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/d7a00149af50~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/724f4c9dc584~false",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/c470fbec571c~false",
+      "is_ai_comment": true,
+      "source_model": "Deepseek-V3.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/5409d60c83be~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/992f36404d78~false",
+      "is_ai_comment": true,
+      "source_model": "Gemini-3-Pro",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/c7fa33f305bb~false",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/fb339b277c85~false",
+      "is_ai_comment": true,
+      "source_model": "Qwen-Coder-480B",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/c7dc33202b37~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/87f3344519e2~false",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/6617239c5f91~false",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/87fff047f47a~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/f4e13ca603fc~false",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/3be9fb36301a~false",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/7d82122e48e2~false",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/fa7cf5665b2c~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/7d4e4e1944cc~false",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/bbc9c0324677~false",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/6c8c6dac218b~false",
+      "is_ai_comment": true,
+      "source_model": "Qwen-Coder-480B",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/f8327ac80cd2~false",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/478c690ff1c8~false",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/9077a90a6861~false",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/ae682a99d750~false",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/9369ca0574e8~false",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/a782d09b1ab2~false",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/bf647318cc89~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/18d49f2f9f04~false",
+      "is_ai_comment": true,
+      "source_model": "Gemini-3-Pro",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/2b9d4efcf29c~false",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/707de1477710~false",
+      "is_ai_comment": true,
+      "source_model": "Deepseek-V3.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/f980ac9c2bf2~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/e3d190a6b107~false",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/a543cfeec470~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/937504fd9cd0~false",
+      "is_ai_comment": true,
+      "source_model": "Qwen-Coder-480B",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/11837f374ed1~false",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/ab32de9c90f8~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/6419121c5f02~false",
+      "is_ai_comment": true,
+      "source_model": "Qwen-Coder-480B",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/fecebcfaecc1~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/1ee5f8c0cc78~false",
+      "is_ai_comment": true,
+      "source_model": "Gemini-3-Pro",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/4af0e14ac755~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/d5bf53184dc4~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/63155b8047ce~false",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/b93216db32d5~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/3262bed1c873~false",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/4e8963664f27~false",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "cline-cline-pr-4786/e29bbcda33b7~false",
+      "is_ai_comment": true,
+      "source_model": "Qwen-Coder-480B",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-4786/4bf4512374e1~false",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-4786/888e3646a376~false",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "cline-cline-pr-4786/39e2c1f7332d~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-4786/e35a65416906~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/1ce0ab0068a9~false",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/08b438bde1ea~false",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/f08e2f096376~false",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/f29a1e619a9d~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/d7ed795b726c~false",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/fd01c6f7ebfc~false",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/cf603393176b~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "dotnet-aspnetcore-pr-62734/9c0839a4c76f~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "dotnet-aspnetcore-pr-62734/2f4fc82ffb97~false",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "dotnet-aspnetcore-pr-62734/401b978c9c7f~false",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "elastic-elasticsearch-pr-118183/aa07480329df~false",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "elastic-elasticsearch-pr-118183/a65ed9b95959~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "elastic-elasticsearch-pr-124403/2ab7c6ac1fa8~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "elastic-elasticsearch-pr-124403/0fe1a8f35772~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "elastic-elasticsearch-pr-124403/74078777679a~false",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "elastic-elasticsearch-pr-124403/db5941ee7aee~false",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "elastic-elasticsearch-pr-124403/881802bd3783~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "elastic-elasticsearch-pr-124403/f1da15b647c9~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "elastic-elasticsearch-pr-124403/1466ebafc930~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "electron-electron-pr-46982/f58eab68bb12~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "electron-electron-pr-46982/4800a98ce46a~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "electron-electron-pr-46982/b60542237cf8~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "electron-electron-pr-46982/d4a7b260487e~false",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "electron-electron-pr-46982/835738a6fd0a~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/b4110279ac2a~false",
+      "is_ai_comment": true,
+      "source_model": "Gemini-3-Pro",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/d7376cfba8e8~false",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/eb760e9d7bdd~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/6d0e64547b82~false",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/a01023f27018~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/dd88d455bee5~false",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/4edf2b9aeedf~false",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/53789e613656~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "freecad-freecad-pr-20825/5927e12c924f~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/dcb267ab5395~false",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/46b3f14a163b~false",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "freecad-freecad-pr-20825/3b9863ff00f7~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/d2d8b9b666b1~false",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/df8e45c48e86~false",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/2eafb38baabb~false",
+      "is_ai_comment": true,
+      "source_model": "Qwen-Coder-480B",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/fbbc4ebd54f3~false",
+      "is_ai_comment": true,
+      "source_model": "Gemini-3-Pro",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "freecad-freecad-pr-20825/57c0bba9604c~false",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "freecad-freecad-pr-20825/fc8487710654~false",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/bcf9f691d2ef~false",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "freecad-freecad-pr-20825/eaa12910df95~false",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/c34c2ebe7207~false",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/7f4a98fe5ce1~false",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "freecad-freecad-pr-20825/4daecb7127d9~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/e7ba4fa7b650~false",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "juspay-hyperswitch-pr-7353/9d4ca194cf77~false",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "juspay-hyperswitch-pr-7353/9a396edfd28b~false",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "juspay-hyperswitch-pr-7353/4b588c6ae41e~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "juspay-hyperswitch-pr-7353/c8caefb2d347~false",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "juspay-hyperswitch-pr-7353/683dd451feab~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "juspay-hyperswitch-pr-7353/d63ac02d97a3~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "lvgl-lvgl-pr-7602/9d5ab4e39ab2~false",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "lvgl-lvgl-pr-7602/bb50c01b7b82~false",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "n8n-io-n8n-pr-20188/dcfb368e11f1~false",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "n8n-io-n8n-pr-20188/c87efae01774~false",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "n8n-io-n8n-pr-20188/deec881049ea~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "openai-codex-pr-3212/b6ce4f736e92~false",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "openai-codex-pr-3212/0479c764bc33~false",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "openai-codex-pr-3212/cd4a8b14fd69~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "openai-codex-pr-3212/33e8842e763c~false",
+      "is_ai_comment": true,
+      "source_model": "GLM-4.7",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "openai-codex-pr-3212/c2ed894271f6~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-12608/51a37d2a7296~false",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-12608/30bf371cc6b1~false",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-12608/ab2e6e949ca8~false",
+      "is_ai_comment": true,
+      "source_model": "Deepseek-V3.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-17425/94e087aab7cd~false",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-17425/a864ec2a227d~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-17425/2a7d468c3334~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "vllm-project-vllm-pr-17425/9f605cdb4de6~false",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "vllm-project-vllm-pr-17425/aa5bcb8ac21e~false",
+      "is_ai_comment": true,
+      "source_model": "Claude-Code/Claude-4.5-Sonnet",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-17425/723541073000~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-17425/dc32d2b4b85e~false",
+      "is_ai_comment": true,
+      "source_model": "GPT-5.2",
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-17425/c383710322b2~false",
+      "is_ai_comment": false,
+      "source_model": "",
+      "subset": "known_false"
+    }
+  ],
+  "max_span_lines": 60,
+  "seed": 115,
+  "set": "grounding-v1",
+  "standard_v1": {
+    "cases": 17,
+    "suite_version": "1.0.0"
+  },
+  "upstream": {
+    "commit": "b3072489eace26efca8bcf2b1ac6a24ba64f82c1",
+    "dataset_sha256": "d8683cb240249bc4e0aff6428802bdffa7b7573ace600552cab1cd0cb7e905c9",
+    "path": "dataset/positive_samples.json",
+    "repo": "alibaba/aacr-bench",
+    "url": "https://raw.githubusercontent.com/alibaba/aacr-bench/b3072489eace26efca8bcf2b1ac6a24ba64f82c1/dataset/positive_samples.json"
+  },
+  "upstream_comments_in_suite": 167
+}
