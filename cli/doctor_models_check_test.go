@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -90,4 +91,27 @@ func TestDoctor_FailedModelsFetchIsANoteAndKeepsExitZero(t *testing.T) {
 	require.NoError(t, err, "a failed /models fetch never fails the run")
 	assert.Contains(t, stderr, "doctor: note — could not fetch "+srv.URL+"/v1/models (HTTP 500)")
 	assert.NotContains(t, stderr, "WARNING — model not in /models")
+}
+
+func TestDoctor_ModelsCheckSetupErrorIsANote(t *testing.T) {
+	srv := syntheticDoctorServer(t, http.StatusOK, cliModelsBody)
+	setupDoctorEnv(t, srv.URL)
+	t.Setenv("ATCR_DOCTOR_TEST_KEY", "sk-test")
+	prev := doctorModelsCheck
+	t.Cleanup(func() { doctorModelsCheck = prev })
+	doctorModelsCheck = func() (doctor.ModelsCheck, error) {
+		return doctor.ModelsCheck{}, errors.New("manifest unreadable")
+	}
+
+	_, stderr, err := executeSplit(t, "doctor", "--human")
+	require.NoError(t, err, "a skipped model check never fails the run")
+	assert.Contains(t, stderr, "doctor: note — the model check was skipped: manifest unreadable")
+
+	jsonOut, _, err := executeSplit(t, "doctor", "--json")
+	require.NoError(t, err)
+	var doc struct {
+		ModelNotes []string `json:"model_notes"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(jsonOut), &doc))
+	assert.Equal(t, []string{"the model check was skipped: manifest unreadable"}, doc.ModelNotes)
 }

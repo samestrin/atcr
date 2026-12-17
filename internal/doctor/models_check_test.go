@@ -280,3 +280,78 @@ func TestCheckModels_ProjectOverlayAgentIsChecked(t *testing.T) {
 	assert.Contains(t, w.Message, "`model:` line in .atcr/registry.yaml")
 	assert.Equal(t, int32(1), atomic.LoadInt32(hits))
 }
+
+// Under ATCR_REGISTRY_URL the user registry is the shared one fetched over
+// HTTP, so the fix names that registry and drops `atcr quickstart --force`,
+// which writes only the local file doctor did not read.
+func TestCheckModels_RemoteUserRegistryFixNamesTheSharedRegistry(t *testing.T) {
+	srv, _, _ := modelsServer(t, 200, modelsBody)
+	t.Setenv("ATCR_REGISTRY_URL", "https://registry.example/atcr.yaml")
+	res := resolveModels(t, srv.URL, map[string]string{"a": "hf:zai-org/GLM-4"})
+	rep := reportFor(res, nil)
+	CheckModels(context.Background(), res, rep, checkFor(srv.URL))
+
+	require.Len(t, rep.ModelWarnings, 1)
+	msg := rep.ModelWarnings[0].Message
+	assert.Contains(t, msg, "the shared registry ATCR_REGISTRY_URL serves")
+	assert.Contains(t, msg, "`hf:zai-org/GLM-5.3`")
+	assert.NotContains(t, msg, "~/.config/atcr/registry.yaml")
+	assert.NotContains(t, msg, "atcr quickstart --force")
+	assert.NotContains(t, msg, "registry.example", "the URL can carry a token; name the env var only")
+}
+
+// Two agents on one absent id whose probes were served different models get
+// one warning each, so neither is told to use the other's served model.
+func TestCheckModels_DifferentServedModelsAreNotMerged(t *testing.T) {
+	srv, _, _ := modelsServer(t, 200, modelsBody)
+	reg := regWith(map[string]registry.Provider{
+		"syn-a": {APIKeyEnv: "ATCR_MODELS_CHECK_KEY", BaseURL: srv.URL},
+		"syn-b": {APIKeyEnv: "ATCR_MODELS_CHECK_KEY_B", BaseURL: srv.URL},
+	}, map[string]registry.AgentConfig{
+		"a": {Provider: "syn-a", Model: "hf:zai-org/GLM-4"},
+		"b": {Provider: "syn-b", Model: "hf:zai-org/GLM-4"},
+	})
+	res, err := Resolve(reg, &registry.ProjectConfig{Agents: []string{"a", "b"}})
+	require.NoError(t, err)
+	rep := reportFor(res, map[string]string{"a": "hf:zai-org/GLM-5.1", "b": "hf:zai-org/GLM-5.3"})
+	CheckModels(context.Background(), res, rep, checkFor(srv.URL))
+
+	require.Len(t, rep.ModelWarnings, 2)
+	byAgent := map[string]ModelWarning{}
+	for _, w := range rep.ModelWarnings {
+		require.Len(t, w.Agents, 1)
+		byAgent[w.Agents[0]] = w
+	}
+	assert.Contains(t, byAgent["a"].Message, "served as `hf:zai-org/GLM-5.1`")
+	assert.NotContains(t, byAgent["a"].Message, "GLM-5.3")
+	assert.Contains(t, byAgent["b"].Message, "served as `hf:zai-org/GLM-5.3`")
+}
+
+// The probe strips every trailing slash from base_url, so the check does too.
+func TestCheckModels_DoubleTrailingSlashStillMatches(t *testing.T) {
+	srv, hits, _ := modelsServer(t, 200, modelsBody)
+	res := resolveModels(t, srv.URL+"//", map[string]string{"a": "hf:zai-org/GLM-4"})
+	rep := reportFor(res, nil)
+	CheckModels(context.Background(), res, rep, checkFor(srv.URL))
+
+	require.Len(t, rep.ModelWarnings, 1)
+	assert.Equal(t, int32(1), atomic.LoadInt32(hits))
+	assert.Contains(t, rep.ModelWarnings[0].Message, "not in /models at "+srv.URL+";")
+}
+
+// With no Synthetic base_url or no fetcher there is nothing to check: no
+// fetch, no warning, no note.
+func TestCheckModels_NoBaseURLOrFetcherChecksNothing(t *testing.T) {
+	srv, hits, _ := modelsServer(t, 200, modelsBody)
+	res := resolveModels(t, srv.URL, map[string]string{"a": "hf:zai-org/GLM-4"})
+	for name, mc := range map[string]ModelsCheck{
+		"empty base_url": {Families: testFamilies, Fetch: checkFor(srv.URL).Fetch},
+		"nil fetch":      {BaseURL: srv.URL, Families: testFamilies},
+	} {
+		rep := reportFor(res, nil)
+		CheckModels(context.Background(), res, rep, mc)
+		assert.Empty(t, rep.ModelWarnings, name)
+		assert.Empty(t, rep.ModelNotes, name)
+	}
+	assert.Zero(t, atomic.LoadInt32(hits))
+}
