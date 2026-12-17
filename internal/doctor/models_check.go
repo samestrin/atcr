@@ -14,7 +14,8 @@ import (
 // ModelsCheck configures CheckModels.
 type ModelsCheck struct {
 	// BaseURL is the quickstart manifest's Synthetic base_url. Only targets
-	// resolved to it are checked; a trailing slash on either side is ignored.
+	// resolved to it are checked; trailing slashes on either side are ignored,
+	// as the probe ignores them.
 	BaseURL string
 	// Families are the manifest's model families, used to name the newest
 	// replacement for an absent id.
@@ -50,7 +51,7 @@ type ModelWarning struct {
 // rep.ModelNotes and no warning, since neither shows an id
 // is absent. rep.Agents must line up with res.Agents, as Run builds it.
 func CheckModels(ctx context.Context, res *Resolution, rep *Report, mc ModelsCheck) {
-	synthetic := strings.TrimSuffix(mc.BaseURL, "/")
+	synthetic := strings.TrimRight(mc.BaseURL, "/")
 	if synthetic == "" || mc.Fetch == nil {
 		return
 	}
@@ -68,7 +69,7 @@ func CheckModels(ctx context.Context, res *Resolution, rep *Report, mc ModelsChe
 		fetched = true
 		key := ""
 		for _, t := range res.Targets {
-			if strings.TrimSuffix(t.BaseURL, "/") == synthetic && t.APIKeyEnv != "" {
+			if strings.TrimRight(t.BaseURL, "/") == synthetic && t.APIKeyEnv != "" {
 				if key = os.Getenv(t.APIKeyEnv); key != "" {
 					break
 				}
@@ -106,7 +107,7 @@ func CheckModels(ctx context.Context, res *Resolution, rep *Report, mc ModelsChe
 	byKey := map[string]int{}
 	for i, at := range res.Agents {
 		tgt := res.Targets[at.TargetIdx]
-		if strings.TrimSuffix(tgt.BaseURL, "/") != synthetic {
+		if strings.TrimRight(tgt.BaseURL, "/") != synthetic {
 			continue
 		}
 		if !fetched {
@@ -119,18 +120,16 @@ func CheckModels(ctx context.Context, res *Resolution, rep *Report, mc ModelsChe
 		if i < len(rep.Agents) {
 			served = rep.Agents[i].ServedModel
 		}
-		// Tier joins the key because the fix names the file the agent is in.
-		k := tgt.Model + "\x00" + at.Source
+		// Tier joins the key because the fix names the file the agent is in, and
+		// the served model because the fix names it: agents on different targets
+		// can be served different models for one id.
+		k := tgt.Model + "\x00" + at.Source + "\x00" + served
 		if idx, found := byKey[k]; found {
-			w := &warnings[idx]
-			w.Agents = append(w.Agents, at.Agent)
-			if w.ServedModel == "" {
-				w.ServedModel = served
-			}
+			warnings[idx].Agents = append(warnings[idx].Agents, at.Agent)
 			continue
 		}
 		byKey[k] = len(warnings)
-		w := ModelWarning{Agents: []string{at.Agent}, Model: tgt.Model, BaseURL: tgt.BaseURL, ServedModel: served}
+		w := ModelWarning{Agents: []string{at.Agent}, Model: tgt.Model, BaseURL: synthetic, ServedModel: served}
 		for _, f := range mc.Families {
 			if f.Matches(tgt.Model) {
 				w.Family = f.Name
@@ -166,10 +165,16 @@ func CheckModels(ctx context.Context, res *Resolution, rep *Report, mc ModelsChe
 // else the family's newest pick; with neither, the fix points at the list.
 func modelWarningMessage(w ModelWarning, tier string) string {
 	file, quickstartFix := "~/.config/atcr/registry.yaml", true
-	if tier == registry.SourceProject {
-		// quickstart rewrites only the user registry, so it cannot fix an
-		// agent defined in the project overlay.
+	switch {
+	case tier == registry.SourceProject:
+		// quickstart rewrites only the local user registry, so it cannot fix
+		// an agent defined in the project overlay.
 		file, quickstartFix = ".atcr/registry.yaml", false
+	case registry.UserRegistryIsRemote():
+		// The local file is not read under ATCR_REGISTRY_URL, and quickstart
+		// would write only that file. The env var is named, not its URL, which
+		// can carry a token.
+		file, quickstartFix = "the shared registry ATCR_REGISTRY_URL serves", false
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s: model `%s` is not in /models at %s", strings.Join(w.Agents, ", "), w.Model, w.BaseURL)
@@ -184,7 +189,7 @@ func modelWarningMessage(w ModelWarning, tier string) string {
 	}
 	if named == "" {
 		fmt.Fprintf(&b, ". Fix: edit the `model:` line in %s to an id listed at %s/models",
-			file, strings.TrimSuffix(w.BaseURL, "/"))
+			file, w.BaseURL)
 	} else {
 		fmt.Fprintf(&b, ". Fix: edit the `model:` line in %s to `%s`", file, named)
 	}

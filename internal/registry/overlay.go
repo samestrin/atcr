@@ -170,6 +170,13 @@ func parseRegistryFile(path string) (*Registry, error) {
 	return &reg, nil
 }
 
+// UserRegistryIsRemote reports whether the user registry is the shared one
+// ATCR_REGISTRY_URL serves rather than the local file, so a remedy can name the
+// registry the operator actually has to edit.
+func UserRegistryIsRemote() bool {
+	return strings.TrimSpace(os.Getenv(registryURLEnv)) != ""
+}
+
 // loadRegistryBytes returns the raw user-registry bytes and a display label for
 // error attribution. When ATCR_REGISTRY_URL is set the registry is fetched over
 // HTTP and the local path is ignored; otherwise the local file is read.
