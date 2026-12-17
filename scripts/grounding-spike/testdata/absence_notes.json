@@ -8,6 +8,14 @@
     {
       "id": "bluewave-labs-checkmate-pr-2883/fa7cf5665b2c",
       "note": "`monitorInterval` reads from `job?.data?.interval`. For existing jobs created before this change (or if `data.interval` isn’t set), this will be null. Consider a fallback to the job’s repeat setting (depending on scheduler schema) or ensure all jobs are updated/migrated so `data.interval` is always present."
+    },
+    {
+      "id": "freecad-freecad-pr-20825/3b9863ff00f7",
+      "note": "`model->getLibrary()` is dereferenced before storing into `library` and without a null-check. Also `getLibrary()` is called twice. Prefer fetching once and validating pointer before calling `isLocal()`. This avoids a potential crash and keeps the code simpler.\n\n```suggestion\n    auto yamlModel = model->getModel();\n        auto library = model->getLibrary();\n        if (!library || !library->isLocal()) {\n            throw InvalidLibrary();\n        }\n```"
+    },
+    {
+      "id": "lvgl-lvgl-pr-7602/bb50c01b7b82",
+      "note": "**Potential logic issue**: Checking `txt[*i] == '\\0'` before processing might change the expected behavior of this function. \n\nIf `*i` points to the null terminator, this returns early without incrementing `*i`. Callers might expect `*i` to be incremented even when reaching the end of the string.\n\nConsider whether this early return is the intended behavior, or if the null check should only prevent accessing beyond valid memory while still allowing normal processing of the null terminator case."
     }
   ],
   "not_absence": [
@@ -42,6 +50,10 @@
     {
       "id": "vllm-project-vllm-pr-17425/aa5bcb8ac21e",
       "note": "Formatting issue: There are two spaces before `noqa` instead of one. Should be `# noqa:` not `#  noqa:`.\n\n**Suggested Fix:**\n```python\n\"Found kv_scale in the checkpoint (e.g. %s), but not found the expected name in the model (e.g. %s). kv_scale is not loaded.\",  # noqa: E501\n```"
+    },
+    {
+      "id": "vllm-project-vllm-pr-17425/a864ec2a227d",
+      "note": "Potential memory growth: these functions are decorated with @lru_cache and now include `*args` in the cache key. If call sites pass many distinct argument combinations (e.g., dynamic values), the cache can grow without bound over a long-running process. Consider setting `@lru_cache(maxsize=...)`, caching only on the formatted message key you intend to dedupe, or using a bounded set per logger."
     }
   ]
 }

@@ -64,17 +64,23 @@ BACKTICKED = re.compile(r"`([^`\n]+)`")
 
 # Phrases that claim something is absent. A grounding model can mark such a
 # claim unsupported even when it is true, so AC4 gates this subset on its own.
+# They run over the note's prose only (absence_markers drops fenced code and
+# folds curly apostrophes). The exclusions keep conditionals and style notes
+# out: "if X is not needed", "elements are not being modified", "(without the
+# extra 's')", "will fail to deserialize", "present or absent", "grow without
+# bound" (each a real standard-v1 note, in testdata/absence_notes.json).
+_ABSENT_VERB = r"(?:check|validate|verify|handle|guard|close|release|free|clear|reset|cancel|propagate|account\s+for|consider|perform|use|include|contain|call|await|set|update|return)"
 ABSENCE_MARKERS = {
     "missing": r"\bmissing\b",
-    "never": r"\bnever\b",
-    "does-not-verb": r"\b(?:does|do|did)(?:n't|\s+not)\s+(?:check|validate|verify|handle|guard|close|release|free|clear|reset|cancel|propagate|account\s+for|consider|perform|use|include|contain|call|await|set|update|return)\b",
+    "never": r"\bnever\b(?!\s+(?:needed|required|necessary)\b)",
+    "does-not-verb": r"\b(?:does|do|did)(?:n't|\s+not)\s+" + _ABSENT_VERB + r"\b",
     "no-handling": r"\bno\s+(?:\w+\s+){0,3}?(?:handling|checks?|checking|validation|guards?|timeout|limit|cleanup|fallback|tests?)\b",
-    "is-not-done": r"\b(?:(?:is|are|was|were)\s+not|isn't|aren't|wasn't|weren't)\s+(?:being\s+|been\s+)?\w+(?:ed|en)\b",
+    "is-not-done": r"\b(?:(?:is|are|was|were)\s+not|isn't|aren't|wasn't|weren't)\s+(?:being\s+|been\s+)?(?!(?:required|needed|intended|modified|necessary)\b)(?:\w+(?:ed|en)|set|reset|run|caught|thrown|kept|put|sent|built|freed)\b",
     "lacks": r"\black(?:s|ing)?\b",
-    "without": r"\bwithout\s+(?:\w+ing|any|a|an|the)\b",
-    "fails-to": r"\bfails?\s+to\b",
+    "without": r"\bwithout\s+(?:any\s+|a\s+|an\s+|the\s+|proper\s+)?(?:check\w*|validat\w*|verif\w*|handl\w*|guard\w*|error\s+handling|null[\s-]+checks?|timeouts?|lock\w*|await\w*|clean\w*|clos\w*|releas\w*|sanitiz\w*|escap\w*|tests?|bounds?[\s-]+check\w*|increment\w*|updat\w*|reset\w*|clear\w*|free\w*|wait\w*)\b",
+    "fails-to": r"\bfails?\s+to\s+" + _ABSENT_VERB + r"\b",
     "omits": r"\bomit(?:s|ted|ting)?\b",
-    "absent": r"\babsent\b",
+    "absent": r"(?<!present or )\babsent\b(?!\s+or\s+present)",
     "forgets": r"\bforg(?:ot|ets|otten)\b",
 }
 _ABSENCE = {name: re.compile(p, re.IGNORECASE) for name, p in ABSENCE_MARKERS.items()}
@@ -175,8 +181,12 @@ def code_span(files: dict, path: str, line: int):
 # ---------------------------------------------------------------- labels
 
 
+FENCED = re.compile(r"```.*?(?:```|\Z)", re.DOTALL)
+
+
 def absence_markers(note: str) -> list:
-    return sorted(name for name, rx in _ABSENCE.items() if rx.search(note))
+    prose = FENCED.sub(" ", note).replace("\u2019", "'")
+    return sorted(name for name, rx in _ABSENCE.items() if rx.search(prose))
 
 
 def tokens(text: str) -> list:
