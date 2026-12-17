@@ -185,6 +185,26 @@ class TestAbsence(unittest.TestCase):
             with self.subTest(note=note):
                 self.assertEqual(build_set.absence_markers(note), [], note)
 
+    # Real standard-v1 notes the first marker list got wrong (PR #1100 review):
+    # curly apostrophes missed, and conditionals, style notes and fenced
+    # suggestion code tagged.
+    REAL = json.loads((HERE / "testdata" / "absence_notes.json").read_text(encoding="utf-8"))
+
+    def test_real_absence_notes_tagged(self):
+        for item in self.REAL["absence"]:
+            with self.subTest(id=item["id"]):
+                self.assertTrue(build_set.absence_markers(item["note"]), item["note"])
+
+    def test_real_non_absence_notes_untagged(self):
+        for item in self.REAL["not_absence"]:
+            with self.subTest(id=item["id"]):
+                self.assertEqual(build_set.absence_markers(item["note"]), [], item["note"])
+
+    def test_fenced_code_is_ignored(self):
+        note = "Formatting only.\n\n```python\nlog('value is missing')\n```"
+        self.assertEqual(build_set.absence_markers(note), [])
+        self.assertTrue(build_set.absence_markers(note + "\nThe value is never checked."))
+
 
 class TestPerturb(unittest.TestCase):
     SPAN = "+\tif validateNonce(token) {\n \t\treturn storeToken(token, 30)\n+\tretryLimit := 3\n"
@@ -348,6 +368,27 @@ class TestBuild(unittest.TestCase):
         b = json.loads((self.build("b", seed=2) / "manifest.json").read_text())
         self.assertEqual(a["counts"], b["counts"])
         self.assertEqual(b["seed"], 2)
+
+    def test_refuses_malformed_hunk_header(self):
+        (self.suite / "acme-widget-pr-7.diff").write_text(DIFF.replace("@@ -10,4 +10,5 @@", "@@ -10 +x @@"))
+        with self.assertRaisesRegex(build_set.BuildError, "malformed hunk header"):
+            self.build("x")
+
+    def test_refuses_two_records_with_one_case_id(self):
+        twin = dict(RECORDS[0], githubPrUrl="https://github.com/acme/widget/pull/7")
+        with self.assertRaisesRegex(build_set.BuildError, "derive case id"):
+            self.build("x", records=RECORDS + [twin])
+
+    def test_refuses_left_side_comment(self):
+        left = dict(RECORDS[0]["comments"][0], side="left")
+        rec = dict(RECORDS[0], comments=RECORDS[0]["comments"] + [left])
+        with self.assertRaisesRegex(build_set.BuildError, "side 'left'"):
+            self.build("x", records=[rec])
+
+    def test_refuses_duplicate_comment(self):
+        rec = dict(RECORDS[0], comments=RECORDS[0]["comments"] + [RECORDS[0]["comments"][0]])
+        with self.assertRaisesRegex(build_set.BuildError, "share an id"):
+            self.build("x", records=[rec])
 
     def test_refuses_record_missing_from_dataset(self):
         with self.assertRaises(build_set.BuildError):

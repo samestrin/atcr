@@ -1,0 +1,47 @@
+{
+  "_source": "benchmarks/grounding-v1/known-true.jsonl at 7a2e77e5 (PR #1100 review, EST-12719): notes the first absence markers mislabelled",
+  "absence": [
+    {
+      "id": "bluewave-labs-checkmate-pr-2883/87fff047f47a",
+      "note": "`updateJob` is `async` but the scheduler call isn’t awaited. If `scheduler.updateJob` is async (likely, if it persists job state), errors won’t be caught/propagated and callers may proceed assuming the update is done. Suggest `await` and optionally a try/catch with logging to avoid silent schedule drift.\n\n```suggestion\n\tupdateJob = async (monitor) => {\n\t\tawait this.scheduler.updateJob(monitor._id.toString(), {\n\t\t\trepeat: monitor.interval,\n\t\t\tdata: monitor.toObject(),\n\t\t});\n\t};\n```"
+    },
+    {
+      "id": "bluewave-labs-checkmate-pr-2883/fa7cf5665b2c",
+      "note": "`monitorInterval` reads from `job?.data?.interval`. For existing jobs created before this change (or if `data.interval` isn’t set), this will be null. Consider a fallback to the job’s repeat setting (depending on scheduler schema) or ensure all jobs are updated/migrated so `data.interval` is always present."
+    }
+  ],
+  "not_absence": [
+    {
+      "id": "cline-cline-pr-4786/39e2c1f7332d",
+      "note": "`createAuthRequest(): Promise<String>` uses the protobuf/SDK `String` type (from `@modelcontextprotocol/sdk/types`?) rather than native `string`. This is easy to confuse and can lead to wrong usage. Consider renaming the import (`import { String as RpcString } ...`) and/or changing the method return type to a native `string` if RPC wrapping is not required at this layer."
+    },
+    {
+      "id": "elastic-elasticsearch-pr-118183/6645ba52d078",
+      "note": "Grammatical error in the comment: 'rank-vectors's' is incorrect possessive form. For plural nouns ending in 's', the possessive should be 'rank-vectors'' (without the extra 's').\n\n```suggestion\n     * Get rank-vectors' value as an array of floats\n```"
+    },
+    {
+      "id": "elastic-elasticsearch-pr-124403/db5941ee7aee",
+      "note": "The TODO comment incorrectly prescribes moving logic to `BlobStoreRepository#finalizeSnapshot` as a solution, but this approach may be unworkable due to implementation constraints.  \nReword the comment to concisely note the need for consolidation without specifying an invalid target."
+    },
+    {
+      "id": "freecad-freecad-pr-20825/fc8487710654",
+      "note": "Consider using `const auto&` instead of `auto&` since the elements are not being modified. This improves const correctness and makes the read-only intent clear."
+    },
+    {
+      "id": "freecad-freecad-pr-20825/eaa12910df95",
+      "note": "The cleanup() function is empty but declared in the header. If cleanup functionality is not needed, consider removing the function from both the header and implementation. If it's a placeholder for future functionality, add a comment explaining its intended purpose.\n\n```suggestion\nvoid ModelManagerExternal::cleanup()\n{\n    // TODO: Implement cleanup functionality if needed\n}\n```"
+    },
+    {
+      "id": "openai-codex-pr-3212/33e8842e763c",
+      "note": "The `id` field in `Reasoning` variant is defined as `String` (non-optional) but marked with `#[serde(skip_serializing)]`. When deserializing from API responses, if the JSON payload still contains an `id` field, serde will fail to deserialize because `skip_serializing` only affects serialization, not deserialization. This could cause parsing failures in `client.rs:509` when calling `serde_json::from_value::<ResponseItem>(item_val)`. Consider either:\n1. Adding `#[serde(skip_deserializing)]` if the id is never needed from API responses\n2. Changing `id: String` to `id: Option<String>` and using `#[serde(default)]` to handle cases where the field might be present or absent\n\n```suggestion\n    Reasoning {\n        #[serde(skip_serializing, skip_deserializing)]\n        id: String,\n```"
+    },
+    {
+      "id": "vllm-project-vllm-pr-17425/9f605cdb4de6",
+      "note": "Formatting issue: There are two spaces before `noqa` instead of one. Should be `# noqa:` not `#  noqa:`.\n\n**Suggested Fix:**\n```python\n\"Found kv_scale in the checkpoint (e.g. %s), but not found the expected name in the model (e.g. %s). kv_scale is not loaded.\",  # noqa: E501\n```"
+    },
+    {
+      "id": "vllm-project-vllm-pr-17425/aa5bcb8ac21e",
+      "note": "Formatting issue: There are two spaces before `noqa` instead of one. Should be `# noqa:` not `#  noqa:`.\n\n**Suggested Fix:**\n```python\n\"Found kv_scale in the checkpoint (e.g. %s), but not found the expected name in the model (e.g. %s). kv_scale is not loaded.\",  # noqa: E501\n```"
+    }
+  ]
+}
