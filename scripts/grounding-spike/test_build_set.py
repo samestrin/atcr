@@ -161,6 +161,9 @@ class TestAbsence(unittest.TestCase):
         "`ctx` isn't cancelled on the error path.",
         "The cache entry is never cleared after logout.",
         "Fails to handle the case where the list is empty.",
+        # real standard-v1 notes the first marker list missed
+        "Potential security issue: Nonce is not being cleared after validation.",
+        "Remove async keyword as this method doesn't perform any asynchronous operations.",
     ]
     PRESENT = [
         "Consider renaming `tmp` to something descriptive.",
