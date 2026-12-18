@@ -244,6 +244,21 @@ placeholder with your repo's folder (for example `technical-debt/`). Pass
    relative to the repository root when it is inside the repository, or just
    its base name when it is outside; `commit` is omitted.
 
+   Reading this provenance is best-effort: no repository, no commit yet and no
+   staged move are those fallbacks and pass silently, while any other git
+   failure (git cannot read the repository, or the HEAD commit is unreadable)
+   writes a warning to stderr — it `could not tell whether README.import.md is
+   a staged move, so its records name it as given, with no commit` — and the
+   import goes on.
+
+   One import holds one source. A rerun writes only the rows the earlier run
+   left, and when the staged move is gone by then it finishes those rows with
+   the source the stored records already carry. When that is not possible — the
+   stored rows of this table hold two different sources, or name the table in a
+   way this run's reading cannot match — the import refuses with
+   `refusing to mix sources`, before writing anything, so one import never
+   leaves the store holding two sources for the same table.
+
 2. Dry-run the import and fix every row it rejects in `README.import.md`
    (list each fix in the pull request). Repeat until it reports
    `0 rejected`. The table must have the
