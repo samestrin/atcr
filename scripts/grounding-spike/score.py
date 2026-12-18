@@ -34,7 +34,10 @@ On cuda (the orchestrator) the probes are required: one baseline sample
 before the model loads, then one when scoring starts and one every 2 minutes
 until it ends. A sample is 20 requests to the service (latencies and errors),
 the health command, and nvidia-smi memory per process. None of the probe
-settings is written to the results. --skip-probes REASON records the probes
+settings is written to the results. The probes run inside the scorer's
+container (run.sh passes GROUNDING_PROBE_* through): the URL must be reachable
+from it, and the health command can use python but not curl, which the slim
+image lacks. --skip-probes REASON records the probes
 as not run (as does any cpu run, including the fallback after a failed GPU
 smoke test).
 
