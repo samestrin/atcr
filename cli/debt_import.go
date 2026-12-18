@@ -327,12 +327,21 @@ func stagedRenameSource(ctx context.Context, readme string) (orig, head string, 
 	out, err = git("rev-parse", "--verify", "--quiet", "HEAD^{commit}")
 	if err != nil {
 		// --verify --quiet exits 1, saying nothing, when HEAD names no commit:
-		// the repository has none yet.
+		// the repository has none yet. It does the same when HEAD names a
+		// commit whose object cannot be read, so HEAD itself is resolved too:
+		// only an unborn HEAD fails that as well.
 		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
-			return "", "", nil
+		if !errors.As(err, &exitErr) || exitErr.ExitCode() != 1 {
+			return "", "", err
 		}
-		return "", "", err
+		ref, refErr := git("rev-parse", "--verify", "--quiet", "HEAD")
+		if refErr != nil {
+			if errors.As(refErr, &exitErr) && exitErr.ExitCode() == 1 {
+				return "", "", nil
+			}
+			return "", "", refErr
+		}
+		return "", "", fmt.Errorf("HEAD names commit %s, which cannot be read", strings.TrimSpace(ref))
 	}
 	head = strings.TrimSpace(out)
 	if head == "" {
