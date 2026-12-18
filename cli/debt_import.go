@@ -1,11 +1,14 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -84,7 +87,11 @@ func runDebtImport(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	plan, err := planDebtImport(items, importSource(cmd.Context(), readme))
+	source, err := importSource(cmd.Context(), readme, cmd.ErrOrStderr())
+	if err != nil {
+		return err
+	}
+	plan, err := planDebtImport(items, source)
 	if err != nil {
 		return err
 	}
@@ -252,46 +259,98 @@ func importSectionTime(section string) (ts, reason string) {
 // path and the HEAD commit that holds it, since the renamed copy is deleted once
 // imported. Otherwise it names the README as importSourcePath does, with no
 // commit. The original path is taken from git, never from the file's name.
-func importSource(ctx context.Context, readme string) localdebt.SourceReport {
-	if orig, head, ok := stagedRenameSource(ctx, readme); ok {
-		return localdebt.SourceReport{Path: orig, Commit: head}
+//
+// No repository, no commit yet and no staged move are the documented fallbacks
+// and pass silently. Any other git failure is written to warn, so the user knows
+// the records may lack the original path, and the import goes on. A done
+// context (cancelled, or past its deadline) stops the import instead.
+func importSource(ctx context.Context, readme string, warn io.Writer) (localdebt.SourceReport, error) {
+	orig, head, err := stagedRenameSource(ctx, readme)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return localdebt.SourceReport{}, fmt.Errorf("atcr debt import: reading %s's staged move: %w", filepath.Base(readme), ctxErr)
 	}
-	return localdebt.SourceReport{Path: importSourcePath(readme)}
+	if err != nil {
+		_, _ = fmt.Fprintf(warn, "atcr debt import: warning: could not tell whether %s is a staged move, so its records name it as given, with no commit: %s\n",
+			filepath.Base(readme), stripTerminalDrivers(err.Error()))
+	}
+	if orig != "" {
+		return localdebt.SourceReport{Path: orig, Commit: head}, nil
+	}
+	return localdebt.SourceReport{Path: importSourcePath(readme)}, nil
 }
 
 // stagedRenameSource returns the repo-relative path readme was renamed from in
-// its repository's index, and the HEAD commit holding that path. ok is false
-// when readme is not a staged rename's destination, including when it is in no
-// git repository, the repository has no commit yet, or any git call fails: the
-// provenance is best-effort and never stops an import.
-func stagedRenameSource(ctx context.Context, readme string) (orig, head string, ok bool) {
+// its repository's index, and the HEAD commit holding that path. orig is empty
+// with a nil error when readme is not a staged rename's destination, including
+// when it is in no git repository or the repository has no commit yet. Any other
+// git failure is returned as the error, with git's message.
+func stagedRenameSource(ctx context.Context, readme string) (orig, head string, err error) {
 	dir, name := filepath.Split(readme)
 	if dir == "" {
 		dir = "."
 	}
-	git := func(args ...string) (string, bool) {
+	git := func(args ...string) (string, error) {
 		gc := gitexec.CommandContextFn(ctx, append([]string{"--literal-pathspecs", "-C", dir}, args...)...)
+		// LC_ALL=C keeps git's messages in English, so "not a git repository"
+		// is matched in any locale.
+		gc.Env = append(gc.Environ(), "LC_ALL=C", "LANG=C")
+		var stderr bytes.Buffer
+		gc.Stderr = &stderr
 		out, err := gc.Output()
-		return string(out), err == nil
+		if err != nil {
+			msg, _, _ := strings.Cut(strings.TrimSpace(stderr.String()), "\n")
+			if msg == "" {
+				return "", fmt.Errorf("git %s: %w", args[0], err)
+			}
+			return "", fmt.Errorf("git %s: %w: %s", args[0], err, msg)
+		}
+		return string(out), nil
 	}
 	// The README's path from the repository root, as the index spells it.
-	out, found := git("ls-files", "-z", "--full-name", "--", name)
+	out, err := git("ls-files", "-z", "--full-name", "--", name)
+	if err != nil {
+		// "(or any" is git's wording when no repository is found above dir; a
+		// .git file naming a missing repository says "not a git repository: <path>"
+		// and is reported.
+		if strings.Contains(err.Error(), "not a git repository (or any") {
+			return "", "", nil
+		}
+		return "", "", err
+	}
 	self, _, _ := strings.Cut(out, "\x00")
-	if !found || self == "" {
-		return "", "", false
+	if self == "" {
+		return "", "", nil
 	}
 	// HEAD is read once and the index is diffed against that hash, so a commit
 	// landing between the two calls cannot pair this diff with a later commit
 	// whose tree no longer holds the original path.
-	out, found = git("rev-parse", "--verify", "--quiet", "HEAD^{commit}")
-	head = strings.TrimSpace(out)
-	if !found || head == "" {
-		return "", "", false
+	out, err = git("rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+	if err != nil {
+		// --verify --quiet exits 1, saying nothing, when HEAD names no commit:
+		// the repository has none yet. It does the same when HEAD names a
+		// commit whose object cannot be read, so HEAD itself is resolved too:
+		// only an unborn HEAD fails that as well.
+		var exitErr *exec.ExitError
+		if !errors.As(err, &exitErr) || exitErr.ExitCode() != 1 {
+			return "", "", err
+		}
+		ref, refErr := git("rev-parse", "--verify", "--quiet", "HEAD")
+		if refErr != nil {
+			if errors.As(refErr, &exitErr) && exitErr.ExitCode() == 1 {
+				return "", "", nil
+			}
+			return "", "", refErr
+		}
+		return "", "", fmt.Errorf("HEAD names commit %s, which cannot be read", strings.TrimSpace(ref))
 	}
-	out, found = git("diff", "--cached", "--no-ext-diff", "--no-textconv", "--no-color",
+	head = strings.TrimSpace(out)
+	if head == "" {
+		return "", "", nil
+	}
+	out, err = git("diff", "--cached", "--no-ext-diff", "--no-textconv", "--no-color",
 		"--name-status", "-z", "--find-renames", head, "--")
-	if !found {
-		return "", "", false
+	if err != nil {
+		return "", "", err
 	}
 	// -z output is a status, then one NUL-terminated path, or two for a rename
 	// (R<score> NUL <from> NUL <to> NUL). --find-renames reports no copies.
@@ -301,15 +360,11 @@ func stagedRenameSource(ctx context.Context, readme string) (orig, head string, 
 			continue
 		}
 		if i+2 < len(fields) && fields[i+2] == self {
-			orig = fields[i+1]
-			break
+			return fields[i+1], head, nil
 		}
 		i++ // the rename's second path
 	}
-	if orig == "" {
-		return "", "", false
-	}
-	return orig, head, true
+	return "", "", nil
 }
 
 // importSourcePath names the README in a record: relative to the repo root when
