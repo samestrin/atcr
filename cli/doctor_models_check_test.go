@@ -115,3 +115,61 @@ func TestDoctor_ModelsCheckSetupErrorIsANote(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(jsonOut), &doc))
 	assert.Equal(t, []string{"the model check was skipped: manifest unreadable"}, doc.ModelNotes)
 }
+
+func TestAXIDoctor_ModelWarningIsOneFixLine(t *testing.T) {
+	srv := syntheticDoctorServer(t, http.StatusOK, cliModelsBody)
+	setupDoctorEnv(t, srv.URL)
+	clearOutputModeEnv(t)
+	t.Setenv("ATCR_DOCTOR_TEST_KEY", "sk-test")
+	pointModelsCheckAt(t, srv)
+
+	code, stdout, stderr := execPiped(t, "doctor")
+	require.Equal(t, 0, code, "a model warning never changes the exit code; stderr: %s", stderr)
+	m := decodeAXI(t, stdout)
+	assert.Equal(t, true, m["ok"])
+	assert.NotContains(t, m, "model_warnings", "the warnings list stays behind --json")
+	assert.NotContains(t, stdout, "model_warnings")
+	help, _ := m["help"].([]any)
+	require.Len(t, help, 2, "one fix line, then today's next step: %q", help)
+	assert.Equal(t, "model `test-model` is not in /models; fix: edit the `model:` line in "+
+		"~/.config/atcr/registry.yaml to an id listed at "+srv.URL+"/v1/models, "+
+		"or rerun `atcr quickstart --force`", help[0])
+	assert.Equal(t, "atcr review", help[1])
+}
+
+func TestDoctorAXIResult_ModelWarningHelp(t *testing.T) {
+	rows := []doctor.AgentResult{{Agent: "bruce", Status: doctor.StatusOK, LatencyMS: 12}}
+	render := func(rep *doctor.Report) string {
+		var b strings.Builder
+		require.NoError(t, writeAXIResult(&b, doctorAXIResult(rep)))
+		return b.String()
+	}
+
+	t.Run("none is today's output byte for byte", func(t *testing.T) {
+		got := render(&doctor.Report{Agents: rows})
+		assert.Equal(t, "ok: true\ncount: 1\nitems[1]{name,status,latency_ms}:\n  bruce,ok,12\nhelp[1]: atcr review\n", got)
+	})
+
+	t.Run("one warning names its fix", func(t *testing.T) {
+		got := doctorAXIResult(&doctor.Report{Agents: rows, ModelWarnings: []doctor.ModelWarning{{
+			Agents: []string{"bruce"}, Model: "hf:old", Fix: "edit the `model:` line in .atcr/registry.yaml to `hf:new`",
+		}}})
+		assert.Equal(t, []string{
+			"model `hf:old` is not in /models; fix: edit the `model:` line in .atcr/registry.yaml to `hf:new`",
+			"atcr review",
+		}, got.Help)
+		assert.False(t, got.Failed, "the verdict is unchanged")
+	})
+
+	t.Run("several warnings share one line", func(t *testing.T) {
+		got := doctorAXIResult(&doctor.Report{Agents: rows, ExitCode: 1, ModelWarnings: []doctor.ModelWarning{
+			{Model: "hf:a", Fix: "x"}, {Model: "hf:b", Fix: "y"},
+		}})
+		assert.Equal(t, []string{
+			"2 model ids are not in /models; run `atcr doctor --human` for the fix to each",
+			"atcr doctor --human",
+			"atcr doctor --json",
+		}, got.Help)
+		assert.True(t, got.Failed)
+	})
+}
