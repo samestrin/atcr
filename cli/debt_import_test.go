@@ -483,6 +483,8 @@ func TestDebtImport_CommitBetweenGitCallsKeepsOneHead(t *testing.T) {
 	importRepo(t)
 	runFixtureGit(t, ".", "mv", "docs/td/README.md", "docs/td/README.import.md")
 	dir := filepath.Join(t.TempDir(), "debt")
+	wd, err := os.Getwd()
+	require.NoError(t, err)
 
 	// The commit lands just before the second of the diff and the HEAD read,
 	// whichever order stagedRenameSource runs them in.
@@ -497,7 +499,8 @@ func TestDebtImport_CommitBetweenGitCallsKeepsOneHead(t *testing.T) {
 				committed = true
 			}
 		}
-		return stub(ctx, arg...)
+		// Real git, pinned to the fixture repository.
+		return gitexec.FixtureCommandContext(ctx, wd, arg...)
 	}
 	defer func() { gitexec.CommandContextFn = stub }()
 
