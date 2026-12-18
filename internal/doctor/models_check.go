@@ -47,8 +47,8 @@ type ModelWarning struct {
 // CheckModels compares each resolved target on the Synthetic base_url against
 // that endpoint's live /models list, fetched at most once, and records an
 // absent id as a ModelWarning on rep. It is advisory: rep.ExitCode is never
-// touched. A failed fetch, or a body SelectFamilies rejects, adds one note to
-// rep.ModelNotes and no warning, since neither shows an id
+// touched. A failed fetch, a body SelectFamilies rejects, or an empty list adds
+// one note to rep.ModelNotes and no warning, since none of them shows an id
 // is absent. rep.Agents must line up with res.Agents, as Run builds it.
 func CheckModels(ctx context.Context, res *Resolution, rep *Report, mc ModelsCheck) {
 	synthetic := strings.TrimRight(mc.BaseURL, "/")
@@ -95,6 +95,14 @@ func CheckModels(ctx context.Context, res *Resolution, rep *Report, mc ModelsChe
 			} `json:"data"`
 		}
 		_ = json.Unmarshal(b, &list)
+		// SelectFamilies accepts an empty list, but an empty list would make
+		// every configured id look absent, so it is treated as unusable.
+		if len(list.Data) == 0 {
+			rep.ModelNotes = append(rep.ModelNotes, fmt.Sprintf(
+				"%s/models returned an empty model list, so the model ids on it were not checked",
+				synthetic))
+			return
+		}
 		ids = map[string]bool{}
 		for _, e := range list.Data {
 			ids[e.ID] = true
