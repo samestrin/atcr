@@ -35,7 +35,7 @@ The deterministic Go reconciler — cluster → dedupe → merge → confidence 
 
 ## Quickstart
 
-**New to atcr? Run `atcr quickstart` first** — it is the one-command default. It scaffolds `.atcr/`, sets up the **Synthetic** flat-rate provider, walks you through the one API-key environment variable (the key is never written to atcr's config), shows the signup link (it carries my Synthetic referral code, at no cost to you), and scaffolds a `.github/workflows/atcr.yml` — so you reach your first review without hand-editing `registry.yaml`.
+**New to atcr? Run `atcr quickstart` first** — it is the one-command default. It scaffolds `.atcr/`, sets up the **Synthetic** flat-rate subscription provider, walks you through the one API-key environment variable (the key is never written to atcr's config), shows the signup link (it carries my Synthetic referral code, at no cost to you), and scaffolds a `.github/workflows/atcr.yml` — so you reach your first review without hand-editing `registry.yaml`.
 
 ```bash
 # 1. Install (Go 1.25+)
@@ -67,16 +67,16 @@ Prefer to wire a provider by hand? `atcr init` scaffolds the project config, the
 
 ### Choosing a provider
 
-`atcr quickstart` sets up Synthetic because it is a flat-rate endpoint that reaches a working panel in one command. If you outgrow it, the recommended order is:
+`atcr quickstart` sets up Synthetic because it is a flat-rate subscription endpoint that reaches a working panel in one command. If you outgrow it, the recommended order is:
 
-1. **Synthetic — the default (`atcr quickstart`).** Flat-rate, one-command setup; run this first.
-2. **DashScope (Alibaba) — secondary flat-rate option.** A flat-rate alternative to switch to after trying Synthetic. There is no `atcr quickstart` wiring for it this release — see [docs/personas-install.md](docs/personas-install.md) for the manual registry snippet.
+1. **Synthetic — the default (`atcr quickstart`).** Flat-rate subscription, one-command setup; run this first. At setup, quickstart reads Synthetic's live `/models` list and writes the newest GLM, Kimi and DeepSeek ids into the generated registry; when the lookup cannot run — including `--offline` — it writes the bundled ids instead and says so on stderr. An existing registry is never rewritten: quickstart prints the generated block for you to merge unless you pass `--force` (see [docs/providers.md](docs/providers.md#synthetic--the-quickstart-default)).
+2. **DashScope (Alibaba) — secondary flat-rate subscription option.** A flat-rate subscription alternative to switch to after trying Synthetic. There is no `atcr quickstart` wiring for it this release — see [docs/personas-install.md](docs/personas-install.md) for the manual registry snippet.
 3. **Chutes → Featherless — explore, not default.** More models, but slower inference, tighter context windows, and concurrency limits. Try Chutes first, then Featherless: explore, not default.
 4. **LiteLLM — Advanced.** An OpenAI-compatible proxy for aggregating several providers behind one endpoint. Keep it Advanced; it is not a first-run recommendation.
 5. **Frontier / majors personas — opt-in, bring your own key.** Personas prompt-tuned per each frontier provider's own official prompting guide are installed deliberately by anyone who already holds that provider's API key. They stay opt-in and outside the default funnel — see [docs/personas-install.md](docs/personas-install.md) to discover and install one by the model you have.
 6. **Local models (Ollama-class) — privacy-first, zero egress.** Community personas `gerald`, `orson`, and `liam` target local models, so the whole panel can run on your own hardware with no code leaving the machine. `atcr quickstart --preset local-32gb` or `--preset local-64gb` sets up `orson` and `liam` for that memory tier in one command (`--preset local` is `local-32gb`; `gerald` is in neither tier), offline and with telemetry off — see [docs/personas-install.md](docs/personas-install.md#local--privacy-first-zero-data-egress--opt-in). The community catalog also ships specialty lenses like `simon`, an anti-slop reviewer targeting AI-generated code bloat and over-engineering.
 
-`atcr doctor` is the recommended post-`atcr init` verification step: it invokes every configured model endpoint once with a trivial prompt and reports any misconfigured provider, model, key, or base URL — so a bad config is caught in seconds instead of mid-review. It also warns when a persona copy under `.atcr/personas/` has fallen behind the embedded one (see [Keeping personas current](#keeping-personas-current)). See [Commands](#commands) for its flags and exit codes.
+`atcr doctor` is the recommended post-`atcr init` verification step: it invokes every configured model endpoint once with a trivial prompt and reports any misconfigured provider, model, key, or base URL — so a bad config is caught in seconds instead of mid-review. For agents on the Synthetic endpoint it also warns when a configured model id is no longer on the live `/models` list, naming the model the endpoint serves (or the newest id of its family) and the fix. It also warns when a persona copy under `.atcr/personas/` has fallen behind the embedded one (see [Keeping personas current](#keeping-personas-current)). See [Commands](#commands) for its flags and exit codes.
 
 `atcr review` resolves the range against the default branch, fans the change out to the roster, and records the review id in `.atcr/latest`. Every later command takes an id or path as its single anchor argument and defaults to `latest`, so the two-command pipeline above just works on a feature branch.
 

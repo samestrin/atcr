@@ -4,6 +4,16 @@
 
 atcr talks to any OpenAI-compatible `/chat/completions` endpoint. There are two ways to wire a roster, and the right one depends on how heterogeneous it is.
 
+## Synthetic — the quickstart default
+
+`atcr quickstart` sets up the **Synthetic** flat-rate subscription endpoint as the one-command default: it writes a `synthetic` provider and a GLM/Kimi/DeepSeek reviewer roster into your registry. How it picks the model ids, and what it will not touch:
+
+- **Live ids at setup.** Quickstart reads Synthetic's `/models` list and writes the newest eligible id of each family (GLM, Kimi and DeepSeek) into the generated registry, so a fresh install never starts on an id the provider only aliases. When the lookup cannot run — `--offline`, no network, a timeout, an HTTP error, a bad response, or a family missing from the list — it writes the bundled ids instead and prints one stderr line naming the reason. The two lists never mix.
+- **An existing registry is never rewritten.** If `~/.config/atcr/registry.yaml` already exists, quickstart leaves it untouched and prints the generated providers/agents block for you to merge by hand; only `--force` replaces it.
+- **`atcr doctor` catches ids that leave the list.** For every agent whose resolved `base_url` is Synthetic, doctor fetches the live `/models` list once and warns when a configured model id is no longer on it, naming the model the endpoint served (or the newest id of the id's family) and the fix: edit the `model:` line, or rerun `atcr quickstart --force`. The agent path (AXI) carries the fix as one `help[]` line; `atcr doctor --json` carries the warnings as `model_warnings`. A failed lookup, a body that is not a model list, or an empty list adds one note instead of warnings. Both the warnings and the note are advisory — doctor's exit code never changes. See [registry.md](registry.md) for the full `model_warnings` schema.
+
+"Flat-rate subscription" means the provider's plan is billed per subscription, not per token — usage does not add to a meter beyond the plan's limits.
+
 ## Direct (always works, zero infrastructure)
 
 Each provider is a `base_url` + an environment variable holding the key:
