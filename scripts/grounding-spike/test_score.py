@@ -15,7 +15,7 @@ import sys
 import tempfile
 import threading
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -167,7 +167,7 @@ class Run:
             return self.prober
 
         self.stderr = io.StringIO()
-        with redirect_stderr(self.stderr):
+        with redirect_stderr(self.stderr), redirect_stdout(io.StringIO()):
             self.rc = score.run(
                 ["--set-dir", str(self.root / "set"), "--out-dir", str(self.out), *argv],
                 env=dict(env if env is not None else BASE_ENV),
@@ -256,7 +256,7 @@ class TestScoreFixture(unittest.TestCase):
         by_id = {i["id"]: i for i in self.r["items"]}
         self.assertEqual([s["confidence"] for s in by_id["kt4"]["spans"]], [0.3, 0.8])
         self.assertEqual([s["confidence"] for s in by_id["kf2"]["spans"]], [0.2])
-        self.assertEqual(sum(len(i["spans"]) for i in self.r["items"]), 8)
+        self.assertEqual(sum(len(i["spans"]) for i in self.r["items"]), 9)
 
     def test_detector_gets_span_question_and_note(self):
         calls = {c[2]: c for c in self.run.detector.calls}
@@ -327,6 +327,11 @@ class TestRefusals(unittest.TestCase):
     def test_unknown_device_is_refused(self):
         run = Run(self, env=dict(BASE_ENV, GROUNDING_DEVICE="mps"))
         self.assertEqual(run.rc, 2)
+
+    def test_unknown_dtype_is_refused(self):
+        run = Run(self, env=dict(BASE_ENV, GROUNDING_DTYPE="float8"))
+        self.assertEqual(run.rc, 2)
+        self.assertIn("GROUNDING_DTYPE", run.stderr.getvalue())
 
     def test_existing_results_file_is_not_overwritten(self):
         run = Run(self)
