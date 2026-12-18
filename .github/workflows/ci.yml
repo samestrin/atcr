@@ -313,6 +313,30 @@ jobs:
         # --redact keeps any real finding out of the public log.
         run: gitleaks dir . --config .gitleaks.toml --no-banner --redact
 
+  # The grounding spike's Python scripts (epic 115). The committed
+  # benchmarks/grounding-v1/ set must rebuild byte for byte from the pinned
+  # upstream dataset, so the dataset is downloaded here and its sha256 checked
+  # by the builder itself before the rebuild test compares the files.
+  grounding-spike:
+    name: Grounding Spike Scripts
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: Fetch pinned aacr-bench dataset
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/positive_samples.json" \
+            https://raw.githubusercontent.com/alibaba/aacr-bench/b3072489eace26efca8bcf2b1ac6a24ba64f82c1/dataset/positive_samples.json
+
+      - name: Run tests
+        env:
+          GROUNDING_DATASET: ${{ runner.temp }}/positive_samples.json
+        run: python3 -m unittest discover -s scripts/grounding-spike -v
+
   # PR-time coverage for the nested ./reconcile module. The `ci` job above runs
   # `go test ./...` and golangci-lint from the repo root, and NEITHER crosses
   # ./reconcile's go.mod boundary — so without this dedicated job a library
