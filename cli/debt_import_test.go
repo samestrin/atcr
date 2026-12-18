@@ -1,12 +1,15 @@
 package cli
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +17,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/samestrin/atcr/internal/gitexec"
 	"github.com/samestrin/atcr/internal/localdebt"
 )
 
@@ -467,6 +471,49 @@ func TestDebtImport_StagedRenameRecordsOriginalPathAndCommit(t *testing.T) {
 				assert.Equal(t, head, src.Commit)
 			}
 		})
+	}
+}
+
+// TestDebtImport_CommitBetweenGitCallsKeepsOneHead: the staged move is
+// committed between the index diff and the HEAD read. Both come from one read
+// of HEAD, so the recorded commit still holds the original path (or, had the
+// diff seen the committed state, no commit is recorded at all); the commit
+// that moved the README away is never recorded.
+func TestDebtImport_CommitBetweenGitCallsKeepsOneHead(t *testing.T) {
+	importRepo(t)
+	runFixtureGit(t, ".", "mv", "docs/td/README.md", "docs/td/README.import.md")
+	dir := filepath.Join(t.TempDir(), "debt")
+	wd, err := os.Getwd()
+	require.NoError(t, err)
+
+	// The commit lands just before the second of the diff and the HEAD read,
+	// whichever order stagedRenameSource runs them in.
+	var seen int
+	committed := false
+	stub := gitexec.CommandContextFn
+	gitexec.CommandContextFn = func(ctx context.Context, arg ...string) *exec.Cmd {
+		if slices.Contains(arg, "HEAD^{commit}") || slices.Contains(arg, "--cached") {
+			seen++
+			if seen == 2 {
+				runFixtureGit(t, ".", "commit", "-q", "-m", "move td list")
+				committed = true
+			}
+		}
+		// Real git, pinned to the fixture repository.
+		return gitexec.FixtureCommandContext(ctx, wd, arg...)
+	}
+	defer func() { gitexec.CommandContextFn = stub }()
+
+	out, err := runDebt(t, "import", "docs/td/README.import.md", "--store", dir)
+	require.NoError(t, err, out)
+	require.True(t, committed, "the move was not committed between the git calls")
+	for _, src := range importedSources(t, dir) {
+		if src.Commit == "" {
+			continue
+		}
+		assert.Equal(t, "docs/td/README.md", src.Path)
+		out, err := fixtureGit(".", "cat-file", "-e", src.Commit+":docs/td/README.md").CombinedOutput()
+		assert.NoError(t, err, "recorded commit %s does not hold docs/td/README.md: %s", src.Commit, out)
 	}
 }
 

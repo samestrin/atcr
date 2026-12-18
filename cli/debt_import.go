@@ -280,8 +280,16 @@ func stagedRenameSource(ctx context.Context, readme string) (orig, head string, 
 	if !found || self == "" {
 		return "", "", false
 	}
+	// HEAD is read once and the index is diffed against that hash, so a commit
+	// landing between the two calls cannot pair this diff with a later commit
+	// whose tree no longer holds the original path.
+	out, found = git("rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+	head = strings.TrimSpace(out)
+	if !found || head == "" {
+		return "", "", false
+	}
 	out, found = git("diff", "--cached", "--no-ext-diff", "--no-textconv", "--no-color",
-		"--name-status", "-z", "--find-renames", "HEAD")
+		"--name-status", "-z", "--find-renames", head, "--")
 	if !found {
 		return "", "", false
 	}
@@ -299,11 +307,6 @@ func stagedRenameSource(ctx context.Context, readme string) (orig, head string, 
 		i++ // the rename's second path
 	}
 	if orig == "" {
-		return "", "", false
-	}
-	out, found = git("rev-parse", "--verify", "--quiet", "HEAD^{commit}")
-	head = strings.TrimSpace(out)
-	if !found || head == "" {
 		return "", "", false
 	}
 	return orig, head, true
