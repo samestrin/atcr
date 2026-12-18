@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -552,6 +553,8 @@ func TestDebtImport_NoStagedRenameOmitsCommit(t *testing.T) {
 
 			out, err := runDebt(t, "import", readme, "--store", dir)
 			require.NoError(t, err, out)
+			// A documented fallback is silent: no warning reaches stderr.
+			assert.NotContains(t, out, "warning")
 			for _, src := range importedSources(t, dir) {
 				assert.Equal(t, readme, src.Path)
 				assert.Empty(t, src.Commit)
@@ -593,6 +596,157 @@ func TestDebtImport_RerunAcrossTheRenameCommitChangesNothing(t *testing.T) {
 			require.NoError(t, err, out)
 			assert.Contains(t, out, "wrote 0 records (5 already in the store)")
 			assert.Equal(t, before, storeSnapshot(t, dir), "a second import must write no new or changed files")
+		})
+	}
+}
+
+// runDebtImportCtx runs `atcr debt import` under ctx, returning stdout and
+// stderr apart so a test can tell a warning from the report.
+func runDebtImportCtx(t *testing.T, ctx context.Context, args ...string) (stdout, stderr string, err error) {
+	t.Helper()
+	cmd := newDebtCmd()
+	var out, errOut bytes.Buffer
+	cmd.SetOut(&out)
+	cmd.SetErr(&errOut)
+	cmd.SetIn(&bytes.Buffer{})
+	cmd.SetArgs(append([]string{"import"}, args...))
+	err = cmd.ExecuteContext(ctx)
+	return out.String(), errOut.String(), err
+}
+
+// stubImportGit replaces the git runner for the rest of the test: a call whose
+// arguments contain match runs replace, and every other call runs real git in
+// the fixture repository.
+func stubImportGit(t *testing.T, match string, replace func(ctx context.Context, arg []string) *exec.Cmd) {
+	t.Helper()
+	wd, err := os.Getwd()
+	require.NoError(t, err)
+	stub := gitexec.CommandContextFn
+	gitexec.CommandContextFn = func(ctx context.Context, arg ...string) *exec.Cmd {
+		if slices.Contains(arg, match) {
+			return replace(ctx, arg)
+		}
+		return gitexec.FixtureCommandContext(ctx, wd, arg...)
+	}
+	t.Cleanup(func() { gitexec.CommandContextFn = stub })
+}
+
+// failingGit is a command that prints msg on stderr and exits with code.
+func failingGit(ctx context.Context, msg string, code int) *exec.Cmd {
+	return exec.CommandContext(ctx, "sh", "-c", fmt.Sprintf(`printf '%%s\n' "$0" >&2; exit %d`, code), msg)
+}
+
+// TestDebtImport_UnexpectedGitErrorWarns: a git failure that is not one of the
+// documented fallbacks (no repository, no commit yet, no staged move) is
+// reported on stderr. The import still runs, naming the README as given with no
+// commit, and the report on stdout is unchanged.
+func TestDebtImport_UnexpectedGitErrorWarns(t *testing.T) {
+	cases := map[string]struct {
+		setup func(t *testing.T)
+		want  string
+	}{
+		"safe-directory rejection": {
+			setup: func(t *testing.T) {
+				// git's own test switch makes the repository look owned by
+				// someone else, as a checkout made by another user does.
+				// The production runner is used: a fixture command pins GIT_DIR,
+				// which skips git's ownership check.
+				real := gitexec.CommandContextFn
+				stubImportGit(t, "--literal-pathspecs", func(ctx context.Context, arg []string) *exec.Cmd {
+					cmd := real(ctx, arg...)
+					cmd.Env = append(cmd.Env, "GIT_TEST_ASSUME_DIFFERENT_OWNER=1")
+					return cmd
+				})
+			},
+			want: "dubious ownership",
+		},
+		"unreadable index": {
+			setup: func(t *testing.T) {
+				require.NoError(t, os.WriteFile(filepath.Join(".git", "index"), []byte("garbage"), 0o644))
+			},
+			want: "index file",
+		},
+		"HEAD unreadable": {
+			setup: func(t *testing.T) {
+				stubImportGit(t, "HEAD^{commit}", func(ctx context.Context, _ []string) *exec.Cmd {
+					return failingGit(ctx, "fatal: bad object HEAD", 128)
+				})
+			},
+			want: "bad object HEAD",
+		},
+		"index diff fails": {
+			setup: func(t *testing.T) {
+				stubImportGit(t, "--cached", func(ctx context.Context, _ []string) *exec.Cmd {
+					return failingGit(ctx, "fatal: unable to read tree", 128)
+				})
+			},
+			want: "unable to read tree",
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			importRepo(t)
+			runFixtureGit(t, ".", "mv", "docs/td/README.md", "docs/td/README.import.md")
+			tc.setup(t)
+			dir := filepath.Join(t.TempDir(), "debt")
+
+			stdout, stderr, err := runDebtImportCtx(t, context.Background(), "docs/td/README.import.md", "--store", dir)
+			require.NoError(t, err, stdout+stderr)
+			assert.Contains(t, stderr, "warning")
+			assert.Contains(t, stderr, tc.want)
+			assert.Contains(t, stderr, "README.import.md")
+			assert.NotContains(t, stdout, "warning")
+			assert.Contains(t, stdout, "wrote 5")
+			for _, src := range importedSources(t, dir) {
+				assert.Equal(t, "docs/td/README.import.md", src.Path)
+				assert.Empty(t, src.Commit)
+			}
+		})
+	}
+}
+
+// TestDebtImport_ContextDoneStopsTheImport: a cancelled context, or one whose
+// deadline passes while git runs, stops the import with the context's error
+// and writes nothing, rather than importing without the original path.
+func TestDebtImport_ContextDoneStopsTheImport(t *testing.T) {
+	cases := map[string]struct {
+		ctx  func(t *testing.T) context.Context
+		want error
+	}{
+		"cancelled": {
+			ctx: func(t *testing.T) context.Context {
+				ctx, cancel := context.WithCancel(context.Background())
+				cancel()
+				return ctx
+			},
+			want: context.Canceled,
+		},
+		"deadline": {
+			ctx: func(t *testing.T) context.Context {
+				// git hangs past the deadline, as on a stuck network mount.
+				stubImportGit(t, "ls-files", func(ctx context.Context, _ []string) *exec.Cmd {
+					return exec.CommandContext(ctx, "sleep", "30")
+				})
+				ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+				t.Cleanup(cancel)
+				return ctx
+			},
+			want: context.DeadlineExceeded,
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			importRepo(t)
+			runFixtureGit(t, ".", "mv", "docs/td/README.md", "docs/td/README.import.md")
+			dir := filepath.Join(t.TempDir(), "debt")
+
+			stdout, stderr, err := runDebtImportCtx(t, tc.ctx(t), "docs/td/README.import.md", "--store", dir)
+			require.Error(t, err)
+			assert.ErrorIs(t, err, tc.want)
+			assert.NotContains(t, stdout, "wrote")
+			assert.NotContains(t, stderr, "warning")
+			_, statErr := os.Stat(dir)
+			assert.True(t, os.IsNotExist(statErr), "a stopped import must not create the store")
 		})
 	}
 }
