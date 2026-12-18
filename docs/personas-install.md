@@ -282,11 +282,11 @@ atcr personas test delia
 
 ## Provider tiers beyond Synthetic
 
-`atcr quickstart` sets up Synthetic (flat-rate) as the one-command default. When you need other models, these are the options, in recommended order:
+`atcr quickstart` sets up Synthetic (flat-rate subscription) as the one-command default. When you need other models, these are the options, in recommended order:
 
-### DashScope (Alibaba) — secondary flat-rate option
+### DashScope (Alibaba) — secondary flat-rate subscription option
 
-A flat-rate alternative to switch to after trying Synthetic. There is no `atcr quickstart` wiring for it this release — configure it by hand in `~/.config/atcr/registry.yaml`, then set its key in your environment (the key is never written into atcr's own config):
+A flat-rate subscription alternative to switch to after trying Synthetic. There is no `atcr quickstart` wiring for it this release — configure it by hand in `~/.config/atcr/registry.yaml`, then set its key in your environment (the key is never written into atcr's own config):
 
 ```yaml
 providers:
