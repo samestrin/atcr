@@ -42,6 +42,9 @@ type ModelWarning struct {
 	// Message is the human warning: the agents, the id, the replacement when
 	// one is known, and the fix.
 	Message string `json:"message"`
+	// Fix is Message's fix clause alone, for the AXI help[] line. --json keeps
+	// carrying it inside Message only.
+	Fix string `json:"-"`
 }
 
 // CheckModels compares each resolved target on the Synthetic base_url against
@@ -163,7 +166,7 @@ func CheckModels(ctx context.Context, res *Resolution, rep *Report, mc ModelsChe
 	}
 	// The message is built once every sharing agent has joined its warning.
 	for i := range warnings {
-		warnings[i].Message = modelWarningMessage(warnings[i], tiers[i])
+		warnings[i].Message, warnings[i].Fix = modelWarningMessage(warnings[i], tiers[i])
 	}
 	rep.ModelWarnings = append(rep.ModelWarnings, warnings...)
 }
@@ -171,7 +174,8 @@ func CheckModels(ctx context.Context, res *Resolution, rep *Report, mc ModelsChe
 // modelWarningMessage words one warning. The named replacement is the served
 // model when the probe reported one (that is what the endpoint already runs),
 // else the family's newest pick; with neither, the fix points at the list.
-func modelWarningMessage(w ModelWarning, tier string) string {
+// It returns the whole message and its fix clause alone.
+func modelWarningMessage(w ModelWarning, tier string) (message, fix string) {
 	file, quickstartFix := "~/.config/atcr/registry.yaml", true
 	switch {
 	case tier == registry.SourceProject:
@@ -196,13 +200,13 @@ func modelWarningMessage(w ModelWarning, tier string) string {
 		fmt.Fprintf(&b, "; newest %s on /models is `%s`", w.Family, named)
 	}
 	if named == "" {
-		fmt.Fprintf(&b, ". Fix: edit the `model:` line in %s to an id listed at %s/models",
-			file, w.BaseURL)
+		fix = fmt.Sprintf("edit the `model:` line in %s to an id listed at %s/models", file, w.BaseURL)
 	} else {
-		fmt.Fprintf(&b, ". Fix: edit the `model:` line in %s to `%s`", file, named)
+		fix = fmt.Sprintf("edit the `model:` line in %s to `%s`", file, named)
 	}
 	if quickstartFix {
-		b.WriteString(", or rerun `atcr quickstart --force`")
+		fix += ", or rerun `atcr quickstart --force`"
 	}
-	return b.String()
+	b.WriteString(". Fix: " + fix)
+	return b.String(), fix
 }

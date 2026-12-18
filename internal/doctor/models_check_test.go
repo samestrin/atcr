@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -368,4 +369,19 @@ func TestCheckModels_NoBaseURLOrFetcherChecksNothing(t *testing.T) {
 		assert.Empty(t, rep.ModelNotes, name)
 	}
 	assert.Zero(t, atomic.LoadInt32(hits))
+}
+
+// Fix is the message's fix clause alone, and --json does not carry it as a
+// field of its own.
+func TestModelWarningMessage_FixIsTheMessageTail(t *testing.T) {
+	t.Setenv("ATCR_REGISTRY_URL", "")
+	w := ModelWarning{Agents: []string{"bruce"}, Model: "hf:old", BaseURL: "https://x/v1", Pick: "hf:new", Family: "GLM"}
+	msg, fix := modelWarningMessage(w, registry.SourceUser)
+	assert.Equal(t, "edit the `model:` line in ~/.config/atcr/registry.yaml to `hf:new`, or rerun `atcr quickstart --force`", fix)
+	assert.True(t, strings.HasSuffix(msg, ". Fix: "+fix), msg)
+
+	w.Fix = fix
+	b, err := json.Marshal(w)
+	require.NoError(t, err)
+	assert.NotContains(t, string(b), `"fix"`)
 }
