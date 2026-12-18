@@ -738,6 +738,40 @@ func TestDebtImport_RetryRefusesToMixSources(t *testing.T) {
 	}
 }
 
+// TestRetrySource covers each way the stored sources can meet this run's.
+func TestRetrySource(t *testing.T) {
+	moved := localdebt.SourceReport{Path: "docs/td/README.md", Commit: "abc"}
+	given := localdebt.SourceReport{Path: "docs/td/README.import.md"}
+	cases := map[string]struct {
+		source  localdebt.SourceReport
+		earlier []localdebt.SourceReport
+		want    localdebt.SourceReport
+		err     string
+	}{
+		"no earlier record":            {source: given, want: given},
+		"earlier records agree":        {source: moved, earlier: []localdebt.SourceReport{moved, moved}, want: moved},
+		"staged move gone, one stored": {source: given, earlier: []localdebt.SourceReport{moved, moved}, want: moved},
+		"two stored sources": {source: given, earlier: []localdebt.SourceReport{moved, given},
+			err: "the 2 records already in the store from this table carry 2 different sources (docs/td/README.import.md with no commit; docs/td/README.md at commit abc)"},
+		"stored has no commit": {source: moved, earlier: []localdebt.SourceReport{given},
+			err: "name it as docs/td/README.import.md with no commit, and this run reads it as docs/td/README.md at commit abc"},
+		"stored and this run carry different commits": {source: moved, earlier: []localdebt.SourceReport{{Path: moved.Path, Commit: "def"}},
+			err: "at commit def, and this run reads it as docs/td/README.md at commit abc"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			got, err := retrySource(tc.source, tc.earlier)
+			if tc.err != "" {
+				require.ErrorContains(t, err, "refusing to mix sources")
+				assert.ErrorContains(t, err, tc.err)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
 // TestDebtImport_ImportKeyIgnoresPathAndCommit pins importKey: the same record
 // read from another path or commit is the same import.
 func TestDebtImport_ImportKeyIgnoresPathAndCommit(t *testing.T) {

@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -102,14 +103,24 @@ func runDebtImport(cmd *cobra.Command, args []string) error {
 
 	// Skip every record the store already holds, so a rerun (or the rest of an
 	// interrupted run) writes only what is missing and changes no file.
-	have, err := storedImportKeys(dir, cmd.ErrOrStderr())
+	stored, err := storedImportSources(dir, cmd.ErrOrStderr())
 	if err != nil {
 		return fmt.Errorf("atcr debt import: reading the store: %w", err)
 	}
-	var pending []localdebt.Record
-	for _, row := range plan.Imported {
-		if !have[importKey(row.Record)] {
-			pending = append(pending, row.Record)
+	pending, earlier := pendingImports(plan, stored)
+	// The rest of an interrupted run is written with the source its first records
+	// carry, or not at all, so one import never holds two sources. This is decided
+	// before the first append, so a refusal writes nothing.
+	if len(pending) > 0 {
+		use, err := retrySource(source, earlier)
+		if err != nil {
+			return err
+		}
+		if use != source {
+			if plan, err = planDebtImport(items, use); err != nil {
+				return err
+			}
+			pending, _ = pendingImports(plan, stored)
 		}
 	}
 
@@ -407,18 +418,86 @@ func importKey(rec localdebt.Record) string {
 	return string(b)
 }
 
-// storedImportKeys reads the store's import keys. A store that does not exist yet
-// holds none.
-func storedImportKeys(dir string, diag io.Writer) (map[string]bool, error) {
+// storedImportSources maps the import key of every record in the store to the
+// sources (path and commit) the records with that key carry. A store that does
+// not exist yet holds none.
+func storedImportSources(dir string, diag io.Writer) (map[string][]localdebt.SourceReport, error) {
 	recs, err := localdebt.ReadAll(dir, localdebt.ReadOpts{Writer: diag})
 	if err != nil && !os.IsNotExist(err) {
 		return nil, localdebt.RedactPathErr(err)
 	}
-	have := make(map[string]bool, len(recs))
+	stored := make(map[string][]localdebt.SourceReport, len(recs))
 	for _, r := range recs {
-		have[importKey(r)] = true
+		var src localdebt.SourceReport
+		if r.SourceReport != nil {
+			src = localdebt.SourceReport{Path: r.SourceReport.Path, Commit: r.SourceReport.Commit}
+		}
+		k := importKey(r)
+		stored[k] = append(stored[k], src)
 	}
-	return have, nil
+	return stored, nil
+}
+
+// pendingImports returns the plan's records the store does not hold yet, and the
+// sources carried by the stored records of the rows it does hold: the earlier
+// records of this import.
+func pendingImports(plan debtImportPlan, stored map[string][]localdebt.SourceReport) (pending []localdebt.Record, earlier []localdebt.SourceReport) {
+	for _, row := range plan.Imported {
+		srcs, have := stored[importKey(row.Record)]
+		if !have {
+			pending = append(pending, row.Record)
+			continue
+		}
+		earlier = append(earlier, srcs...)
+	}
+	return pending, earlier
+}
+
+// retrySource is the source the pending rows of an import are written with,
+// given source, the one this run reads, and earlier, the sources on the
+// import's records already in the store. With no earlier record, or earlier
+// records that agree with this run, it is source. When the staged move the
+// earlier records were read from is gone (this run reads no commit) and they
+// all carry one source with a commit, it is that stored source. Any other
+// disagreement would leave the import with two sources, so it is refused.
+func retrySource(source localdebt.SourceReport, earlier []localdebt.SourceReport) (localdebt.SourceReport, error) {
+	var distinct []localdebt.SourceReport
+	for _, src := range earlier {
+		if !slices.Contains(distinct, src) {
+			distinct = append(distinct, src)
+		}
+	}
+	switch {
+	case len(distinct) == 0:
+		return source, nil
+	case len(distinct) > 1:
+		names := make([]string, len(distinct))
+		for i, src := range distinct {
+			names[i] = describeImportSource(src)
+		}
+		slices.Sort(names)
+		return localdebt.SourceReport{}, fmt.Errorf("atcr debt import: refusing to mix sources: the %d records already in the store from this table carry %d different sources (%s), so the rest cannot be written with one of them",
+			len(earlier), len(distinct), strings.Join(names, "; "))
+	}
+	stored := distinct[0]
+	if stored == source {
+		return source, nil
+	}
+	if source.Commit == "" && stored.Commit != "" {
+		return stored, nil
+	}
+	return localdebt.SourceReport{}, fmt.Errorf("atcr debt import: refusing to mix sources: the %d records already in the store from this table name it as %s, and this run reads it as %s",
+		len(earlier), describeImportSource(stored), describeImportSource(source))
+}
+
+// describeImportSource names a source in a message: its path, and its commit or
+// "with no commit".
+func describeImportSource(src localdebt.SourceReport) string {
+	path := stripTerminalDrivers(src.Path)
+	if src.Commit == "" {
+		return path + " with no commit"
+	}
+	return path + " at commit " + stripTerminalDrivers(src.Commit)
 }
 
 // writeDebtImportAXI is the agent-path result: read, imported, merged,
