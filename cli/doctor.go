@@ -392,8 +392,9 @@ func runDoctor(cmd *cobra.Command, _ []string) error {
 // verdict; a failing endpoint's help[] points at the human view (the HINT
 // column carries the fix) and --json (the full report). The extra per-endpoint
 // fields and the advisory persona/response_format/thinking warnings stay behind
-// those flags. An empty roster never reaches here — LoadProjectConfig refuses it
-// first (exit 2) — so the list is always populated; EmptyHelp is a safeguard.
+// those flags; a model warning adds one help[] line with its fix. An empty
+// roster never reaches here — LoadProjectConfig refuses it first (exit 2) — so
+// the list is always populated; EmptyHelp is a safeguard.
 func doctorAXIResult(rep *doctor.Report) axiResult {
 	items := make([]toon.Object, 0, len(rep.Agents))
 	for _, a := range rep.Agents {
@@ -409,10 +410,20 @@ func doctorAXIResult(rep *doctor.Report) axiResult {
 		Items:     items,
 		EmptyHelp: "atcr init",
 	}
+	// A model warning is one help[] line with the fix, never the list (that
+	// stays behind --json). renderSuggestions takes no Report, so the line is
+	// added here, ahead of the next steps. It leaves ok and the exit code alone.
+	switch n := len(rep.ModelWarnings); {
+	case n == 1:
+		w := rep.ModelWarnings[0]
+		r.Help = append(r.Help, fmt.Sprintf("model `%s` is not in /models; fix: %s", w.Model, w.Fix))
+	case n > 1:
+		r.Help = append(r.Help, fmt.Sprintf("%d model ids are not in /models; run `atcr doctor --human` for the fix to each", n))
+	}
 	if rep.ExitCode != 0 {
-		r.Help = renderSuggestions(suggestDoctorFailed, invocation{})
+		r.Help = append(r.Help, renderSuggestions(suggestDoctorFailed, invocation{})...)
 	} else {
-		r.Help = renderSuggestions(suggestDoctor, invocation{})
+		r.Help = append(r.Help, renderSuggestions(suggestDoctor, invocation{})...)
 	}
 	return r
 }

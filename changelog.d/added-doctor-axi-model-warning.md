@@ -1,0 +1,1 @@
+- `atcr doctor` on the agent path (AXI) now prints one `help[]` line with the fix when a configured Synthetic model id is not on the live `/models` list: the `model:` line to edit and the id to set, or `atcr quickstart --force`. The warnings list itself stays behind `--json`, and the exit code is unchanged. (epic 175.1)
