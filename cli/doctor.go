@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"github.com/samestrin/atcr/internal/doctor"
 	"github.com/samestrin/atcr/internal/llmclient"
 	"github.com/samestrin/atcr/internal/payload"
+	"github.com/samestrin/atcr/internal/quickstart"
 	"github.com/samestrin/atcr/internal/registry"
 	"github.com/spf13/cobra"
 	toon "github.com/toon-format/toon-go"
@@ -27,7 +29,11 @@ func newDoctorCmd() *cobra.Command {
 			"probes separately — and\n" +
 			"invoke each one once with a trivial nonce prompt. Reports a per-agent table\n" +
 			"(or --json) and exits 0 when every agent has a working invocation path, 1\n" +
-			"when any agent has none, and 2 for usage/configuration errors.",
+			"when any agent has none, and 2 for usage/configuration errors.\n\n" +
+			"For agents on the Synthetic base_url it also fetches <base_url>/models once\n" +
+			"and warns when a configured model id is not listed, naming the model the\n" +
+			"endpoint served or the newest id of its family. The warning never changes\n" +
+			"the exit code.",
 		Args: usageArgs(cobra.NoArgs),
 		RunE: runDoctor,
 	}
@@ -47,6 +53,22 @@ func newDoctorCmd() *cobra.Command {
 	cmd.Flags().Bool("json", false, "emit machine-readable JSON to stdout instead of the table")
 	cmd.Flags().StringSlice("agents", nil, "subset of listed agents to test (comma-separated or repeated; default: all)")
 	return cmd
+}
+
+// doctorModelsCheck builds the /models check from the embedded quickstart
+// manifest. A variable so tests can point the Synthetic base_url at a fake.
+var doctorModelsCheck = func() (doctor.ModelsCheck, error) {
+	m, err := quickstart.LoadManifest()
+	if err != nil {
+		return doctor.ModelsCheck{}, err
+	}
+	return doctor.ModelsCheck{
+		BaseURL:  m.Provider.BaseURL,
+		Families: m.Families,
+		Fetch: func(ctx context.Context, baseURL, apiKey string) ([]byte, error) {
+			return quickstart.FetchModels(ctx, nil, baseURL, apiKey)
+		},
+	}, nil
 }
 
 // runDoctor loads config, resolves targets, probes them, and renders the
@@ -119,6 +141,14 @@ func runDoctor(cmd *cobra.Command, _ []string) error {
 		Timeout:      time.Duration(timeoutSecs) * time.Second,
 		Nonce:        nonce,
 	})
+
+	// Model ids the Synthetic endpoint no longer lists. Advisory: the probe above
+	// already decided whether the agent works, so the exit code is unchanged.
+	if mc, err := doctorModelsCheck(); err != nil {
+		rep.ModelNotes = append(rep.ModelNotes, "the model check was skipped: "+err.Error())
+	} else {
+		doctor.CheckModels(cmd.Context(), res, rep, mc)
+	}
 
 	// Panel-composition warning: the built-in class guard walks embedded built-ins
 	// only (community personas are a deliberate Out-of-Scope exclusion), so an
@@ -294,6 +324,12 @@ func runDoctor(cmd *cobra.Command, _ []string) error {
 					"the probe reached no verdict, so nothing is known about the declaration "+
 					"either way; re-run doctor to retry: %s\n",
 				strings.Join(thinkingUnverified, ", "))
+		}
+		for _, w := range rep.ModelWarnings {
+			_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "doctor: WARNING — model not in /models: %s\n", w.Message)
+		}
+		for _, n := range rep.ModelNotes {
+			_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "doctor: note — %s\n", n)
 		}
 		// A DISTINCT line, not folded into the warning above. These agents were not
 		// found to lack the rule — their prompt could not be read at all, so no

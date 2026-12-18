@@ -21,12 +21,16 @@ func RenderJSON(w io.Writer, rep *Report) error {
 		PersonaResolutionErrors []string       `json:"persona_resolution_errors,omitempty"`
 		StalePersonas           []StalePersona `json:"stale_personas,omitempty"`
 		PersonaStampDamaged     bool           `json:"persona_stamp_damaged,omitempty"`
+		ModelWarnings           []ModelWarning `json:"model_warnings,omitempty"`
+		ModelNotes              []string       `json:"model_notes,omitempty"`
 	}{
 		Agents:                  rep.Agents,
 		PredicateRuleGaps:       rep.PredicateRuleGaps,
 		PersonaResolutionErrors: rep.PersonaResolutionErrors,
 		StalePersonas:           rep.StalePersonas,
 		PersonaStampDamaged:     rep.PersonaStampDamaged,
+		ModelWarnings:           rep.ModelWarnings,
+		ModelNotes:              rep.ModelNotes,
 	}
 	if out.Agents == nil {
 		out.Agents = []AgentResult{}
