@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"unicode"
 
 	"github.com/samestrin/atcr/internal/quickstart"
 	"github.com/samestrin/atcr/internal/registry"
@@ -42,8 +43,9 @@ type ModelWarning struct {
 	// Message is the human warning: the agents, the id, the replacement when
 	// one is known, and the fix.
 	Message string `json:"message"`
-	// Fix is Message's fix clause alone, for the AXI help[] line. --json keeps
-	// carrying it inside Message only.
+	// Fix is Message's fix clause alone, for the AXI help[] line, with the
+	// provider-controlled values cleaned and capped (sanitizeAXIToken). --json
+	// keeps carrying the raw clause inside Message only.
 	Fix string `json:"-"`
 }
 
@@ -199,14 +201,49 @@ func modelWarningMessage(w ModelWarning, tier string) (message, fix string) {
 		named = w.Pick
 		fmt.Fprintf(&b, "; newest %s on /models is `%s`", w.Family, named)
 	}
+	// Message keeps the raw values the human path always printed; fix feeds
+	// the AXI help[] line an agent follows, so its provider-controlled values
+	// are cleaned and capped. For clean ids the two clauses are the same bytes.
+	b.WriteString(". Fix: " + fixClause(file, named, w.BaseURL, quickstartFix))
+	return b.String(), fixClause(file, sanitizeAXIToken(named), sanitizeAXIToken(w.BaseURL), quickstartFix)
+}
+
+// fixClause words the fix: set the model line to named, or, with none, to an id
+// listed at baseURL's /models; plus the quickstart rerun where it applies.
+func fixClause(file, named, baseURL string, quickstartFix bool) string {
+	var fix string
 	if named == "" {
-		fix = fmt.Sprintf("edit the `model:` line in %s to an id listed at %s/models", file, w.BaseURL)
+		fix = fmt.Sprintf("edit the `model:` line in %s to an id listed at %s/models", file, baseURL)
 	} else {
 		fix = fmt.Sprintf("edit the `model:` line in %s to `%s`", file, named)
 	}
 	if quickstartFix {
 		fix += ", or rerun `atcr quickstart --force`"
 	}
-	b.WriteString(". Fix: " + fix)
-	return b.String(), fix
+	return fix
+}
+
+// axiTokenMax caps one provider-controlled value in the AXI fix line, in runes.
+const axiTokenMax = 128
+
+// sanitizeAXIToken makes a provider-controlled value safe to embed in the AXI
+// fix line: whitespace runs (newlines included) collapse to one space, control
+// and format characters (escapes, bidi overrides, zero-width) and backticks
+// (which could close the code span and fake a command) are dropped, and a value
+// over axiTokenMax runes is cut with a trailing "…" so the cut is visible.
+func sanitizeAXIToken(s string) string {
+	s = strings.Map(func(r rune) rune {
+		switch {
+		case unicode.IsSpace(r):
+			return ' '
+		case r == '`', unicode.IsControl(r), unicode.Is(unicode.Cf, r):
+			return -1
+		}
+		return r
+	}, s)
+	s = strings.Join(strings.Fields(s), " ")
+	if r := []rune(s); len(r) > axiTokenMax {
+		s = string(r[:axiTokenMax-1]) + "…"
+	}
+	return s
 }
