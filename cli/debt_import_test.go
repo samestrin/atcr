@@ -649,11 +649,17 @@ func TestDebtImport_UnexpectedGitErrorWarns(t *testing.T) {
 			setup: func(t *testing.T) {
 				// git's own test switch makes the repository look owned by
 				// someone else, as a checkout made by another user does.
-				// The production runner is used: a fixture command pins GIT_DIR,
-				// which skips git's ownership check.
-				real := gitexec.CommandContextFn
+				// A pinned GIT_DIR skips git's ownership check, so the fixture
+				// command drops its pin and finds the repository from its working
+				// directory; the fixture's GIT_CEILING_DIRECTORIES keeps that
+				// search inside the fixture.
+				wd, err := os.Getwd()
+				require.NoError(t, err)
 				stubImportGit(t, "--literal-pathspecs", func(ctx context.Context, arg []string) *exec.Cmd {
-					cmd := real(ctx, arg...)
+					cmd := gitexec.FixtureCommandContext(ctx, wd, arg...)
+					cmd.Env = slices.DeleteFunc(cmd.Env, func(kv string) bool {
+						return strings.HasPrefix(kv, "GIT_DIR=") || strings.HasPrefix(kv, "GIT_WORK_TREE=")
+					})
 					cmd.Env = append(cmd.Env, "GIT_TEST_ASSUME_DIFFERENT_OWNER=1")
 					return cmd
 				})
