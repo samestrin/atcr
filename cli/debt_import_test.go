@@ -605,6 +605,157 @@ func TestDebtImport_RerunAcrossTheRenameCommitChangesNothing(t *testing.T) {
 	}
 }
 
+// failImportAppendAfter makes the import's appends fail once n records are
+// written, as a run interrupted part way through leaves the store.
+func failImportAppendAfter(t *testing.T, n int) {
+	t.Helper()
+	stub := importAppend
+	written := 0
+	importAppend = func(dir string, rec localdebt.Record) error {
+		if written == n {
+			return fmt.Errorf("disk full")
+		}
+		written++
+		return localdebt.Append(dir, rec)
+	}
+	t.Cleanup(func() { importAppend = stub })
+}
+
+// sourceKey is the part of a source_report that names where a row was read
+// from: its path and commit.
+func sourceKey(src localdebt.SourceReport) string { return src.Path + "@" + src.Commit }
+
+// TestDebtImport_RetryAfterTheMoveCommitReusesTheStoredSource: the first run
+// imports from a staged move and stops part way; the move is committed; the
+// retry finds no staged move, so it would name the README as given with no
+// commit. It finishes the pending rows with the source the first run's records
+// carry instead, so the import holds one source.
+func TestDebtImport_RetryAfterTheMoveCommitReusesTheStoredSource(t *testing.T) {
+	for _, layout := range []string{"shards", "events"} {
+		t.Run(layout, func(t *testing.T) {
+			importRepo(t)
+			runFixtureGit(t, ".", "mv", "docs/td/README.md", "docs/td/README.import.md")
+			head := fixtureHead(t)
+			dir := filepath.Join(t.TempDir(), "debt")
+			if layout == "events" {
+				require.NoError(t, localdebt.EnableEventLayout(dir))
+			}
+			restore := importAppend
+			failImportAppendAfter(t, 2)
+			out, err := runDebt(t, "import", "docs/td/README.import.md", "--store", dir)
+			require.ErrorContains(t, err, "wrote 2 of 5 records", out)
+			require.Len(t, importedSources(t, dir), 2)
+			importAppend = restore
+
+			runFixtureGit(t, ".", "commit", "-q", "-m", "move the list")
+			out, err = runDebt(t, "import", "docs/td/README.import.md", "--store", dir)
+			require.NoError(t, err, out)
+			assert.Contains(t, out, "wrote 3 records (2 already in the store)")
+			srcs := importedSources(t, dir)
+			require.Len(t, srcs, 5)
+			for _, src := range srcs {
+				assert.Equal(t, "docs/td/README.md", src.Path)
+				assert.Equal(t, head, src.Commit)
+			}
+		})
+	}
+}
+
+// TestDebtImport_RetryRefusesToMixSources: when the records already in the
+// store disagree with the source a retry would write, and that source cannot be
+// taken from them, the retry refuses before its first append and names the
+// cause. The store is unchanged.
+func TestDebtImport_RetryRefusesToMixSources(t *testing.T) {
+	cases := map[string]struct {
+		// setup leaves a partial import in dir and returns the README to retry.
+		setup func(t *testing.T, dir string) string
+		want  string
+	}{
+		"stored records carry two sources": {
+			setup: func(t *testing.T, dir string) string {
+				importRepo(t)
+				runFixtureGit(t, ".", "mv", "docs/td/README.md", "docs/td/README.import.md")
+				failImportAppendAfter(t, 2)
+				_, err := runDebt(t, "import", "docs/td/README.import.md", "--store", dir)
+				require.Error(t, err)
+				// A third row written with another source, as a build from before
+				// this check could leave it.
+				runFixtureGit(t, ".", "commit", "-q", "-m", "move the list")
+				items, err := localdebt.ParseTDItems(strings.NewReader(importREADME))
+				require.NoError(t, err)
+				plan, err := planDebtImport(items, localdebt.SourceReport{Path: "docs/td/README.import.md"})
+				require.NoError(t, err)
+				require.NoError(t, localdebt.Append(dir, plan.Imported[2].Record))
+				return "docs/td/README.import.md"
+			},
+			want: "2 different sources",
+		},
+		"stored records carry no commit and this run reads a staged move": {
+			setup: func(t *testing.T, dir string) string {
+				importRepo(t)
+				failImportAppendAfter(t, 2)
+				_, err := runDebt(t, "import", "docs/td/README.md", "--store", dir)
+				require.Error(t, err)
+				runFixtureGit(t, ".", "mv", "docs/td/README.md", "docs/td/README.import.md")
+				return "docs/td/README.import.md"
+			},
+			want: "docs/td/README.md with no commit",
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), "debt")
+			readme := tc.setup(t, dir)
+			before := storeSnapshot(t, dir)
+			beforeSrcs := map[string]bool{}
+			for _, src := range importedSources(t, dir) {
+				beforeSrcs[sourceKey(src)] = true
+			}
+			calls := 0
+			stub := importAppend
+			importAppend = func(dir string, rec localdebt.Record) error {
+				calls++
+				return localdebt.Append(dir, rec)
+			}
+			t.Cleanup(func() { importAppend = stub })
+
+			for _, dry := range []bool{true, false} {
+				args := []string{"import", readme, "--store", dir}
+				if dry {
+					args = append(args, "--dry-run")
+				}
+				out, err := runDebt(t, args...)
+				require.Error(t, err, out)
+				assert.Contains(t, err.Error(), "refusing to mix sources")
+				assert.Contains(t, err.Error(), tc.want)
+			}
+			assert.Zero(t, calls, "a refused import appends nothing")
+			assert.Equal(t, before, storeSnapshot(t, dir), "a refused import changes no file")
+			for _, src := range importedSources(t, dir) {
+				assert.True(t, beforeSrcs[sourceKey(src)], "no new source %s", sourceKey(src))
+			}
+		})
+	}
+}
+
+// TestDebtImport_ImportKeyIgnoresPathAndCommit pins importKey: the same record
+// read from another path or commit is the same import.
+func TestDebtImport_ImportKeyIgnoresPathAndCommit(t *testing.T) {
+	items, err := localdebt.ParseTDItems(strings.NewReader(importREADME))
+	require.NoError(t, err)
+	a, err := planDebtImport(items, localdebt.SourceReport{Path: "docs/td/README.md", Commit: "abc"})
+	require.NoError(t, err)
+	b, err := planDebtImport(items, localdebt.SourceReport{Path: "README.import.md"})
+	require.NoError(t, err)
+	require.Len(t, b.Imported, len(a.Imported))
+	for i := range a.Imported {
+		assert.Equal(t, importKey(a.Imported[i].Record), importKey(b.Imported[i].Record))
+	}
+	other := a.Imported[0].Record
+	other.Problem += " changed"
+	assert.NotEqual(t, importKey(a.Imported[0].Record), importKey(other))
+}
+
 // runDebtImportCtx runs `atcr debt import` under ctx, returning stdout and
 // stderr apart so a test can tell a warning from the report.
 func runDebtImportCtx(t *testing.T, ctx context.Context, args ...string) (stdout, stderr string, err error) {

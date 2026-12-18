@@ -33,6 +33,10 @@ var importSectionDate = regexp.MustCompile(`^###\s+\[([^\]]+)\]`)
 // form a few older sections carry ("September 17, 2026").
 var importDateLayouts = []string{"2006-01-02", "January 2, 2006"}
 
+// importAppend writes one imported record; a test replaces it to stop a run
+// part way through.
+var importAppend = localdebt.Append
+
 func newDebtImportCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "import <README>",
@@ -113,7 +117,7 @@ func runDebtImport(cmd *cobra.Command, args []string) error {
 	written := 0
 	if !dryRun {
 		for _, rec := range pending {
-			if err := localdebt.Append(dir, rec); err != nil {
+			if err := importAppend(dir, rec); err != nil {
 				return fmt.Errorf("atcr debt import: wrote %d of %d records: %w", written, len(pending), err)
 			}
 			written++
