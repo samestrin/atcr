@@ -540,6 +540,11 @@ func TestDebtImport_NoStagedRenameOmitsCommit(t *testing.T) {
 			runFixtureGit(t, ".", "add", "README.import.md")
 			return "README.import.md"
 		},
+		"untracked README in a repository": func(t *testing.T) string {
+			importRepo(t)
+			require.NoError(t, os.WriteFile("docs/td/README.import.md", []byte(importREADME), 0o644))
+			return "docs/td/README.import.md"
+		},
 		"not a git repository": func(t *testing.T) string {
 			isolate(t)
 			require.NoError(t, os.WriteFile("README.import.md", []byte(importREADME), 0o644))
@@ -679,6 +684,16 @@ func TestDebtImport_UnexpectedGitErrorWarns(t *testing.T) {
 				})
 			},
 			want: "bad object HEAD",
+		},
+		"HEAD commit missing": {
+			// The ref still names a commit, but its object is gone. git's
+			// quiet HEAD^{commit} read exits 1 with no message, as for a
+			// repository with no commit yet; this one must still warn.
+			setup: func(t *testing.T) {
+				head := fixtureHead(t)
+				require.NoError(t, os.Remove(filepath.Join(".git", "objects", head[:2], head[2:])))
+			},
+			want: "cannot be read",
 		},
 		"index diff fails": {
 			setup: func(t *testing.T) {
