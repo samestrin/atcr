@@ -1,0 +1,1 @@
+- `atcr doctor` no longer warns that every Synthetic agent's model is missing when `/models` briefly returns an empty list; it adds one note that the ids were not checked instead, and the exit code does not change. (EST-12801)

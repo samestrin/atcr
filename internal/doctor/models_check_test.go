@@ -135,6 +135,20 @@ func TestCheckModels_RejectedBodyGivesANoteAndNoWarning(t *testing.T) {
 	assert.Contains(t, rep.ModelNotes[0], srv.URL+"/models")
 }
 
+func TestCheckModels_EmptyListGivesANoteAndNoWarning(t *testing.T) {
+	srv, _, _ := modelsServer(t, 200, `{"data":[]}`)
+	res := resolveModels(t, srv.URL, map[string]string{"a": "hf:other/Unknown-1", "b": "hf:zai-org/GLM-4"})
+	rep := reportFor(res, nil)
+	rep.ExitCode = 3
+	CheckModels(context.Background(), res, rep, checkFor(srv.URL))
+
+	assert.Empty(t, rep.ModelWarnings, "an empty /models list proves no id absent")
+	require.Len(t, rep.ModelNotes, 1)
+	assert.Contains(t, rep.ModelNotes[0], srv.URL+"/models")
+	assert.Contains(t, rep.ModelNotes[0], "empty")
+	assert.Equal(t, 3, rep.ExitCode)
+}
+
 func TestCheckModels_AbsentIDNamesTheServedModel(t *testing.T) {
 	srv, _, _ := modelsServer(t, 200, modelsBody)
 	res := resolveModels(t, srv.URL, map[string]string{"a": "hf:zai-org/GLM-4"})
