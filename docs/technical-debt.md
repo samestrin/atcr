@@ -723,8 +723,10 @@ convert` to finish it), so stdout stays one JSON or TOON document.
 With `--axi`, each item row (in `items`, a group's `items` and `ungrouped`)
 carries four fields by default: `id`, `severity`, `file:line` and `problem`.
 A `debt group` row defaults to `theme`, `path_pattern`, `count` and
-`total_minutes` (its `items` always follow), and a `debt clean` `by_severity`
-row to `severity`, `open`, `deferred` and `unreproducible`. `--fields` names the
+`total_minutes`, after its `items`: each group's `items[N]{...}` header comes
+first, on the group's `- ` line, which is the layout the stock TOON decoder
+(`toon-go`, and `goaxi.Decode` over it) reads back. A `debt clean` `by_severity`
+row defaults to `severity`, `open`, `deferred` and `unreproducible`. `--fields` names the
 columns you want, in your order (`--fields id,est_minutes,fix`); the group and
 by_severity columns are named with their key (`--fields
 groups.theme,groups.frontend`, `--fields by_severity.resolved`), and a row kind
