@@ -88,11 +88,9 @@ func runReport(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	// --full restores the cells standard AXI cuts; no other format cuts them that
-	// way, so elsewhere it is refused like --fields rather than silently ignored.
-	full := boolFlag(cmd, "full")
-	if full && !standardAXI {
-		return usageError(errors.New("--full applies only to standard AXI output, not human, JSON or legacy pipe output"))
+	full, err := fullFlag(cmd, standardAXI, "--full applies only to standard AXI output, not human, JSON or legacy pipe output")
+	if err != nil {
+		return err
 	}
 
 	// Validate --output (when set) before any rendering: resolve it to an

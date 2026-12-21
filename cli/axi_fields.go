@@ -31,6 +31,19 @@ func fieldsFlag(cmd *cobra.Command, valid []string, standardAXI bool) (report.Fi
 	return f, nil
 }
 
+// fullFlag reads --full, which restores the cells AXI output cuts at 500
+// characters. No other output cuts them that way, so off standard AXI it is a
+// usage error (exit 2) rather than a flag that silently does nothing, as
+// fieldsFlag refuses --fields. refusal is the command's own message. Call it
+// after fieldsFlag, so a command that gets both flags off AXI names --fields.
+func fullFlag(cmd *cobra.Command, standardAXI bool, refusal string) (bool, error) {
+	full := boolFlag(cmd, "full")
+	if full && !standardAXI {
+		return false, usageError(errors.New(refusal))
+	}
+	return full, nil
+}
+
 // axiListColumns is the --fields contract of one AXI list (epic 165.1.1 fix
 // AC5-E2, axi.md Principle 2): all is every column the rows carried before the
 // default, in that order; defaults is the three-or-four-field default; extra
