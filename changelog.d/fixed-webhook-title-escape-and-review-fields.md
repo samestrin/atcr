@@ -1,0 +1,2 @@
+- Review summaries that `atcr webhook` posts as PR comments no longer turn an email address inside an untrusted finding title into a live GitHub email link, and `GH-<digits>` and `www.` are now neutralized only where a word starts, so titles containing text like `xgh-12` pass through unchanged. (epic 180)
+- `atcr review --dry-run` now validates `--fields` before the dry-run short-circuit, so an unknown field name is a usage error (exit 2) on a dry run too and costs no fan-out. (epic 180)
