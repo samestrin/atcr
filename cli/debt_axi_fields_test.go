@@ -209,7 +209,9 @@ func TestDebtValidateFields_UnknownAndOffAXI(t *testing.T) {
 // TestDebtFields_RendererRejectsForeignSelection pins each renderer's own
 // guard, as TestAXIFields_RendererRejectsForeignSelection does for the
 // findings renderer: a selection parsed for another row kind is an
-// *UnknownFieldError, and nothing is written.
+// *UnknownFieldError, and nothing is written. Clean and group resolve their
+// columns before rendering (epic 180 T3), so their guard is the resolver; group
+// items and ungrouped share one resolved item list.
 func TestDebtFields_RendererRejectsForeignSelection(t *testing.T) {
 	parse := func(spec string, valid []string) report.Fields {
 		f, err := report.ParseFields(spec, valid)
@@ -230,20 +232,21 @@ func TestDebtFields_RendererRejectsForeignSelection(t *testing.T) {
 		{"filter items", func(w *bytes.Buffer) error {
 			return renderDebtFilterAXI(w, debtFilterDoc{Items: item}, validateSel, false, nil)
 		}},
-		{"clean items", func(w *bytes.Buffer) error {
-			return renderDebtCleanAXI(w, debtCleanDoc{Items: item}, validateSel, false, nil)
+		{"clean items", func(*bytes.Buffer) error {
+			_, err := resolveDebtCleanColumns(validateSel)
+			return err
 		}},
-		{"clean by_severity", func(w *bytes.Buffer) error {
-			return renderDebtCleanAXI(w, debtCleanDoc{Items: item}, parse("by_severity.problem", scopedItems("by_severity")), false, nil)
+		{"clean by_severity", func(*bytes.Buffer) error {
+			_, err := resolveDebtCleanColumns(parse("by_severity.problem", scopedItems("by_severity")))
+			return err
 		}},
-		{"group rows", func(w *bytes.Buffer) error {
-			return renderDebtGroupAXI(w, debtGroupDoc{}, parse("groups.problem", scopedItems("groups")), false, nil)
+		{"group rows", func(*bytes.Buffer) error {
+			_, err := resolveDebtGroupColumns(parse("groups.problem", scopedItems("groups")))
+			return err
 		}},
-		{"group items", func(w *bytes.Buffer) error {
-			return renderDebtGroupAXI(w, debtGroupDoc{Groups: []debtGroup{{Theme: "t", Items: item}}}, validateSel, false, nil)
-		}},
-		{"group ungrouped", func(w *bytes.Buffer) error {
-			return renderDebtGroupAXI(w, debtGroupDoc{Ungrouped: item}, validateSel, false, nil)
+		{"group items", func(*bytes.Buffer) error {
+			_, err := resolveDebtGroupColumns(validateSel)
+			return err
 		}},
 		{"validate items", func(w *bytes.Buffer) error {
 			return renderDebtValidateAXI(w, debtValidateDoc{}, itemSel, nil)
@@ -257,4 +260,47 @@ func TestDebtFields_RendererRejectsForeignSelection(t *testing.T) {
 			assert.Empty(t, b.String(), "nothing is written on a selection error")
 		})
 	}
+}
+
+// TestDebtCleanGroupColumns_ResolvedOnce pins epic 180 T3: debt clean and
+// debt group resolve every column list from --fields once, after flag parsing,
+// and their renderers take the resolved lists, so no row re-resolves them.
+func TestDebtCleanGroupColumns_ResolvedOnce(t *testing.T) {
+	parse := func(spec string, valid []string) report.Fields {
+		f, err := report.ParseFields(spec, valid)
+		require.NoError(t, err)
+		return f
+	}
+	cases := []struct {
+		name   string
+		fields report.Fields
+		clean  debtCleanColumns
+		group  debtGroupColumns
+	}{
+		{name: "default", fields: report.Fields{},
+			clean: debtCleanColumns{items: debtItemFieldsDefault, bySeverity: debtCleanSeverityFieldsDefault},
+			group: debtGroupColumns{items: debtItemFieldsDefault, groups: debtGroupFieldsDefault}},
+		{name: "all", fields: parse(report.FieldsAllKeyword, debtItemFieldsValid),
+			clean: debtCleanColumns{items: debtItemFieldsAll, bySeverity: debtCleanSeverityFieldsAll},
+			group: debtGroupColumns{items: debtItemFieldsAll, groups: debtGroupFieldsAll}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			clean, err := resolveDebtCleanColumns(tc.fields)
+			require.NoError(t, err)
+			assert.Equal(t, tc.clean, clean)
+			group, err := resolveDebtGroupColumns(tc.fields)
+			require.NoError(t, err)
+			assert.Equal(t, tc.group, group)
+		})
+	}
+
+	t.Run("scoped and item names split in caller order", func(t *testing.T) {
+		clean, err := resolveDebtCleanColumns(parse("fix,by_severity.open,id,by_severity.severity", debtCleanFieldsValid))
+		require.NoError(t, err)
+		assert.Equal(t, debtCleanColumns{items: []string{"fix", "id"}, bySeverity: []string{"open", "severity"}}, clean)
+		group, err := resolveDebtGroupColumns(parse("groups.count,file:line,groups.theme", debtGroupFieldsValid))
+		require.NoError(t, err)
+		assert.Equal(t, debtGroupColumns{items: []string{"file:line"}, groups: []string{"count", "theme"}}, group)
+	})
 }
