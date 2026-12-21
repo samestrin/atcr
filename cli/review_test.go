@@ -1542,3 +1542,33 @@ func TestReviewAutoFixExit_UsageLineFailureMarkerWithAgents(t *testing.T) {
 	require.Contains(t, lastLine(buf.String()), "auto-fix: token usage unavailable")
 	require.NotContains(t, buf.String(), webhook.AutoFixUsagePrefix)
 }
+
+// --fields is validated before the --dry-run short-circuit (row
+// 5878ae24da254830): a typo exits 2 with the --fields error on a dry run too,
+// instead of being caught only on a real review.
+func TestReviewDryRun_ValidatesFields(t *testing.T) {
+	isolate(t)
+
+	_, _, code, err := runRootPreview(t, "review", "--dry-run", "--axi", "--fields", "bogus")
+	require.Equal(t, 2, code, "an unknown --fields name must be a usage error under --dry-run")
+	assert.Contains(t, errText(err), `unknown field "bogus" in --fields`)
+
+	_, _, code, err = runRootPreview(t, "review", "--dry-run", "--fields", "bogus")
+	require.Equal(t, 2, code, "--fields off standard AXI must be refused under --dry-run")
+	assert.Contains(t, errText(err), "--fields applies only to standard AXI output")
+}
+
+// A valid --fields does not change the --dry-run render: the preview is the
+// same bytes with or without it.
+func TestReviewDryRun_ValidFieldsUnchanged(t *testing.T) {
+	isolate(t)
+	seedQualityRecord(t, "bruce", "claude-sonnet-4-6", "wontfix", "a.go")
+
+	plain, _, code, err := runRootPreview(t, "review", "--dry-run", "--axi")
+	require.NoError(t, err)
+	require.Equal(t, 0, code)
+	withFields, _, code, err := runRootPreview(t, "review", "--dry-run", "--axi", "--fields", "all")
+	require.NoError(t, err)
+	require.Equal(t, 0, code)
+	assert.Equal(t, plain, withFields, "a valid --fields must leave the --dry-run render unchanged")
+}
