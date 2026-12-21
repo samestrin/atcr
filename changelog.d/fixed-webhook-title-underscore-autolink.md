@@ -1,0 +1,1 @@
+- Review summaries that `atcr webhook` posts as PR comments again neutralize `www.` and `GH-<digits>` right after an underscore in an untrusted finding title, so a title like `allow_www.evil.example` no longer renders as a live link. (epic 180)

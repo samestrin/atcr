@@ -395,6 +395,10 @@ func TestGitHubEscape_NeutralizesMentionsAndIssueRefs(t *testing.T) {
 		"9www.x":            "9www.x",
 		"gh-":               "gh-",
 		"www":               "www",
+		"x_www.evil.x":      `x\_www` + zwsp + ".evil.x",
+		"_www.x":            `\_www` + zwsp + ".x",
+		"x_GH-12":           `x\_GH-` + zwsp + "12",
+		"_GH-12":            `\_GH-` + zwsp + "12",
 	}
 	for in, want := range cases {
 		assert.Equal(t, want, githubFormat.escapeTitle(in), "input %q", in)
