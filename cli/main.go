@@ -523,14 +523,14 @@ func newRootCmd(resolveClient func(usageOverride string) (client *telemetry.Clie
 			// the flag at each stdout call site (AC 01-04). Only commands with an AXI
 			// mode (hasAXIMode) get it; every other command is unaffected.
 			// Resolve the legacy-pipe choice ONCE, at this single flag-parse point,
-			// for every command that can consume it: AXI surfaces (flag or env) and
-			// report's --format pipe (env). Non-consuming commands skip the env read
+			// for every command that can consume it: AXI surfaces (flag or env), report
+			// among them via axiDefaultAnnotation. Non-consuming commands skip the env read
 			// so an invalid ATCR_LEGACY_PIPE value does not warn on unrelated surfaces.
 			// Consumers read the resolved choice via legacyPipeFromContext — report
 			// included — so the resolution rule lives in exactly one place.
 			legacyFlag := false
 			legacy := false
-			if hasAXIMode(cmd) || cmd.Name() == "report" {
+			if hasAXIMode(cmd) {
 				if cmd.Flags().Lookup("legacy-pipe") != nil {
 					legacyFlag, _ = cmd.Flags().GetBool("legacy-pipe")
 				}
