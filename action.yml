@@ -103,6 +103,8 @@ runs:
       env:
         OPENROUTER_API_KEY: ${{ inputs.openrouter-api-key }}
         ATCR_BIN: ${{ github.action_path }}/bin/atcr
+        # The job log is read by people: print the human summary, not TOON.
+        ATCR_FORMAT: text
         BASE_REF_INPUT: ${{ inputs.base-ref }}
         PR_BASE_REF: ${{ github.base_ref }}
       run: |
@@ -121,6 +123,7 @@ runs:
       working-directory: ${{ github.workspace }}
       env:
         ATCR_BIN: ${{ github.action_path }}/bin/atcr
+        ATCR_FORMAT: text
       run: |
         "$ATCR_BIN" reconcile
 
