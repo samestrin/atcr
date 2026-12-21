@@ -119,8 +119,8 @@ func newReviewCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "review",
 		Short: "Fan a code change out to the reviewer pool",
-		// --dry-run short-circuits at the very top of runReview (see the comment
-		// there), above the --resume/--force mutual-exclusion check and the
+		// --dry-run short-circuits near the top of runReview, after only the
+		// --preview-url and --fields checks (see the comment there), above the --resume/--force mutual-exclusion check and the
 		// --auto-fix handling — document that silent precedence here, in the
 		// command's Long help, since the flag's own usage string lives in the
 		// shared addQualitySignalFlags registration.
@@ -429,19 +429,26 @@ func runReview(cmd *cobra.Command, _ []string) (err error) {
 	// range-flag PreRunE still validates flag combinations before RunE, but does no
 	// I/O, network, gate, or credential access.) Its output is the marshal of the
 	// shared buildQualitySignalPayload, identical to what a real send would transmit.
-	if handled, perr := maybePreviewQualitySignal(cmd); handled {
-		return perr
-	}
-
 	// --axi gates every human-oriented stdout write below behind a single mode
 	// value propagated by the root PersistentPreRunE (AC 01-03). Read once here,
-	// immediately after the --dry-run short-circuit; the auto-fix guard below and
-	// every later write site consult axiMode rather than re-reading the context.
+	// before the --dry-run short-circuit so --fields can be checked against it;
+	// the auto-fix guard below and every later write site consult axiMode rather
+	// than re-reading the context.
 	axiMode := axiFromContext(cmd.Context())
 	// Snapshot the resolved legacy-pipe choice once, like axiMode, so the
 	// summary renderer reads one local rather than re-reading the wrapped
 	// context at each call site (TD: cli/review_summary.go:103).
 	legacyMode := legacyPipeFromContext(cmd.Context())
+	// --fields is checked before --dry-run and any review work, so a typo is a
+	// usage error on a dry run too and costs no fan-out.
+	summaryFields, err := fieldsFlag(cmd, report.ReviewSummaryFields, axiMode && !legacyMode)
+	if err != nil {
+		return err
+	}
+
+	if handled, perr := maybePreviewQualitySignal(cmd); handled {
+		return perr
+	}
 
 	// --axi and --auto-fix are mutually exclusive (exit 2): --auto-fix drives an
 	// interactive write-back/PR flow whose stdout handoff (orchestrateAutoFix) is not
@@ -452,11 +459,6 @@ func runReview(cmd *cobra.Command, _ []string) (err error) {
 	// AC 02-02 Error Scenario 2). --dry-run wins over both and short-circuits above.
 	if axiMode && boolFlag(cmd, "auto-fix") {
 		return usageError(errors.New("--axi and --auto-fix are mutually exclusive: --auto-fix drives an interactive write-back/PR flow, not a consumable findings payload"))
-	}
-	// --fields is checked before any review work, so a typo costs no fan-out.
-	summaryFields, err := fieldsFlag(cmd, report.ReviewSummaryFields, axiMode && !legacyMode)
-	if err != nil {
-		return err
 	}
 
 	// --resume targets an existing review directory and runs only its pending
