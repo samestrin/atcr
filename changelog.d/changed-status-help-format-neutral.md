@@ -1,0 +1,1 @@
+- `atcr status` help and its README row no longer say the command prints JSON only: it prints a JSON document by default and a TOON object under `--axi`. (epic 181)
