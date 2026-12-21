@@ -58,7 +58,6 @@ var routeNotes = map[string]string{
 	"webhook":        "loopback-only; it fires when the Slack app is mentioned with `review <pr-url>`, or when a configured Linear issue moves to a trigger status (see docs/webhook.md)",
 	"report":         "the `pipe` view is deprecated",
 	"quality-report": "it ranks persona+model reviewer prompts by dismissal rate from the content-free local quality signal",
-	"status":         "on the agent path it prints TOON; `--human` prints the JSON document",
 	"leaderboard":    "`--json` prints the table's rows, and `atcr leaderboard export [--output <file>]` prints the anonymized public submission document",
 	"debt":           "`atcr debt resolve` lists and marks-resolved the public `.atcr/`-scoped local store, and autonomously fixes its items through the RED→GREEN→ADVERSARIAL→REFACTOR cycle — load the sibling `debt-resolve.md` on demand for that route",
 	"ignore":         "`atcr ignore <finding-id> --reason <why>` appends the rule",
