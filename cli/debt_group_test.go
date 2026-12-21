@@ -180,16 +180,58 @@ func TestDebtGroup_EmptyStore(t *testing.T) {
 	assert.Equal(t, debtGroupSummary{}, got.Summary)
 }
 
+// TestDebtGroup_AXI: the TOON payload decodes with the stock decoder to the
+// groups, their items and ungrouped the JSON document holds, under the default
+// columns and under --fields all.
 func TestDebtGroup_AXI(t *testing.T) {
 	dir := debtGroupStore(t)
-	code, stdout, _ := execCmdSplit(t, "debt", "group", "--dir", dir, "--axi")
-	require.Equal(t, 0, code)
-	assert.Contains(t, stdout, "groups[4]:")
-	assert.Contains(t, stdout, "theme: internal-api")
-	assert.Contains(t, stdout, "path_pattern: internal/api/*")
-	assert.Contains(t, stdout, `items[4]{id,severity,"file:line",problem}:`)
-	assert.Contains(t, stdout, `ungrouped[3]{id,severity,"file:line",problem}:`)
-	assert.Contains(t, stdout, "group_count: 4")
+	code, stdout, _ := execCmdSplit(t, "debt", "group", "--dir", dir, "--json")
+	require.Equal(t, 0, code, stdout)
+	var want debtGroupDoc
+	require.NoError(t, json.Unmarshal([]byte(stdout), &want))
+	require.Len(t, want.Groups, 4)
+
+	ids := func(rows any) []string {
+		list, ok := rows.([]any)
+		require.True(t, ok, "rows decode to a list: %v", rows)
+		out := make([]string, len(list))
+		for i, r := range list {
+			out[i] = r.(map[string]any)["id"].(string)
+		}
+		return out
+	}
+	recIDs := func(recs []localdebt.Record) []string {
+		out := make([]string, len(recs))
+		for i, r := range recs {
+			out[i] = r.ID
+		}
+		return out
+	}
+	for _, extra := range [][]string{nil, {"--fields", "all"}} {
+		code, stdout, _ = execCmdSplit(t, append([]string{"debt", "group", "--dir", dir, "--axi"}, extra...)...)
+		require.Equal(t, 0, code, stdout)
+		doc := decodeAXI(t, stdout)
+		groups, ok := doc["groups"].([]any)
+		require.True(t, ok, "groups[] present:\n%s", stdout)
+		require.Len(t, groups, len(want.Groups))
+		for i, raw := range groups {
+			g := raw.(map[string]any)
+			assert.Equal(t, want.Groups[i].Theme, g["theme"], "%v", extra)
+			assert.Equal(t, want.Groups[i].PathPattern, g["path_pattern"], "%v", extra)
+			assert.EqualValues(t, want.Groups[i].Count, g["count"], "%v", extra)
+			assert.EqualValues(t, want.Groups[i].TotalMinutes, g["total_minutes"], "%v", extra)
+			assert.Equal(t, recIDs(want.Groups[i].Items), ids(g["items"]), "%v group %d", extra, i)
+			if extra != nil {
+				assert.Equal(t, want.Groups[i].Frontend, g["frontend"], "%v", extra)
+				first := g["items"].([]any)[0].(map[string]any)
+				assert.Equal(t, want.Groups[i].Items[0].Fix, first["fix"], "%v", extra)
+			}
+		}
+		assert.Equal(t, recIDs(want.Ungrouped), ids(doc["ungrouped"]), "%v", extra)
+		summary := doc["summary"].(map[string]any)
+		assert.EqualValues(t, 4, summary["group_count"], "%v", extra)
+		assert.EqualValues(t, want.Summary.GroupedCount, summary["grouped_count"], "%v", extra)
+	}
 }
 
 func TestDebtGroup_UsageErrors(t *testing.T) {

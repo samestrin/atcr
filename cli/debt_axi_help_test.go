@@ -88,26 +88,22 @@ func TestDebtAXIHelp_EachRendererEndsWithHelp(t *testing.T) {
 	cases := []struct {
 		name string
 		args []string
-		want string
+		want []string
 	}{
 		{"filter", []string{"debt", "filter", "--dir", filterDir, "--mode", "all"},
-			"help[2]: atcr debt validate,atcr debt resolve <id>\n"},
+			[]string{"atcr debt validate", "atcr debt resolve <id>"}},
 		{"clean", []string{"debt", "clean", "--dir", cleanDir},
-			"help[2]: atcr debt filter,atcr debt group\n"},
+			[]string{"atcr debt filter", "atcr debt group"}},
 		{"group", []string{"debt", "group", "--dir", groupDir},
-			"help[2]: atcr debt filter,atcr debt resolve <id>\n"},
+			[]string{"atcr debt filter", "atcr debt resolve <id>"}},
 		{"validate", []string{"debt", "validate", "--dir", validateDir, "--root", root},
-			"help[2]: atcr debt resolve <id> --status unreproducible --reason <reason>,atcr debt filter\n"},
+			[]string{"atcr debt resolve <id> --status unreproducible --reason <reason>", "atcr debt filter"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			code, out, _ := execCmdSplit(t, append(c.args, "--axi")...)
 			require.Equal(t, 0, code, out)
-			// Matched as text: goaxi.Decode cannot read debt group's nested
-			// item tables (a decoder gap logged as tech debt), so the suffix
-			// is the check every case shares.
-			assert.True(t, strings.HasSuffix(out, c.want), "%q", out)
-			assert.Equal(t, 1, strings.Count(out, "help["), "one help[] block")
+			assert.Equal(t, c.want, helpLines(t, decodeAXI(t, out)))
 			// Off AXI the JSON document stays one value with no help.
 			code, out, _ = execCmdSplit(t, append(c.args, "--json")...)
 			require.Equal(t, 0, code, out)
