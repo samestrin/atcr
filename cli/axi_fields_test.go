@@ -2,7 +2,10 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"io"
+	"slices"
 	"strings"
 	"testing"
 
@@ -156,5 +159,46 @@ func TestReviewFields_RejectedBeforeTheReview(t *testing.T) {
 			assert.Contains(t, out, tc.want)
 			assert.NotContains(t, out, "review_summary[1]", "no review ran")
 		})
+	}
+}
+
+// TestFieldsThenFullRefusedOffAXI pins one validation order for the four
+// commands that take both flags (epic 180 T2): off standard AXI, --fields and
+// --full each exit 2 with the command's own message, and with both the
+// --fields refusal wins because each command calls fieldsFlag before fullFlag.
+func TestFieldsThenFullRefusedOffAXI(t *testing.T) {
+	isolate(t)
+	fixtureReconciled(t, "r", oneFinding)
+	dir := longDebtStore(t)
+	const fieldsMsg = "--fields applies only to standard AXI output, not human, JSON or legacy pipe output"
+	for _, tc := range []struct {
+		name    string
+		args    []string
+		fullMsg string
+	}{
+		{"debt filter", []string{"debt", "filter", "--dir", dir, "--json"}, "--full applies only to axi output, not JSON output"},
+		{"debt group", []string{"debt", "group", "--dir", dir, "--json"}, "--full applies only to axi output, not JSON output"},
+		{"debt clean", []string{"debt", "clean", "--dir", dir, "--json"}, "--full applies only to axi output, not JSON output"},
+		{"report", []string{"report", "--format", "json", "r"}, "--full applies only to standard AXI output, not human, JSON or legacy pipe output"},
+	} {
+		for _, extra := range []struct {
+			flags []string
+			want  string
+		}{
+			{[]string{"--fields", "id"}, fieldsMsg},
+			{[]string{"--full"}, tc.fullMsg},
+			{[]string{"--full", "--fields", "id"}, fieldsMsg},
+		} {
+			args := append(slices.Clone(tc.args), extra.flags...)
+			t.Run(tc.name+" "+strings.Join(extra.flags, " "), func(t *testing.T) {
+				root := NewRootCmd()
+				root.SetArgs(args)
+				root.SetOut(io.Discard)
+				root.SetErr(io.Discard)
+				err := root.ExecuteContext(context.Background())
+				assert.Equal(t, exitUsage, exitCode(err))
+				assert.EqualError(t, err, extra.want)
+			})
+		}
 	}
 }

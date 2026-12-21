@@ -2,7 +2,6 @@ package cli
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -343,12 +342,7 @@ func addDebtFullFlag(cmd *cobra.Command) {
 	cmd.Flags().Bool("full", false, "with axi output, print every problem and fix cell whole instead of cutting it at 500 characters")
 }
 
-// debtFullFlag reads --full. It changes only AXI cells, so off AXI it is
-// refused like --fields rather than silently ignored.
+// debtFullFlag reads --full on a debt view; off AXI it is refused like --fields.
 func debtFullFlag(cmd *cobra.Command) (bool, error) {
-	full := boolFlag(cmd, "full")
-	if full && !axiFromContext(cmd.Context()) {
-		return false, usageError(errors.New("--full applies only to axi output, not JSON output"))
-	}
-	return full, nil
+	return fullFlag(cmd, axiFromContext(cmd.Context()), "--full applies only to axi output, not JSON output")
 }
