@@ -109,6 +109,25 @@ type syncWant struct {
 	conflict bool
 }
 
+// syncRecorded is one row this run recorded into the store.
+type syncRecorded struct {
+	id     string
+	status string
+	line   int
+}
+
+// syncRecordedHumanPrefix leads a recorded row's human line; the AXI detail
+// does not carry it.
+var syncRecordedHumanPrefix = "  recorded "
+
+// detail is the recorded row as both outputs state it: the AXI `detail` value,
+// and the human line after its prefix.
+func (r syncRecorded) detail() string {
+	return fmt.Sprintf("debt:%s %s (line %d)", r.id, r.status, r.line)
+}
+
+func (r syncRecorded) human() string { return syncRecordedHumanPrefix + r.detail() }
+
 func syncDebtOutcomes(cmd *cobra.Command, dir, td string, rows []localdebt.TDRow) error {
 	out := cmd.OutOrStdout()
 	var skips []string
@@ -161,7 +180,7 @@ func syncDebtOutcomes(cmd *cobra.Command, dir, td string, rows []localdebt.TDRow
 	}
 
 	var appended, unchanged int
-	var marked []string
+	var marked []syncRecorded
 	for _, id := range order {
 		w := wants[id]
 		if w.conflict {
@@ -206,7 +225,7 @@ func syncDebtOutcomes(cmd *cobra.Command, dir, td string, rows []localdebt.TDRow
 			continue
 		}
 		appended++
-		marked = append(marked, fmt.Sprintf("  recorded debt:%s %s (line %d)", id, w.status, w.lines[0]))
+		marked = append(marked, syncRecorded{id: id, status: w.status, line: w.lines[0]})
 	}
 
 	if axiFromContext(cmd.Context()) {
@@ -215,7 +234,7 @@ func syncDebtOutcomes(cmd *cobra.Command, dir, td string, rows []localdebt.TDRow
 	_, _ = fmt.Fprintf(out, "synced %s into %s: appended %d, already recorded %d, skipped %d\n",
 		td, dir, appended, unchanged, len(skips)+untokened)
 	for _, m := range marked {
-		_, _ = fmt.Fprintln(out, m)
+		_, _ = fmt.Fprintln(out, m.human())
 	}
 	for _, s := range skips {
 		_, _ = fmt.Fprintln(out, "  skip "+s)
@@ -230,7 +249,7 @@ func syncDebtOutcomes(cmd *cobra.Command, dir, td string, rows []localdebt.TDRow
 // (recorded before this run) and skipped, then one row per recorded or skipped
 // row in the order the human report lists them. A README with no tokened row is
 // the definitive empty state.
-func writeSyncOutcomesAXI(cmd *cobra.Command, appended, already, untokened int, marked, skips []string) error {
+func writeSyncOutcomesAXI(cmd *cobra.Command, appended, already, untokened int, marked []syncRecorded, skips []string) error {
 	items := make([]toon.Object, 0, len(marked)+len(skips)+1)
 	row := func(result, detail string) {
 		items = append(items, toon.NewObject(
@@ -239,7 +258,7 @@ func writeSyncOutcomesAXI(cmd *cobra.Command, appended, already, untokened int, 
 		))
 	}
 	for _, m := range marked {
-		row("recorded", strings.TrimPrefix(strings.TrimSpace(m), "recorded "))
+		row("recorded", m.detail())
 	}
 	for _, sk := range skips {
 		row("skipped", sk)
