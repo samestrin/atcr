@@ -260,8 +260,9 @@ var markdownEscaper = strings.NewReplacer(
 // which GitHub autolinks as an email), every GH-<digits> (after the -), www.
 // (before the .) and scheme:// (after the :), in any case, so no autolink
 // survives. GH- and www. count only where a word starts: at the start of the
-// text or after a byte that is not an ASCII word character, so xgh-12 and
-// awww.x pass through unchanged.
+// text or after a byte that is not an ASCII word character or after an
+// underscore (GitHub links www. after _ too), so xgh-12 and awww.x pass
+// through unchanged while x_www.x is broken.
 // Without it (the trusted label) a # that ends an owner/repo name is left
 // alone so the heading keeps its PR reference, even when the repo name ends
 // in a character that is not a word character (acme/widget-#7). It runs
@@ -298,9 +299,10 @@ func neutralizeRefs(s string, untrusted bool) string {
 
 // wordStartsAt reports whether a word can start at s[i]: i is in range and
 // starts the text or follows a byte that is not an ASCII word character, so
-// xgh-12 and awww.x are not read as GH-12 and www.x.
+// xgh-12 and awww.x are not read as GH-12 and www.x. An underscore (escaped
+// to \_ by then) also starts one, as GitHub autolinks x_www.x.
 func wordStartsAt(s string, i int) bool {
-	return i >= 0 && (i == 0 || !isASCIIWord(s[i-1]))
+	return i >= 0 && (i == 0 || s[i-1] == '_' || !isASCIIWord(s[i-1]))
 }
 
 // endsOwnerRepo reports whether s ends with a GitHub owner/repo name: an
