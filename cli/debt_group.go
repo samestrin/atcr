@@ -35,7 +35,7 @@ var (
 	debtGroupReflexPyKeywords = []string{"ux", "accessibility", "layout", "ui"}
 )
 
-// The groups[] row columns (epic 165.1.1 T2), before each group's items, which
+// The groups[] row columns (epic 165.1.1 T2), after each group's items, which
 // every selection keeps: the four-field default drops frontend, and --fields
 // groups.frontend or all restores it.
 var (
@@ -323,6 +323,11 @@ func resolveDebtGroupColumns(fields report.Fields) (debtGroupColumns, error) {
 // the same array, summary an object, then help as the help[] next steps. The
 // group columns and the item columns are each projected onto their list in
 // cols; full prints problem and fix whole.
+//
+// items is each group's first field, so its header sits on the "- " line. The
+// TOON spec also allows it after the group columns, but toon-go's decoder (and
+// so goaxi.Decode) then wants its rows at the header's own depth and rejects
+// the encoder's output with "invalid indentation for tabular row".
 func renderDebtGroupAXI(w io.Writer, doc debtGroupDoc, cols debtGroupColumns, full bool, help []string) error {
 	groups := make([]toon.Object, 0, len(doc.Groups))
 	for _, g := range doc.Groups {
@@ -334,7 +339,7 @@ func renderDebtGroupAXI(w io.Writer, doc debtGroupDoc, cols debtGroupColumns, fu
 			{Key: "total_minutes", Value: g.TotalMinutes},
 			{Key: "frontend", Value: g.Frontend},
 		}, cols.groups)
-		groups = append(groups, toon.NewObject(append(row, toon.Field{Key: "items", Value: items})...))
+		groups = append(groups, toon.NewObject(append([]toon.Field{{Key: "items", Value: items}}, row...)...))
 	}
 	ungrouped := debtItemAXIRows(doc.Ungrouped, cols.items, full)
 	s := doc.Summary

@@ -234,6 +234,30 @@ func TestDebtGroup_AXI(t *testing.T) {
 	}
 }
 
+// TestDebtGroup_AXICellsWithColonsDecode: a group's item rows share the indent
+// of the group's own keys, so the decoder tells them apart by a colon outside
+// quotes; a problem or fix that reads like a key must still decode as a cell.
+func TestDebtGroup_AXICellsWithColonsDecode(t *testing.T) {
+	item := func(p string) localdebt.Record {
+		return debtGroupRecord("", tdGroupItem{Severity: "HIGH", FileLine: "a/b/x.go:1", Problem: p, Fix: "count: 9", Category: "c", EstMinutes: "5"})
+	}
+	dir := writeLocalDebt(t, item("theme: x"), item("- dash"), item("key: value"))
+	code, stdout, _ := execCmdSplit(t, "debt", "group", "--dir", dir, "--axi", "--fields", "all")
+	require.Equal(t, 0, code, stdout)
+	groups := decodeAXI(t, stdout)["groups"].([]any)
+	require.Len(t, groups, 1)
+	g := groups[0].(map[string]any)
+	assert.Equal(t, "a-b", g["theme"])
+	assert.EqualValues(t, 3, g["count"])
+	var problems []any
+	for _, r := range g["items"].([]any) {
+		row := r.(map[string]any)
+		assert.Equal(t, "count: 9", row["fix"])
+		problems = append(problems, row["problem"])
+	}
+	assert.ElementsMatch(t, []any{"theme: x", "- dash", "key: value"}, problems)
+}
+
 func TestDebtGroup_UsageErrors(t *testing.T) {
 	dir := debtGroupStore(t)
 	for _, args := range [][]string{

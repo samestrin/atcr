@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -125,15 +126,19 @@ func groupRowKeys(t *testing.T, stdout string) []string {
 		var keys []string
 		for j := i + 1; j < len(lines); j++ {
 			l := strings.TrimLeft(lines[j], " ")
-			if j > i+1 && strings.HasPrefix(l, "- ") {
+			if l == lines[j] || j > i+1 && strings.HasPrefix(l, "- ") {
 				break
 			}
 			l = strings.TrimPrefix(l, "- ")
+			// items[N]{...}: is a key whose N rows follow it.
+			var rows int
+			if _, err := fmt.Sscanf(l, "items[%d]", &rows); err == nil {
+				keys = append(keys, "items")
+				j += rows
+				continue
+			}
 			k, _, ok := strings.Cut(l, ":")
-			if !ok || strings.HasPrefix(k, "items[") {
-				if strings.HasPrefix(k, "items[") {
-					keys = append(keys, "items")
-				}
+			if !ok {
 				break
 			}
 			keys = append(keys, k)
@@ -148,7 +153,7 @@ func TestDebtGroupFields_Default(t *testing.T) {
 	dir := debtGroupStore(t)
 	code, stdout, _ := execCmdSplit(t, "debt", "group", "--dir", dir, "--axi")
 	require.Equal(t, 0, code)
-	assert.Equal(t, []string{"theme", "path_pattern", "count", "total_minutes", "items"}, groupRowKeys(t, stdout))
+	assert.Equal(t, []string{"items", "theme", "path_pattern", "count", "total_minutes"}, groupRowKeys(t, stdout))
 	assert.NotContains(t, stdout, "frontend:")
 	assert.Contains(t, stdout, "items[4]"+debtItemsDefaultHeader)
 	assert.Contains(t, stdout, "ungrouped[3]"+debtItemsDefaultHeader)
@@ -159,13 +164,13 @@ func TestDebtGroupFields_CallerOrderAndAll(t *testing.T) {
 	dir := debtGroupStore(t)
 	code, stdout, _ := execCmdSplit(t, "debt", "group", "--dir", dir, "--axi", "--fields", "groups.count,file:line,groups.theme,id")
 	require.Equal(t, 0, code)
-	assert.Equal(t, []string{"count", "theme", "items"}, groupRowKeys(t, stdout))
+	assert.Equal(t, []string{"items", "count", "theme"}, groupRowKeys(t, stdout))
 	assert.Contains(t, stdout, `items[4]{"file:line",id}:`)
 	assert.Contains(t, stdout, `ungrouped[3]{"file:line",id}:`)
 
 	code, stdout, _ = execCmdSplit(t, "debt", "group", "--dir", dir, "--axi", "--fields", "all")
 	require.Equal(t, 0, code)
-	assert.Equal(t, []string{"theme", "path_pattern", "count", "total_minutes", "frontend", "items"}, groupRowKeys(t, stdout))
+	assert.Equal(t, []string{"items", "theme", "path_pattern", "count", "total_minutes", "frontend"}, groupRowKeys(t, stdout))
 	assert.Contains(t, stdout, "items[4]"+debtItemsAllHeader)
 	assert.Contains(t, stdout, "ungrouped[3]"+debtItemsAllHeader)
 }
