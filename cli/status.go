@@ -14,17 +14,17 @@ import (
 	toon "github.com/toon-format/toon-go"
 )
 
-// newStatusCmd builds `atcr status [id-or-path]`: print a review's progress as
-// JSON so the Skill's orchestration loop, or a widget, can poll it. Defaults to
+// newStatusCmd builds `atcr status [id-or-path]`: print a review's progress so
+// the Skill's orchestration loop, or a widget, can poll it. Defaults to
 // .atcr/latest. The same engine reader backs the atcr_status MCP tool, and the
 // command prints its ReviewStatus whole: the six run-level fields plus
 // current_stage, completed_agents and the per-persona agents rows
-// (docs/status.md). Under --axi the same fields print as one TOON object plus
-// the suggestStatus help[] block instead (Epic 104.1 T4).
+// (docs/status.md), as a JSON document, or under --axi as one TOON object plus
+// the suggestStatus help[] block; the Short names neither (Epic 104.1 T4).
 func newStatusCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "status [id-or-path]",
-		Short: "Print a review's progress as JSON (counts, stage, per-persona rows)",
+		Short: "Print a review's progress (counts, stage, per-persona rows)",
 		Args:  usageArgs(cobra.MaximumNArgs(1)),
 		RunE:  runStatus,
 	}
