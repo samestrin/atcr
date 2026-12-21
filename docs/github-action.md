@@ -8,8 +8,10 @@ maintained delivery surface for findings — no glue code required.
 What it does, in one job:
 
 1. Builds the `atcr` binary from the pinned action ref (`actions/setup-go` + `go build`).
-2. Runs `atcr review --base origin/<base>` against your checkout.
-3. Runs `atcr reconcile` to merge the per-source streams.
+2. Runs `atcr review --base origin/<base>` against your checkout. The step
+   sets `ATCR_FORMAT: text`, so the job log shows the human summary, not TOON.
+3. Runs `atcr reconcile` to merge the per-source streams. It also sets
+   `ATCR_FORMAT: text`, so its job log is the human summary too.
 4. Runs `atcr github` to post a check run honoring `--fail-on` and (opt-in) inline comments.
 
 The merge gate rides the job's exit code: when findings at or above `fail-on`

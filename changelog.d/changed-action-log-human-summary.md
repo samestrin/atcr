@@ -1,0 +1,1 @@
+- The GitHub Action's `atcr review` and `atcr reconcile` steps set `ATCR_FORMAT: text`, so the job log shows the human summary instead of TOON. The `atcr github` step still prints its TOON receipt. (epic 181)
