@@ -122,6 +122,10 @@ func runDebtGroup(cmd *cobra.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
+	cols, err := resolveDebtGroupColumns(fields)
+	if err != nil {
+		return err
+	}
 
 	// group-td groups the rows it is handed, in their order; the store has no
 	// order, so the open items are read in file:line order.
@@ -133,7 +137,7 @@ func runDebtGroup(cmd *cobra.Command, _ []string) error {
 
 	out := cmd.OutOrStdout()
 	if axiFromContext(cmd.Context()) {
-		return renderDebtGroupAXI(out, doc, fields, full, renderSuggestions(suggestDebtGroup, debtAXIInvocation(cmd)))
+		return renderDebtGroupAXI(out, doc, cols, full, renderSuggestions(suggestDebtGroup, debtAXIInvocation(cmd)))
 	}
 	return renderDebtDocJSON(out, doc)
 }
@@ -294,36 +298,45 @@ func debtGroupFrontend(r localdebt.Record) bool {
 	return category != "" && hasKeyword(debtGroupFrontendKeywords)
 }
 
+// debtGroupColumns is the column lists debt group's AXI payload projects onto:
+// the group rows and the item rows, shared by every group and ungrouped.
+type debtGroupColumns struct {
+	items, groups []string
+}
+
+// resolveDebtGroupColumns splits fields into the item columns and the groups
+// columns, once after flag parsing, so no group re-resolves them.
+func resolveDebtGroupColumns(fields report.Fields) (debtGroupColumns, error) {
+	items, err := debtItemAXIColumns(fields.Unscoped("groups"))
+	if err != nil {
+		return debtGroupColumns{}, err
+	}
+	groups, err := fields.Scope("groups").Select(debtGroupFieldsDefault, debtGroupFieldsAll, debtGroupFieldsAll)
+	if err != nil {
+		return debtGroupColumns{}, err
+	}
+	return debtGroupColumns{items: items, groups: groups}, nil
+}
+
 // renderDebtGroupAXI emits {groups, ungrouped, summary} as standard TOON: each
 // group an object whose items are the tabular array debt filter uses, ungrouped
 // the same array, summary an object, then help as the help[] next steps. The
-// group columns and the item columns are each projected onto their part of
-// fields; full prints problem and fix whole.
-func renderDebtGroupAXI(w io.Writer, doc debtGroupDoc, fields report.Fields, full bool, help []string) error {
-	itemFields := fields.Unscoped("groups")
-	groupNames, err := fields.Scope("groups").Select(debtGroupFieldsDefault, debtGroupFieldsAll, debtGroupFieldsAll)
-	if err != nil {
-		return err
-	}
+// group columns and the item columns are each projected onto their list in
+// cols; full prints problem and fix whole.
+func renderDebtGroupAXI(w io.Writer, doc debtGroupDoc, cols debtGroupColumns, full bool, help []string) error {
 	groups := make([]toon.Object, 0, len(doc.Groups))
 	for _, g := range doc.Groups {
-		items, err := debtItemAXIRows(g.Items, itemFields, full)
-		if err != nil {
-			return err
-		}
+		items := debtItemAXIRows(g.Items, cols.items, full)
 		row := report.Project([]toon.Field{
 			{Key: "theme", Value: goaxi.SanitizeString(g.Theme)},
 			{Key: "path_pattern", Value: goaxi.SanitizeString(g.PathPattern)},
 			{Key: "count", Value: g.Count},
 			{Key: "total_minutes", Value: g.TotalMinutes},
 			{Key: "frontend", Value: g.Frontend},
-		}, groupNames)
+		}, cols.groups)
 		groups = append(groups, toon.NewObject(append(row, toon.Field{Key: "items", Value: items})...))
 	}
-	ungrouped, err := debtItemAXIRows(doc.Ungrouped, itemFields, full)
-	if err != nil {
-		return err
-	}
+	ungrouped := debtItemAXIRows(doc.Ungrouped, cols.items, full)
 	s := doc.Summary
 	payload := toon.NewObject(
 		toon.Field{Key: "groups", Value: groups},

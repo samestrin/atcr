@@ -248,10 +248,11 @@ func renderDebtDocJSON(w io.Writer, doc any) error {
 // object, then help as the help[] next steps. Text cells are sanitized as every
 // other --axi payload's are; full prints problem and fix whole.
 func renderDebtFilterAXI(w io.Writer, doc debtFilterDoc, fields report.Fields, full bool, help []string) error {
-	rows, err := debtItemAXIRows(doc.Items, fields, full)
+	names, err := debtItemAXIColumns(fields)
 	if err != nil {
 		return err
 	}
+	rows := debtItemAXIRows(doc.Items, names, full)
 	s := doc.Summary
 	summary := toon.NewObject(
 		toon.Field{Key: "total", Value: s.Total},
@@ -307,16 +308,18 @@ func scopedFields(key string, cols []string) []string {
 	return out
 }
 
+// debtItemAXIColumns resolves the item columns fields selects, once per run:
+// the default four, all ten, or the caller's names in their order.
+func debtItemAXIColumns(fields report.Fields) ([]string, error) {
+	return fields.Select(debtItemFieldsDefault, debtItemFieldsAll, debtItemFieldsValid)
+}
+
 // debtItemAXIRows is the items tabular array debt filter, clean and group
-// share: the selection fields projected onto fields, text cells sanitized as
+// share: the selection fields projected onto names, text cells sanitized as
 // every other --axi payload's are. problem and fix are previews (Exception 5):
 // report.AXICell cuts one over 500 characters and names its full size, as the
 // findings cells are cut; full (--full) prints them whole.
-func debtItemAXIRows(items []localdebt.Record, fields report.Fields, full bool) ([]toon.Object, error) {
-	names, err := fields.Select(debtItemFieldsDefault, debtItemFieldsAll, debtItemFieldsValid)
-	if err != nil {
-		return nil, err
-	}
+func debtItemAXIRows(items []localdebt.Record, names []string, full bool) []toon.Object {
 	rows := make([]toon.Object, 0, len(items))
 	for _, r := range items {
 		rows = append(rows, toon.NewObject(report.Project([]toon.Field{
@@ -333,7 +336,7 @@ func debtItemAXIRows(items []localdebt.Record, fields report.Fields, full bool) 
 			{Key: "fix", Value: report.AXICell(r.Fix, full)},
 		}, names)...))
 	}
-	return rows, nil
+	return rows
 }
 
 // addDebtFullFlag registers --full on a debt view whose items carry problem

@@ -96,6 +96,10 @@ func runDebtClean(cmd *cobra.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
+	cols, err := resolveDebtCleanColumns(fields)
+	if err != nil {
+		return err
+	}
 	dir, err := debtStoreDir(cmd)
 	if err != nil {
 		return err
@@ -130,7 +134,7 @@ func runDebtClean(cmd *cobra.Command, _ []string) error {
 
 	out := cmd.OutOrStdout()
 	if axiFromContext(cmd.Context()) {
-		return renderDebtCleanAXI(out, doc, fields, full, renderSuggestions(suggestDebtClean, debtAXIInvocation(cmd)))
+		return renderDebtCleanAXI(out, doc, cols, full, renderSuggestions(suggestDebtClean, debtAXIInvocation(cmd)))
 	}
 	return renderDebtDocJSON(out, doc)
 }
@@ -188,18 +192,31 @@ func summarizeDebtClean(folded []localdebt.Summary) (debtCleanSummary, []localde
 	return s, kept
 }
 
+// debtCleanColumns is the column lists debt clean's AXI payload projects onto,
+// one per row kind.
+type debtCleanColumns struct {
+	items, bySeverity []string
+}
+
+// resolveDebtCleanColumns splits fields into the item columns and the
+// by_severity columns, once after flag parsing, so no row re-resolves them.
+func resolveDebtCleanColumns(fields report.Fields) (debtCleanColumns, error) {
+	items, err := debtItemAXIColumns(fields.Unscoped("by_severity"))
+	if err != nil {
+		return debtCleanColumns{}, err
+	}
+	bySev, err := fields.Scope("by_severity").Select(debtCleanSeverityFieldsDefault, debtCleanSeverityFieldsAll, debtCleanSeverityFieldsAll)
+	if err != nil {
+		return debtCleanColumns{}, err
+	}
+	return debtCleanColumns{items: items, bySeverity: bySev}, nil
+}
+
 // renderDebtCleanAXI emits {items, summary} as standard TOON, items in the same
 // tabular shape debt filter uses and the Stats table as a tabular array, each
-// projected onto its part of fields, then help as the help[] next steps.
-func renderDebtCleanAXI(w io.Writer, doc debtCleanDoc, fields report.Fields, full bool, help []string) error {
-	rows, err := debtItemAXIRows(doc.Items, fields.Unscoped("by_severity"), full)
-	if err != nil {
-		return err
-	}
-	sevNames, err := fields.Scope("by_severity").Select(debtCleanSeverityFieldsDefault, debtCleanSeverityFieldsAll, debtCleanSeverityFieldsAll)
-	if err != nil {
-		return err
-	}
+// projected onto its columns in cols, then help as the help[] next steps.
+func renderDebtCleanAXI(w io.Writer, doc debtCleanDoc, cols debtCleanColumns, full bool, help []string) error {
+	rows := debtItemAXIRows(doc.Items, cols.items, full)
 	s := doc.Summary
 	bySev := make([]toon.Object, 0, len(s.BySeverity))
 	for _, r := range s.BySeverity {
@@ -209,7 +226,7 @@ func renderDebtCleanAXI(w io.Writer, doc debtCleanDoc, fields report.Fields, ful
 			{Key: "deferred", Value: r.Deferred},
 			{Key: "resolved", Value: r.Resolved},
 			{Key: "unreproducible", Value: r.Unreproducible},
-		}, sevNames)...))
+		}, cols.bySeverity)...))
 	}
 	summary := toon.NewObject(
 		toon.Field{Key: "open", Value: s.Open},
