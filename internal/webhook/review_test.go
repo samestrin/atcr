@@ -349,11 +349,11 @@ func TestSummarize_SlackKeepsMrkdwn(t *testing.T) {
 
 // The GitHub title escaper breaks a mention or an issue reference with a
 // zero-width space wherever GitHub would read one: an @ or a # at the start
-// of the text or after a character that is not an ASCII word character.
-// Mid-word, as in an email address, GitHub links nothing, so it is left
-// alone. Every #<digits> is broken in a title, including the cross-repo
-// owner/repo#7 shape and a # after a word character, so an untrusted title
-// links nobody; only the trusted heading keeps its PR reference.
+// of the text or after a character that is not an ASCII word character. Every
+// #<digits> is broken in a title, including the cross-repo owner/repo#7 shape
+// and a # after a word character, and so is the @ of an email address, which
+// GitHub autolinks, so an untrusted title links nobody; only the trusted
+// heading keeps its PR reference.
 func TestGitHubEscape_NeutralizesMentionsAndIssueRefs(t *testing.T) {
 	const zwsp = "\u200b"
 	cases := map[string]string{
@@ -366,10 +366,11 @@ func TestGitHubEscape_NeutralizesMentionsAndIssueRefs(t *testing.T) {
 		"é@octocat":         "é@" + zwsp + "octocat",
 		"@@octocat":         "@@" + zwsp + "octocat",
 		"*@octocat*":        `\*@` + zwsp + `octocat\*`,
-		"mail a@b.example":  "mail a@b.example",
+		"mail a@b.example":  "mail a@" + zwsp + "b.example",
+		"a@b.example":       "a@" + zwsp + "b.example",
 		"acme/widget#7":     "acme/widget#" + zwsp + "7",
 		"bug#12":            "bug#" + zwsp + "12",
-		"x_@octocat":        `x\_@octocat`,
+		"x_@octocat":        `x\_@` + zwsp + "octocat",
 		"#heading":          "#heading",
 		"# 12":              "# 12",
 		"@ octocat":         "@ octocat",
@@ -384,6 +385,16 @@ func TestGitHubEscape_NeutralizesMentionsAndIssueRefs(t *testing.T) {
 		"www.evil.example":  "www" + zwsp + ".evil.example",
 		"go WWW.evil.x":     "go WWW" + zwsp + ".evil.x",
 		"GH-x and www":      "GH-x and www",
+		"GH-12 regressed":   "GH-" + zwsp + "12 regressed",
+		"www.x is down":     "www" + zwsp + ".x is down",
+		"(gh-12)":           "(gh-" + zwsp + "12)",
+		"xgh-12":            "xgh-12",
+		"see xgh-12":        "see xgh-12",
+		"awww.x":            "awww.x",
+		"see awww.x":        "see awww.x",
+		"9www.x":            "9www.x",
+		"gh-":               "gh-",
+		"www":               "www",
 	}
 	for in, want := range cases {
 		assert.Equal(t, want, githubFormat.escapeTitle(in), "input %q", in)

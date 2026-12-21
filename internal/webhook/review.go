@@ -239,8 +239,8 @@ func githubEscape(s string) string { return neutralizeRefs(markdownEscaper.Repla
 
 // githubEscapeTitle escapes an untrusted finding title for GitHub markdown.
 // Unlike githubEscape it breaks every #<digits>, including the cross-repo
-// owner/repo#7 shape and a # after a word character, and every GH-<digits>,
-// www. and scheme://, so a title links nobody.
+// owner/repo#7 shape and a # after a word character, the @ of an email
+// address, and every GH-<digits>, www. and scheme://, so a title links nobody.
 func githubEscapeTitle(s string) string { return neutralizeRefs(markdownEscaper.Replace(s), true) }
 
 // markdownEscaper backslash-escapes the characters GitHub markdown can read as
@@ -256,8 +256,12 @@ var markdownEscaper = strings.NewReplacer(
 // the start of the text or after a character that is not an ASCII word
 // character, so a@b.example is left alone. With untrusted (finding titles)
 // every #<digits> is broken, including a cross-repo owner/repo#7 or a # after
-// a word character, and so is every GH-<digits> (after the -), www. (before
-// the .) and scheme:// (after the :), in any case, so no autolink survives.
+// a word character, and so is the @ of a word-attached address (a@b.example,
+// which GitHub autolinks as an email), every GH-<digits> (after the -), www.
+// (before the .) and scheme:// (after the :), in any case, so no autolink
+// survives. GH- and www. count only where a word starts: at the start of the
+// text or after a byte that is not an ASCII word character, so xgh-12 and
+// awww.x pass through unchanged.
 // Without it (the trusted label) a # that ends an owner/repo name is left
 // alone so the heading keeps its PR reference, even when the repo name ends
 // in a character that is not a word character (acme/widget-#7). It runs
@@ -274,7 +278,7 @@ func neutralizeRefs(s string, untrusted bool) string {
 		prevWord := i > 0 && isASCIIWord(s[i-1])
 		next := s[i+1]
 		nextDigit := next >= '0' && next <= '9'
-		if c == '@' && !prevWord && isASCIIWord(next) {
+		if c == '@' && (untrusted || !prevWord) && isASCIIWord(next) {
 			b.WriteString("\u200b")
 		}
 		if c == '#' && nextDigit && (untrusted || !prevWord && !endsOwnerRepo(s[:i])) {
@@ -283,13 +287,20 @@ func neutralizeRefs(s string, untrusted bool) string {
 		if !untrusted {
 			continue
 		}
-		if c == '-' && nextDigit && i >= 2 && strings.EqualFold(s[i-2:i], "gh") ||
+		if c == '-' && nextDigit && wordStartsAt(s, i-2) && strings.EqualFold(s[i-2:i], "gh") ||
 			c == ':' && strings.HasPrefix(s[i+1:], "//") ||
-			next == '.' && i >= 2 && strings.EqualFold(s[i-2:i+1], "www") {
+			next == '.' && wordStartsAt(s, i-2) && strings.EqualFold(s[i-2:i+1], "www") {
 			b.WriteString("\u200b")
 		}
 	}
 	return b.String()
+}
+
+// wordStartsAt reports whether a word can start at s[i]: i is in range and
+// starts the text or follows a byte that is not an ASCII word character, so
+// xgh-12 and awww.x are not read as GH-12 and www.x.
+func wordStartsAt(s string, i int) bool {
+	return i >= 0 && (i == 0 || !isASCIIWord(s[i-1]))
 }
 
 // endsOwnerRepo reports whether s ends with a GitHub owner/repo name: an
