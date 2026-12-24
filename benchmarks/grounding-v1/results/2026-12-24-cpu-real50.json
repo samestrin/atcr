@@ -1,0 +1,1337 @@
+{
+  "date": "2026-12-24",
+  "device": {
+    "dtype": "float32",
+    "kind": "cpu",
+    "memory_fraction": null,
+    "name": "cpu",
+    "threads": 8
+  },
+  "input": {
+    "files": {
+      "real50.json": "6702e724bd2584cba067affb601e23e312abf714cc00fe2cb7215339cb75a8e8"
+    },
+    "selection": {
+      "candidates": 1584,
+      "count": 50,
+      "ids": [
+        "0069facf9eb8d547",
+        "00a2623802bfae7c",
+        "00e975ce618d80fb",
+        "014ddac2e8b43ae2",
+        "017994ef18c30482",
+        "018d043d263e1b48",
+        "01f2d037792e39da",
+        "022caa5a9600ed5d",
+        "025b25de54f47a13",
+        "028f709f3883efdd",
+        "02baf5cdcd3b8812",
+        "02ffa78cbace8827",
+        "0303f82858d76030",
+        "031b00099fa1ade9",
+        "0345a3b5fdc09928",
+        "035b546836d11b90",
+        "038b28f9861365f2",
+        "039ed9ab2988fd6c",
+        "041efd734409e5af",
+        "04496d2a166ad63d",
+        "04685ea1f41c640a",
+        "0515b1d1ecf73278",
+        "057880d4fca9e1fa",
+        "05c38cc540432083",
+        "05ea21139370ee7f",
+        "06376f668322cc95",
+        "063ce84528f5fbd0",
+        "06856aaeed26b1c0",
+        "06a4d73afa97cb66",
+        "06a9ce2e889c5a54",
+        "06aaf4252132ba3d",
+        "06ada26e7aba100b",
+        "074e6be33c3e18a6",
+        "078fc78a339b68eb",
+        "07983d867ac85394",
+        "07a8287cf402b17a",
+        "07aac2487ee5f846",
+        "07b0d1ee2ccbe8d2",
+        "085c6aacc8137cae",
+        "087aa427c56df0af",
+        "0885442e89d11ff0",
+        "08bdebc740a64818",
+        "08d20fd5a0a684d9",
+        "090641ddc5fa7976",
+        "093b0a4735fbe735",
+        "095bc2c7003c97f9",
+        "0969c21526560fcf",
+        "09c73340cf0167ad",
+        "09d039bf8baa98e0",
+        "0a0865ca750d474c"
+      ],
+      "inputs": [
+        {
+          "findings": 41,
+          "findings_sha256": "50da0716aa0be7c068db9fc3c2a9660b32b5a3a15e5c45c4863d7da6a02ce62f",
+          "head": "879f4b7846285e95946e71dc85765818fb32013e",
+          "run_id": "epic-100"
+        },
+        {
+          "findings": 20,
+          "findings_sha256": "c0b32298191c765bd089477d4f13e4b1d1714234ce3a9fbd82083e5acffeace6",
+          "head": "0672ac063b7b1f2c057884880f221b212faa5432",
+          "run_id": "epic-101.1"
+        },
+        {
+          "findings": 8,
+          "findings_sha256": "183adb0b9da61bb48b03ba10711ce475b520c675f1d6fd09a4b4abe0fb8ab5a2",
+          "head": "48955d7e335136ad14bd69163113af254252648f",
+          "run_id": "epic-102"
+        },
+        {
+          "findings": 2,
+          "findings_sha256": "6c40f3f23bcf74c56d78471420a7ec04ac70b95a01266e917d0ad2efb065b4c3",
+          "head": "57fe5a9cfe5b987b60b014d46702977033b23be8",
+          "run_id": "epic-103"
+        },
+        {
+          "findings": 1,
+          "findings_sha256": "d95a66f70e8899325d1bd25157a7d836841609da0a50d7cb0f495dbc5996f36f",
+          "head": "a2e4e0435e84bb8e0cd957ad40ee8d383aee3f10",
+          "run_id": "epic-104"
+        },
+        {
+          "findings": 3,
+          "findings_sha256": "07c39c524ad18c9a53776a93ac283442baa6317c13184e507a65444a25ad84f8",
+          "head": "ca5f55851a41416079dc7fb53709a041bd74da0f",
+          "run_id": "epic-105"
+        },
+        {
+          "findings": 14,
+          "findings_sha256": "cf5b6d4174c74a1f1c009be19f05dc2f6a715ab920d67f8df083e1d219d317f4",
+          "head": "1cefa1b2f0f5ee37de332cc058724297cc952670",
+          "run_id": "epic-105.1"
+        },
+        {
+          "findings": 20,
+          "findings_sha256": "36ef4ec2eabca4340f86a667b97581faeeef46be48e2ca20a00c87999cddddaf",
+          "head": "c20294f23e8cd5f383155863f4272fa72986a6ae",
+          "run_id": "epic-105.2"
+        },
+        {
+          "findings": 3,
+          "findings_sha256": "19506c28a5bd4e084a9e04401c3bae5266e97dcf5ddc21db01b2fb69dfcb4003",
+          "head": "4872144e77f39979b48020e64a62decbe9cc7061",
+          "run_id": "epic-106.1"
+        },
+        {
+          "findings": 48,
+          "findings_sha256": "4dd9cf53b2b0bfc11865d3d37fbd80dea66d663f8a1968890dd2d497b4473e27",
+          "head": "c7f0e3a25087228138dfe5834a4fa4b6ec9bfd97",
+          "run_id": "epic-106.3"
+        },
+        {
+          "findings": 11,
+          "findings_sha256": "7c78da599ff50669351c34f7355fab5008de91de3591a8a32928692b60d1a562",
+          "head": "864aa245c5a2d9ba06d4bb24b9bbc57f28a39024",
+          "run_id": "epic-113.1"
+        },
+        {
+          "findings": 1,
+          "findings_sha256": "a4131de4bee6729902cf71371ce8938f614b63f712e9c7533ce962be80073f22",
+          "head": "e01077896152ab1a644da16b6239cebddb47c89e",
+          "run_id": "epic-114"
+        },
+        {
+          "findings": 8,
+          "findings_sha256": "87d5a84be8f7620434e41f0e0870edc2ee3d93fea2f3386dad58b48348549942",
+          "head": "f20e182e59436e31f5d07b343346332233d3e8f1",
+          "run_id": "epic-117"
+        },
+        {
+          "findings": 22,
+          "findings_sha256": "9eb9bed425e0b7ddf20df4fa504c777341473619da97a2907f441342cc7ebe16",
+          "head": "d7896eafd9de4defc28fb8018c2d92b70917774b",
+          "run_id": "epic-118"
+        },
+        {
+          "findings": 10,
+          "findings_sha256": "82efe9560ebb88ec33a39ca07f361586cb21b4d1d4ba8a1aa616c42072a9feac",
+          "head": "4f1b5fe92228eb847944acde37c248e0af8c02c3",
+          "run_id": "epic-120"
+        },
+        {
+          "findings": 3,
+          "findings_sha256": "0e10e897b36871507e97b1196baf84e3d92bb64d2132957eab6faf421532a8c0",
+          "head": "0b077db6e6dfd66e94df01b4ef1814ad6b5af9b6",
+          "run_id": "epic-121"
+        },
+        {
+          "findings": 121,
+          "findings_sha256": "78ba769948c6abb579271033910aa60e0d5cebcfc1f51a1aef659bfaefc90b73",
+          "head": "919f76be9160e19849f4aadfc3e26cd540bcb47f",
+          "run_id": "epic-122"
+        },
+        {
+          "findings": 4,
+          "findings_sha256": "158fe1e9cc0d8f47b98e3f1b41d8ccab1b1750bb8ea28b7011c6968469fcc56a",
+          "head": "f32c66b1ff54abebd9fa40aca33699d004bdb781",
+          "run_id": "epic-122.1"
+        },
+        {
+          "findings": 2,
+          "findings_sha256": "4ab9389d9ea8624fbe7dddaa50b6d93cc074e6357cba727b02deb77bad7aa179",
+          "head": "f353176a30758dffaacf101c74c053fdebe225e1",
+          "run_id": "epic-123"
+        },
+        {
+          "findings": 16,
+          "findings_sha256": "2872b7784b55eaa7a48ac784f1e1c8719725ec5d3389ec8e8dabd11237728018",
+          "head": "dddf46a17db970905ef5c722447ef37dd1e4dd9a",
+          "run_id": "epic-127"
+        },
+        {
+          "findings": 5,
+          "findings_sha256": "46d2b7f1b7c6f4eac4863604e7703e2a5c5317973662e8984b8db07690f32cf7",
+          "head": "175a53cbfe2038cecca46deb7c1c68bb987a5398",
+          "run_id": "epic-129"
+        },
+        {
+          "findings": 4,
+          "findings_sha256": "41b9df7d380c9f6d121dfae11756b2ae6e7b05a6b5b051cbe31488d64c80fd4e",
+          "head": "6f8e55b0b64d6a4ed55223bd3aa4b32db3a30c6c",
+          "run_id": "epic-130"
+        },
+        {
+          "findings": 1,
+          "findings_sha256": "46a0341219b69cf3108968ba9abe75f7f19590c8ac9e221c5844b746ff7ceda9",
+          "head": "4d1d178b709d845fd57c511a254a0c2529447aec",
+          "run_id": "epic-131"
+        },
+        {
+          "findings": 1,
+          "findings_sha256": "ea4b72eb01e6d3d001712bb17165019fc2cc81df30be219b4ba2a3620003a8e2",
+          "head": "4308b1160325ac5a90c46a23750477570dad6d3f",
+          "run_id": "epic-132"
+        },
+        {
+          "findings": 4,
+          "findings_sha256": "612efdb23a5f3eefb3f04a3e8c66a587b43975be28fc90b3b478a7eff4e59fe6",
+          "head": "7743fd359952896796a71d85f78470b18d1f8576",
+          "run_id": "epic-133"
+        },
+        {
+          "findings": 23,
+          "findings_sha256": "666c91dbf0bd0f2c2591a8211281b03c92036fe60330df1781f68df7cd3c04c7",
+          "head": "1e25ca9de7258d4046ed402bce63756ee26ae4f4",
+          "run_id": "epic-134"
+        },
+        {
+          "findings": 7,
+          "findings_sha256": "df8954e524034e0aba7a556f5f68f8d61c122981aead1983273f3a69dc301db3",
+          "head": "5b4fa1f8be3e1021dcfbd9c2faba0b74b71796b9",
+          "run_id": "epic-135"
+        },
+        {
+          "findings": 5,
+          "findings_sha256": "b4f9819bb16bfc6bc8be6a81822cd442e3460215646910ceaea7a37a6dedddc5",
+          "head": "f1966051ac0da8cf20a50a18aabb1706d1fd1e18",
+          "run_id": "epic-136"
+        },
+        {
+          "findings": 2,
+          "findings_sha256": "5156645637977e41e30f9c22eb8414e47daf507a3cb57a6fa4e21001218f3c8f",
+          "head": "9dd59675834e6c7311e76ea8d76eb44f79d12e31",
+          "run_id": "epic-137"
+        },
+        {
+          "findings": 6,
+          "findings_sha256": "96c0d8a6632dd060ff0c214f7e85e6bd857e5e623a405ab5476bdd8122661c0d",
+          "head": "38fc7d0052d9ed4a57d63a1eb83d82d6b7d70df3",
+          "run_id": "epic-138"
+        },
+        {
+          "findings": 6,
+          "findings_sha256": "ae6dbc23891e995948d78c8549420e747a734b3d9aac9cf75de969eb41509c88",
+          "head": "5db04804db0050db9169e805dc80528a453009c4",
+          "run_id": "epic-139"
+        },
+        {
+          "findings": 2,
+          "findings_sha256": "af5191ac6785076db899ae11d39044df6a4e80a4acaa9df43734de0957045373",
+          "head": "d42f6e8ed8ee7b193f20559193e93f4841cf9692",
+          "run_id": "epic-141"
+        },
+        {
+          "findings": 4,
+          "findings_sha256": "8a037560cd97be88acac6d5f3a77840299b71503d306db3f817a924d8ce36fca",
+          "head": "b1ff87427f52f9802755359375dda9a29b49940d",
+          "run_id": "epic-143"
+        },
+        {
+          "findings": 3,
+          "findings_sha256": "2beb10b445bd4294b718c0a23f8ba2d3db113596f4b57bedeefeebe69baad110",
+          "head": "899460640ad29fa1c8ac9d662f14f8ca1821603d",
+          "run_id": "epic-145"
+        },
+        {
+          "findings": 4,
+          "findings_sha256": "fb0f11b71058e859b3a963a992810b96c9172295011856adb14f96e2cb3723f6",
+          "head": "4a9a03316444c44f67f80e539a858de642844454",
+          "run_id": "epic-146"
+        },
+        {
+          "findings": 4,
+          "findings_sha256": "fe4b67e3adb1a1e239b77bde8b83a00dcc2a9635de1e3e9bc63439dfdda7a70d",
+          "head": "d500a27d8b6deaa0be089fe39c64c1670125d1c6",
+          "run_id": "epic-147"
+        },
+        {
+          "findings": 4,
+          "findings_sha256": "52b1cd90c5b84ca6e4f0b9d59fd8bf45c8ff8e0a1d10e953dbb8001abc40c3ec",
+          "head": "6815059cf80d61f9be4f7ca18a92a9b6e229aa71",
+          "run_id": "epic-149"
+        },
+        {
+          "findings": 2,
+          "findings_sha256": "248a8a856a5a9adeb7f982409f35536970bb45699fd760458811bcccc6a5c39a",
+          "head": "eef632cd9bcaddad20623c4cfd5ce8860219ce5d",
+          "run_id": "epic-150"
+        },
+        {
+          "findings": 3,
+          "findings_sha256": "5be6b93a978123ee3171b02fd8e198b1800de79ec4d414f7f364e1ac770dc79d",
+          "head": "19e4a54613f8b500f41886a9d3600d98ac217f04",
+          "run_id": "epic-151"
+        },
+        {
+          "findings": 11,
+          "findings_sha256": "5b884112198b3408cc4af991339fbd9f738622d3c7801c9561410c47b571b2ca",
+          "head": "96114b992829d1eaf5958f72bd54049d76b853d6",
+          "run_id": "epic-154"
+        },
+        {
+          "findings": 1,
+          "findings_sha256": "cba94b15b6e6e8057769573458337c100dd9283e283b9472ed4e95949eaecb19",
+          "head": "52e3ecaff827b145c7d2c6d0f29f41f5bf15ae90",
+          "run_id": "epic-155"
+        },
+        {
+          "findings": 2,
+          "findings_sha256": "836bb51fd218238c825e2becc012fa50335e74e077b29ca5508b636ca6dfab86",
+          "head": "685729ab157bffb74dc86d2cf16b0c0879e4ab69",
+          "run_id": "epic-157"
+        },
+        {
+          "findings": 1,
+          "findings_sha256": "9e0334dea5ce2740f3201037aa1899b6616141594e91ce800d1c27e9583c84a8",
+          "head": "fac9e77e5d41e94a6870f8e852daf80c5f491f30",
+          "run_id": "epic-158"
+        },
+        {
+          "findings": 3,
+          "findings_sha256": "f4d54dbe9d9a2cd13a02e21d8009da1bc7ac1848f7fb8cd535696c396a5af72b",
+          "head": "6295b3beec5783ea447ffe419bb3c7868da8cecb",
+          "run_id": "epic-160"
+        },
+        {
+          "findings": 1,
+          "findings_sha256": "50002822d5ed04623e4ce074845575e054a307c0a7a59e8a85a9a6122540d1fc",
+          "head": "377645e5ca83a9e9232d9f524e57ba23e3db2531",
+          "run_id": "epic-161"
+        },
+        {
+          "findings": 1,
+          "findings_sha256": "15f199dca658173adbcb9dc5684f1c841b8bbae052f7b49f5410e490efd16e75",
+          "head": "c9a6405f482d65750b8f47e4f95841f309a5a7b7",
+          "run_id": "epic-162"
+        },
+        {
+          "findings": 4,
+          "findings_sha256": "74f739c8d56e0dd3dc3af6ad0e0eebdb946efe1baa8005d6cd89683f980f6507",
+          "head": "30de4c8f44d0f5f923e1b91898a8c24f65464268",
+          "run_id": "epic-163"
+        },
+        {
+          "findings": 3,
+          "findings_sha256": "54afac9b0849f3c5273508615e074d5f68a4940f2d9b298972960bb64b9fdeec",
+          "head": "4f08a03d33dc196a317c1f61a46d021ff3d8b17c",
+          "run_id": "epic-164"
+        },
+        {
+          "findings": 13,
+          "findings_sha256": "9413381cf13ac4b2d5300490e14485e7bcf92adbd7cfb17d5fd037371f9ff454",
+          "head": "ce1b93b9e1db033ed3cb18190b62fce5a2696153",
+          "run_id": "epic-165"
+        },
+        {
+          "findings": 10,
+          "findings_sha256": "6efe4a9c558ed8cfce2b86c3c9e88284189ebeb12d8934540075e235e2f2f4f5",
+          "head": "3e105cb6ea6fa9cd46aaedf53848b3647b3285ca",
+          "run_id": "epic-165.1"
+        },
+        {
+          "findings": 30,
+          "findings_sha256": "2603e7eddce0ffae1ac437e2a681c39971b8959b1e06f74a8692386727a7ba44",
+          "head": "08df17981f4ec5a1ec84f4fd5a6ed1cba162e192",
+          "run_id": "epic-165.1.1"
+        },
+        {
+          "findings": 23,
+          "findings_sha256": "429552f79d35becaf11a5fbbba83ff9872b92a12450878c02794f17d82851bad",
+          "head": "8cfdc94b916272481aec69c5725ab90cf77acb6b",
+          "run_id": "epic-165.2"
+        },
+        {
+          "findings": 10,
+          "findings_sha256": "ad480d9c1ecd86201725c8e26e5367164c59b052c6cb004a5ad3734142908c62",
+          "head": "998dafcaaa597c26cfc235d1aa196f74410cdcb4",
+          "run_id": "epic-165.2.1"
+        },
+        {
+          "findings": 2,
+          "findings_sha256": "659161bb6e399e96fe6438a8e0fd81fc254bf245c626241e7becc723849efc4c",
+          "head": "c713493a6afceabdfcf3d7e8b28b49d061c89bf7",
+          "run_id": "epic-166"
+        },
+        {
+          "findings": 3,
+          "findings_sha256": "c3e466956383f6769e9477d1efb0879f03023f59ce164631322edbd5acb45574",
+          "head": "a922048c00e215aebb9bc36b5906f82549871c0f",
+          "run_id": "epic-168"
+        },
+        {
+          "findings": 2,
+          "findings_sha256": "2fb819e7385e4722194bfcc9427e1bfcaccee80cbd5664addd24cf62b4dc1630",
+          "head": "c013a1882309dd38faabe0ff0199a30c0743bc3e",
+          "run_id": "epic-170"
+        },
+        {
+          "findings": 2,
+          "findings_sha256": "8c78feb0a5d1dfd4cc60579e5c9794110c06b24ff96ec5b1a2283d6928ecc681",
+          "head": "3a6e57903acfb288bbab28c2acd533786388aa0f",
+          "run_id": "epic-171"
+        },
+        {
+          "findings": 2,
+          "findings_sha256": "8e30cb45daa3f37586b6e98460fe4107e2828a7aa9fcb1f8fae6f91894177b89",
+          "head": "dd97be9efe64dbd69df869485db71ffaa4f511d9",
+          "run_id": "epic-172"
+        },
+        {
+          "findings": 1,
+          "findings_sha256": "c1c843ce2773c57498c918a5755334e865b86bf74cdb0c9d6a14dc7b1c22ecdb",
+          "head": "9139ea58a988d634b21de6fadb67b3578b334e86",
+          "run_id": "epic-173"
+        },
+        {
+          "findings": 3,
+          "findings_sha256": "ff95d5785909eba9c5d9564c691bfbebf01dd43ef1ad7e773dc1ad4eb68505c7",
+          "head": "88a2b973edaca363de60482af0f37cc71d6f9fa0",
+          "run_id": "epic-174"
+        },
+        {
+          "findings": 81,
+          "findings_sha256": "e5d005c253533758bcee555febab316f8f8b42bde0b5fa32efe81ed218361488",
+          "head": "91d39d329d6d3c619586bd25d7725eee0ccbe2d0",
+          "run_id": "epic-175"
+        },
+        {
+          "findings": 2,
+          "findings_sha256": "4bb1c804c8bbb59ad3be5bddbe2488537b5e6218be469ee70f190a194e42ca81",
+          "head": "273b0fc30e0c91ae4dfacbfaa79de1d0076a6fb2",
+          "run_id": "epic-175.1"
+        },
+        {
+          "findings": 5,
+          "findings_sha256": "3949e0cc66d91272ba83127732599a7fe0cfd983a1198aa78091077951dab112",
+          "head": "a977008b47c52f249ea5ceb08294dbeec09c4027",
+          "run_id": "epic-176"
+        },
+        {
+          "findings": 3,
+          "findings_sha256": "37b6e26eb1a591be8d9a996ce87c177fa0a7501d75310835be2395795bb4d825",
+          "head": "133526ba27e0df02c385265071718ac996feae7b",
+          "run_id": "epic-178"
+        },
+        {
+          "findings": 4,
+          "findings_sha256": "f21468ec0d6c3093f6c53261a0d568cc7051d6bb03561f22ad00094b0f9d2cba",
+          "head": "bdd840da1af1d628bcae467c2f4c66f1ed1e446a",
+          "run_id": "epic-179"
+        },
+        {
+          "findings": 2,
+          "findings_sha256": "1e5ec2a395ce03fec4e3f82927f9a689b34b0ba65b99c8f6745d2344081bcb8e",
+          "head": "5aa56bc68e710c4c1cf310c1398970082f2d1766",
+          "run_id": "epic-180"
+        },
+        {
+          "findings": 7,
+          "findings_sha256": "9a94b61c8dee2cc13f8a896c2f2c9a475f489389e5e148f80b9192a32d8d56b9",
+          "head": "ef15200f1223bdd8252c433fb46932242dd38207",
+          "run_id": "epic-181"
+        },
+        {
+          "findings": 9,
+          "findings_sha256": "2f2d8100d1bb34dab08830cd9df28aad4e03fe3c09f3e9162f03fee4494df534",
+          "head": "c90d4e597ae31004a6b49bab2ccc44fd96bc4454",
+          "run_id": "epic-35.16.11.2.2.10"
+        },
+        {
+          "findings": 16,
+          "findings_sha256": "37c1a47bc28d17d4e831b2c6f8266fcfe4993c01f903f1a544b5c191a33f1254",
+          "head": "a362b9b830224008d04e7580117edf51eb22c522",
+          "run_id": "epic-35.16.11.2.2.4.2.2"
+        },
+        {
+          "findings": 14,
+          "findings_sha256": "afbecc69c7216612367e7655f21d167cbf3d0cd26af2b7fa3f5ee919e4397422",
+          "head": "696f9816425c741f9fc40f51d5d88f10338bb219",
+          "run_id": "epic-35.16.11.2.2.4.4"
+        },
+        {
+          "findings": 13,
+          "findings_sha256": "ab7c6a58a43418689a6ad93dcce92b777512f3f0e6a6a1bbf977a50cf98a1f92",
+          "head": "72c4e2c0d2f0c967be531cbbacb469250d560867",
+          "run_id": "epic-35.16.11.2.2.4.5"
+        },
+        {
+          "findings": 16,
+          "findings_sha256": "7e921390f81865cfa254443706960ccb9d815a377d133055ab1feaa9ae9922a9",
+          "head": "55becb3f60344a4b735264698ff7b660e1f63dfb",
+          "run_id": "epic-35.16.11.2.2.4.5.1"
+        },
+        {
+          "findings": 1,
+          "findings_sha256": "84107e18408de2279325bad19ac833a3618a94629b8a426728f68b2ca43373a4",
+          "head": "047d3fd853f0e0c920e076162faa505f6c048a60",
+          "run_id": "epic-35.16.11.2.2.7"
+        },
+        {
+          "findings": 15,
+          "findings_sha256": "88630f95030248b52b8495eebb36ba239fe00ba46976d760dbaa565eba39f742",
+          "head": "2d1adf0ff3e07729af1121712df9cbeef4384783",
+          "run_id": "epic-35.16.11.2.2.8"
+        },
+        {
+          "findings": 8,
+          "findings_sha256": "4452aed34fab3c46b03e27ffca5cc302a526ccae32b5759f04a03e8c1114bd32",
+          "head": "a5ceb23bbad8071d726508e8156565aa59189e54",
+          "run_id": "epic-35.16.11.2.2.8.2"
+        },
+        {
+          "findings": 2,
+          "findings_sha256": "c66962fc2075754fa08c4a126b3377cf4fba27c89bbb4db3da753351766f11ac",
+          "head": "2535e01f9f904f83f127a3b9898f562c7fdee471",
+          "run_id": "epic-35.16.11.2.2.9"
+        },
+        {
+          "findings": 1,
+          "findings_sha256": "e71d22b94a64df5cc44298a0c3614d29db2bbdeca6a717159f713a662a872b1b",
+          "head": "df0e0374a0e9a18110e0e63c57709c06e2ac1995",
+          "run_id": "epic-35.16.11.2.2.9.1"
+        },
+        {
+          "findings": 7,
+          "findings_sha256": "4658a33192064d5894cb0380e28635320a6c433cbb1595819460b658612462da",
+          "head": "f1e8a4b49e8c71826f10930d7a2ac34f79e68163",
+          "run_id": "epic-35.16.11.2.3"
+        },
+        {
+          "findings": 18,
+          "findings_sha256": "fd478559bc6a09c11c7d4af630235117ef43e1076bf58e28ffe06977059600f3",
+          "head": "be3e71382bf1989b9683475d2d49913dd6b65f37",
+          "run_id": "epic-35.16.11.3"
+        },
+        {
+          "findings": 59,
+          "findings_sha256": "52111461b753f1689d717b1a354e78b0787b1c60c429154cc0d2ee391527c237",
+          "head": "2253d3e0b4aa1391fbf088c061bbd32131d63526",
+          "run_id": "epic-35.16.12.1"
+        },
+        {
+          "findings": 58,
+          "findings_sha256": "d5774fb585c84b7fb3c143fdedf876179ca94cc7448368526d1df09714f3368a",
+          "head": "e942023ae5a61da4173b241779e15ed3a363b039",
+          "run_id": "epic-35.16.13"
+        },
+        {
+          "findings": 57,
+          "findings_sha256": "a1329ada4c6a6e1228dcaa925903950bf0f9aca12dad75923fa92712fa811316",
+          "head": "5ca940d36036e9eb002489742ec4e7ece27c54d9",
+          "run_id": "epic-35.16.14"
+        },
+        {
+          "findings": 22,
+          "findings_sha256": "1fa202b462f1bb9517f484e12036cb06b74696f67bb67308e1e542c45daaba77",
+          "head": "2090fb50dfe0383e1c085e46b199570708de67ca",
+          "run_id": "epic-35.16.16"
+        },
+        {
+          "findings": 13,
+          "findings_sha256": "09692fe9d86b64e472a48cc0e8e8bdb6e1baeb166aae48f0c5184e2aeff5026d",
+          "head": "f2c25b7ff0cb9be2452e75cf1823e7ba67406d8a",
+          "run_id": "epic-35.16.17"
+        },
+        {
+          "findings": 17,
+          "findings_sha256": "70e4b9ab23288056ba97a19d141c6a13bddb1264e872bc294c6b1268c64113ba",
+          "head": "f79bf7f791fde48671c8c5c3a561dcb33d1d84c1",
+          "run_id": "epic-35.19"
+        },
+        {
+          "findings": 63,
+          "findings_sha256": "9474dc5e9fda9fe712e9b518d584adeaba325d260b3fa39bb4dc2db7ac37c1c1",
+          "head": "dd7ea971578b2177d5f4ee7ef26df5d4e101ba6a",
+          "run_id": "epic-35.21"
+        },
+        {
+          "findings": 29,
+          "findings_sha256": "ad6d1ad05dce8a29eb1d74a26ccf5a9e4a69333f8bf7119c8eaeff0d5bbfe3ea",
+          "head": "b4322144cb670ad097ad85be1f4c7018541c33af",
+          "run_id": "epic-35.22"
+        },
+        {
+          "findings": 6,
+          "findings_sha256": "e2cc370120797211405e51824587c537d492dcdf988e8bc9c001c355b74c3d3f",
+          "head": "46f41f25e4af44593630b08e829a228d5ee84650",
+          "run_id": "epic-35.23"
+        },
+        {
+          "findings": 40,
+          "findings_sha256": "fa311b59506df0924b35f05b68a8eee9de67b2d090c8d6b453280e1193b24e49",
+          "head": "74762a1be09b40b52d65e1e199c0dca0a682affb",
+          "run_id": "epic-36.4"
+        },
+        {
+          "findings": 6,
+          "findings_sha256": "d0648154dcb159e039e2fd1e1d93ea4a915211583097e483791c6a99852707f3",
+          "head": "cfbd609cfe1501a43dd12a437e974bb659a3350b",
+          "run_id": "epic-40.0"
+        },
+        {
+          "findings": 86,
+          "findings_sha256": "d67127d357778f9f3b98a1c5663d74a1355ba434fc7089e35e48d444cc9cfad4",
+          "head": "a2f899e56ec42dc3035d66439a18520f276ab357",
+          "run_id": "epic-45.0"
+        },
+        {
+          "findings": 15,
+          "findings_sha256": "91cd10198ecfd47eb2653a03ab166f611166fc610bd8b3f7601f73fc9e6614f8",
+          "head": "f2e9d898e5c6509cc40fa1ccfee1daaecae3b1c3",
+          "run_id": "epic-54"
+        },
+        {
+          "findings": 31,
+          "findings_sha256": "0f2abfe279ed2441ab85837e22f0dc913256ccf2b709f1a49afff7fe51f18c66",
+          "head": "15b04bc5a9f2aeea1090759f6518d698e425ebce",
+          "run_id": "epic-55"
+        },
+        {
+          "findings": 1,
+          "findings_sha256": "e1f4d67f4ca31d4ae265156ca5387ba7ad8485c1e116158a5812e481d45a05b6",
+          "head": "fe3fed28c477aae85a3b904135c2bf1b8afbff37",
+          "run_id": "epic-56"
+        },
+        {
+          "findings": 12,
+          "findings_sha256": "381bb2b12a0cff9b0afe231e77402600f40baa23aa4698d203591651ec735419",
+          "head": "5ead7150dfca03e18c1df25c4d112007e86ec0de",
+          "run_id": "epic-57"
+        },
+        {
+          "findings": 2,
+          "findings_sha256": "6e1d0c4c5e9fa962f2a1cec7cc2f93fb2521b3be5aec501f4a67b0da2e1dda3b",
+          "head": "d8caeb519ed01ada928752ae77daf91325b7f0f4",
+          "run_id": "epic-58"
+        },
+        {
+          "findings": 12,
+          "findings_sha256": "466482ae6e2e48903b9aa3c7c737b0e2db67d338fcb5b60f5280bae5a00b5533",
+          "head": "30eb4e9d0c586f908b101d364bd2be537e0c89f8",
+          "run_id": "epic-60"
+        },
+        {
+          "findings": 37,
+          "findings_sha256": "84857eb06bfa7552526ea2ad9292a7627c342f038f7efe39dee2485f3f6be44c",
+          "head": "3a1a2e7369cd84e8808aae595e4d09574f339268",
+          "run_id": "epic-61"
+        },
+        {
+          "findings": 4,
+          "findings_sha256": "c29c310b8ac1b56f090b68cd7641f80c0cc35d998dd610b71dca9bf14e1d07fa",
+          "head": "90e967326d99866b7d784e31479c91deccf86b5e",
+          "run_id": "epic-64"
+        },
+        {
+          "findings": 28,
+          "findings_sha256": "9549b2d6bb5cc5ef863236b7434cf1d6a7957d7bb1efd978803c98432f064798",
+          "head": "e6e54ddf2a2e8f5b7540c4f8a74f0ba8bda83a33",
+          "run_id": "epic-65"
+        },
+        {
+          "findings": 8,
+          "findings_sha256": "2aa5e44484d87c4ac2e68b160b5827ae5e17dd5f3f0292f3520dc13efbef8abf",
+          "head": "806f8b7dbb41a7c607c31720fa4b0594b8cf6651",
+          "run_id": "epic-66"
+        },
+        {
+          "findings": 3,
+          "findings_sha256": "4bde35ba4f69147067fe3d81d1e4deb7f0d1b863e1f481d7eb6a40df1de48787",
+          "head": "de41ee4aa1ee8325126219fc9d0f485c019d2295",
+          "run_id": "epic-67"
+        },
+        {
+          "findings": 23,
+          "findings_sha256": "f229bfd0656e1e81b90ee990edd667cca895abad3443e1c2705d71b4a89f561d",
+          "head": "34d3fee5e4b03e000728a599571aa4a93d249d28",
+          "run_id": "epic-70"
+        },
+        {
+          "findings": 4,
+          "findings_sha256": "bfb5460adbba4d810139078e404925f9b889885814306219807d290a9275fdc5",
+          "head": "cba61d99d057b678fa98251b6807f7fb27aee4c7",
+          "run_id": "epic-73"
+        },
+        {
+          "findings": 32,
+          "findings_sha256": "dc43755d11ac1e7d5e13d95b4af5061e3b7a7dbb641933a370030dae94893f63",
+          "head": "47d0f1e750c6d9de628b12ee4580d4d012b91e5e",
+          "run_id": "epic-74"
+        },
+        {
+          "findings": 21,
+          "findings_sha256": "88a72d0ef42a7ca24c0dc24b717ab1740eeea2d78d1f2274ea9f752c6fd23482",
+          "head": "8f18026af3cb86e1161b4f011784aae97975e7c7",
+          "run_id": "epic-76"
+        },
+        {
+          "findings": 51,
+          "findings_sha256": "088299339f6ebf89c318d922a5a704f95fd77a8526d32b0111d22566d56472fa",
+          "head": "983bfe15c48df7915f6a70ae4309df4bae55e4e4",
+          "run_id": "epic-77"
+        },
+        {
+          "findings": 20,
+          "findings_sha256": "bc4b4675f7b40d264214ac9be52bc4a97e726671c4c3f424b884c41ef9d35e6d",
+          "head": "3ffab7236edcab75ffaf5a8ea09884a13d056043",
+          "run_id": "epic-78"
+        },
+        {
+          "findings": 13,
+          "findings_sha256": "df3a95f7e107a545994b10934c25a0fba2a97dbb9d4d2b250bdb4d110259bae5",
+          "head": "6cb548fc4b9bff83fb303c846588ea1e45647fc6",
+          "run_id": "epic-80"
+        },
+        {
+          "findings": 50,
+          "findings_sha256": "ee908eed3efc9cac923599d1d52a471cc8f311b8af83a400beb2f0eef47a3376",
+          "head": "8c0d9a8bff0bc7957221fb9fe59df9ed57c3f769",
+          "run_id": "epic-89"
+        },
+        {
+          "findings": 62,
+          "findings_sha256": "66895fd2e0f4930a7db7f88271e27c1273f3acff755d3ca5717af2f470f81002",
+          "head": "f1fba1c319673ded890267186f50b6203b38f45e",
+          "run_id": "epic-90"
+        },
+        {
+          "findings": 23,
+          "findings_sha256": "3cbc743ad10b2897213e9894363852edb2e1cc665a242d8a4c1a834dd1e1ffcb",
+          "head": "74bcafd297a710347b39e1874d65ac21957e7696",
+          "run_id": "epic-91"
+        },
+        {
+          "findings": 39,
+          "findings_sha256": "04f793a3ac4cd3ef68e84d93d0b343d28744a96d4150a1d1b7a922fa74a4aeb7",
+          "head": "77f4ccb37e0056c0cd9168f616a70b976b1046a3",
+          "run_id": "epic-98"
+        }
+      ],
+      "rule": "first 50 records with a cited FILE:LINE (file non-empty, line > 0) from stored reconciled runs, ordered by (id, run_id, index), id = atcr finding id; code span = at most 60 lines from line-29 at the run's head commit; unreadable candidates skipped",
+      "skipped": [
+        {
+          "id": "04de5b6939a81dbe",
+          "index": 8,
+          "reason": "cited file is not in the run's head commit",
+          "run_id": "epic-60"
+        }
+      ]
+    }
+  },
+  "items": [
+    {
+      "id": "0069facf9eb8d547",
+      "key": "epic-45.0/4",
+      "label": "supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "(runHistory) Added --json flag to atcr history command and JSON output handling.",
+      "seconds": 0.475316,
+      "spans": []
+    },
+    {
+      "id": "00a2623802bfae7c",
+      "key": "epic-35.22/2",
+      "label": "absence",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Five new golden fixtures (history_json, scorecard_json, debt_dashboard_top50, personas_list, personas_list_scores) are added but no test in the 18-file change set reads any of them; the --json output ",
+      "seconds": 0.432474,
+      "spans": []
+    },
+    {
+      "id": "00e975ce618d80fb",
+      "key": "epic-35.16.13/12",
+      "label": "absence",
+      "marked": false,
+      "max_confidence": null,
+      "question": "(buildSlots) recordedChunks never drops an empty bin, contradicting its own doc comment (\"A bin left empty is dropped\").",
+      "seconds": 0.647083,
+      "spans": []
+    },
+    {
+      "id": "014ddac2e8b43ae2",
+      "key": "epic-45.0/1",
+      "label": "absence",
+      "marked": false,
+      "max_confidence": null,
+      "question": "(newDebtCmd) newDebtCmd adds 'recluster' to subcommand list but the diff shows no implementation of newDebtReclusterCmd in this file",
+      "seconds": 0.557365,
+      "spans": []
+    },
+    {
+      "id": "017994ef18c30482",
+      "key": "epic-35.16.11.2.2.8/14",
+      "label": "supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Pre-existing comment on the silent-lane constants is now stale: it says \"Epic 35.16.11.2.2.8 scores its `silent` outcome on the same two numbers\", but this change deliberately mints a silent_chunks co",
+      "seconds": 0.673355,
+      "spans": []
+    },
+    {
+      "id": "018d043d263e1b48",
+      "key": "epic-35.21/37",
+      "label": "not_supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "field comment 'SemanticPrefetch' repeats the field name and adds no semantics",
+      "seconds": 0.615957,
+      "spans": []
+    },
+    {
+      "id": "01f2d037792e39da",
+      "key": "epic-118/9",
+      "label": "supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "isSeverity was added and now determines prose rows; callers that previously parsed all rows may misbehave.",
+      "seconds": 0.309366,
+      "spans": []
+    },
+    {
+      "id": "022caa5a9600ed5d",
+      "key": "epic-143/2",
+      "label": "not_supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The `releasedFragments` function uses `filepath.Abs` to resolve paths.",
+      "seconds": 0.581291,
+      "spans": []
+    },
+    {
+      "id": "025b25de54f47a13",
+      "key": "epic-61/31",
+      "label": "supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The rewritten comment block leaves one line unreflowed at ~108 columns while every neighbouring line wraps at ~80, so the paragraph the change exists to clarify is the one that reads as a run-on; if t",
+      "seconds": 0.29935,
+      "spans": []
+    },
+    {
+      "id": "028f709f3883efdd",
+      "key": "epic-120/2",
+      "label": "supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "(checkLoopbackPortsFree) The dead-address cache is a local map rebuilt on every call, so the 500 ms penalty is paid again on every single darwin sandbox run for the life of the process.",
+      "seconds": 0.580201,
+      "spans": []
+    },
+    {
+      "id": "02baf5cdcd3b8812",
+      "key": "epic-106.3/37",
+      "label": "absence",
+      "marked": false,
+      "max_confidence": null,
+      "question": "(driveSeat) Handing guarded[0] to buildDebateAgent is paired with a hard-coded AlreadyGuardedMessages: 1 on the seat's Invocation, which asserts that message 0 of every Chat call the tool loop makes i",
+      "seconds": 0.715523,
+      "spans": []
+    },
+    {
+      "id": "02ffa78cbace8827",
+      "key": "epic-98/37",
+      "label": "supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "(osLevelCapSupportFor) IPv6 link-local zone formatting uses hardcoded percent separator",
+      "seconds": 0.465892,
+      "spans": []
+    },
+    {
+      "id": "0303f82858d76030",
+      "key": "epic-35.16.17/10",
+      "label": "supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "(IsPanelWide) Two empty evidence fields count as identical, so a group of 2+ invariant findings in one file where every reviewer left Evidence empty is classed panel-wide and discounted to MEDIUM \u2014 fl",
+      "seconds": 0.450839,
+      "spans": []
+    },
+    {
+      "id": "031b00099fa1ade9",
+      "key": "epic-168/0",
+      "label": "not_supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "(convert) Conversion likewise computes its before-fold and plan through pathname reads after opening the rooted store.",
+      "seconds": 0.511452,
+      "spans": []
+    },
+    {
+      "id": "0345a3b5fdc09928",
+      "key": "epic-45.0/39",
+      "label": "supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The rule file is resolved relative to the ambient cwd while the finding is read from an independently anchored review directory.",
+      "seconds": 0.65458,
+      "spans": []
+    },
+    {
+      "id": "035b546836d11b90",
+      "key": "epic-105.1/12",
+      "label": "absence",
+      "marked": false,
+      "max_confidence": null,
+      "question": "(readFragments) The leftover fragments are named in the error but nothing marks them as consumed.",
+      "seconds": 0.528526,
+      "spans": []
+    },
+    {
+      "id": "038b28f9861365f2",
+      "key": "epic-70/22",
+      "label": "not_supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "(UsageEndpoint) UsageEndpoint method comment says 'exactly as configured (it may carry userinfo)' but the actual implementation doesn't scrub",
+      "seconds": 0.548377,
+      "spans": []
+    },
+    {
+      "id": "039ed9ab2988fd6c",
+      "key": "epic-35.16.14/55",
+      "label": "supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The rewritten comment replaces a safe claim ('the published reconcile module never produces it') with an admission that two independently versioned modules now emit the same bare literal: `ClusterEvid",
+      "seconds": 0.37886,
+      "spans": []
+    },
+    {
+      "id": "041efd734409e5af",
+      "key": "epic-35.21/43",
+      "label": "not_supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "(EmitForReconcile) comment block restates code behavior ('m.Category is Merge's CLUSTER-modal value') instead of explaining why SourceCategories exists",
+      "seconds": 0.555678,
+      "spans": []
+    },
+    {
+      "id": "04496d2a166ad63d",
+      "key": "epic-101.1/16",
+      "label": "supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The recovery list records err.Error() instead of f.path.",
+      "seconds": 0.559737,
+      "spans": []
+    },
+    {
+      "id": "04685ea1f41c640a",
+      "key": "epic-55/1",
+      "label": "not_supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Deferred bins are files nobody reviews, but they have no Slot and no Result, so the coverage/index machinery that Run's own contract depends on cannot see them.",
+      "seconds": 0.742098,
+      "spans": []
+    },
+    {
+      "id": "0515b1d1ecf73278",
+      "key": "epic-91/18",
+      "label": "supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The doc rewrite left an unreflowed ~118-character line with a second sentence spliced into the middle of the first: the ceiling explanation and 'The child runs in dir, so relative' now share one line,",
+      "seconds": 0.649337,
+      "spans": []
+    },
+    {
+      "id": "057880d4fca9e1fa",
+      "key": "epic-77/40",
+      "label": "supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "filesModePaths uses manual string scanning with Index/IndexByte - complex loop that could be clearer with strings.Split or scanner",
+      "seconds": 0.500266,
+      "spans": []
+    },
+    {
+      "id": "05c38cc540432083",
+      "key": "epic-100/13",
+      "label": "supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The new `len(agents) == 0` early return in byteOvershoot.warn is unreachable by construction, and this file explicitly names that shape as an anti-pattern.",
+      "seconds": 0.71365,
+      "spans": []
+    },
+    {
+      "id": "05ea21139370ee7f",
+      "key": "epic-127/3",
+      "label": "supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "(monthFromRunID) The error message uses `filepath.Base(root.(string))` which prints only the directory name (e.g., \"repo\") instead of the full path, making it ambiguous if multiple repositories with t",
+      "seconds": 0.810604,
+      "spans": []
+    },
+    {
+      "id": "06376f668322cc95",
+      "key": "epic-113.1/6",
+      "label": "not_supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "(TestCommunityIndex_CloudPersonaTagArity) The local-persona tag schema changed from exactly 5 tags to 4 (gerald) and 6 (orson, liam), but only the doc comment of TestCommunityIndex_CloudPersonaTagArit",
+      "seconds": 0.783096,
+      "spans": []
+    },
+    {
+      "id": "063ce84528f5fbd0",
+      "key": "epic-154/9",
+      "label": "absence",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Nothing asserts that the names in serialSeams still exist.",
+      "seconds": 0.515099,
+      "spans": []
+    },
+    {
+      "id": "06856aaeed26b1c0",
+      "key": "epic-36.4/30",
+      "label": "absence",
+      "marked": false,
+      "max_confidence": null,
+      "question": "`Start` bounds concurrency per key only \u2014 there is no global cap on `running`.",
+      "seconds": 0.514867,
+      "spans": []
+    },
+    {
+      "id": "06a4d73afa97cb66",
+      "key": "epic-106.3/39",
+      "label": "supported",
+      "marked": true,
+      "max_confidence": 0.7400876879692078,
+      "question": "(callExecutor) callExecutor now runs fanout.GuardOutbound BEFORE the per-call deadline is created, so the scanner (an external gitleaks process, per internal/fanout/secretguard.go:55-58 \"one gitleaks ",
+      "seconds": 0.925308,
+      "spans": [
+        {
+          "confidence": 0.5643001794815063,
+          "end": 192,
+          "start": 187,
+          "text": "one g"
+        },
+        {
+          "confidence": 0.6277093887329102,
+          "end": 209,
+          "start": 196,
+          "text": "aks process ("
+        },
+        {
+          "confidence": 0.572523832321167,
+          "end": 218,
+          "start": 214,
+          "text": " its"
+        },
+        {
+          "confidence": 0.6272611021995544,
+          "end": 263,
+          "start": 232,
+          "text": " bounded only by the parent ctx"
+        },
+        {
+          "confidence": 0.7400876879692078,
+          "end": 630,
+          "start": 584,
+          "text": " it does so inside the MaxParallel worker pool"
+        }
+      ]
+    },
+    {
+      "id": "06a9ce2e889c5a54",
+      "key": "epic-61/20",
+      "label": "not_supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "(TestAggregateVerdicts_HoistsEveryFragmentGradeMarker) Comment update adds fixture detail ('600 two-byte runes') but doesn't explain WHY this matters to the test's purpose",
+      "seconds": 0.837368,
+      "spans": []
+    },
+    {
+      "id": "06aaf4252132ba3d",
+      "key": "epic-90/25",
+      "label": "supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "dropPrior deletes priors[dir] after a successful merge, so the invariant 'no call to priorFor for this dir ever happens again' is now enforced entirely outside this function \u2014 by writeResumedAgents sk",
+      "seconds": 0.542101,
+      "spans": []
+    },
+    {
+      "id": "06ada26e7aba100b",
+      "key": "epic-35.23/2",
+      "label": "not_supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The reap error is logged as a warning, but if the reap fails due to permissions (EPERM) or other reasons, the scratch directory might be recreated by the orphaned process, leading to a resource leak o",
+      "seconds": 0.629301,
+      "spans": []
+    },
+    {
+      "id": "074e6be33c3e18a6",
+      "key": "epic-122/11",
+      "label": "absence",
+      "marked": false,
+      "max_confidence": null,
+      "question": "(finishPendingConversionLocked) finishPendingConversionLocked now runs the destructive finishConversion from read paths, and finishConversion removes every shard named in the journal without ever veri",
+      "seconds": 0.556817,
+      "spans": []
+    },
+    {
+      "id": "078fc78a339b68eb",
+      "key": "epic-89/37",
+      "label": "supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "(TestPersistVisualEvidence_NoScreenshotsWritesNothing) The T1 acceptance criterion is quietly re-scoped to keep the test green instead of being updated.",
+      "seconds": 0.722858,
+      "spans": []
+    },
+    {
+      "id": "07983d867ac85394",
+      "key": "epic-164/1",
+      "label": "not_supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "(recordLoopInvocations) The code assumes secretGuardRedact constant includes a leading space, but the test supplies \" redact\" with a space; after TrimSpace the comparison fails, which is a hidden assu",
+      "seconds": 0.580314,
+      "spans": []
+    },
+    {
+      "id": "07a8287cf402b17a",
+      "key": "epic-35.16.14/6",
+      "label": "absence",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The runCeiling field on PreparedReview is added but never set by any production caller visible in this diff \u2014 finalizePreparedReview returns PreparedReview with the zero value, so the if ceiling <= 0 ",
+      "seconds": 0.74184,
+      "spans": []
+    },
+    {
+      "id": "07aac2487ee5f846",
+      "key": "epic-100/28",
+      "label": "not_supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "(classifyToolExit) comment cites DockerBackend.Run by line range instead of symbol name",
+      "seconds": 0.53983,
+      "spans": []
+    },
+    {
+      "id": "07b0d1ee2ccbe8d2",
+      "key": "epic-122/54",
+      "label": "supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "(conversionPending) conversionPending conflates every Lstat failure with absence.",
+      "seconds": 0.458456,
+      "spans": []
+    },
+    {
+      "id": "085c6aacc8137cae",
+      "key": "epic-55/29",
+      "label": "supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "(FixAttribution) Switching from strings.Split(evidence, reclib.EvidenceSep) to reconcile.SplitEvidence widens the attribution parse to the cluster separator as well, and Evidence is model-authored tex",
+      "seconds": 0.524985,
+      "spans": []
+    },
+    {
+      "id": "087aa427c56df0af",
+      "key": "epic-36.4/10",
+      "label": "not_supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The inter-agent sanitizer (T2) is wired to exactly one field \u2014 `Fix`.",
+      "seconds": 0.742761,
+      "spans": []
+    },
+    {
+      "id": "0885442e89d11ff0",
+      "key": "epic-45.0/27",
+      "label": "absence",
+      "marked": false,
+      "max_confidence": null,
+      "question": "(repoRoot) TestFixtureCommandContext_PinsRepoEnv tests for GIT_CEILING_DIRECTORIES but doesn't verify the value is actually the parent directory",
+      "seconds": 0.488421,
+      "spans": []
+    },
+    {
+      "id": "08bdebc740a64818",
+      "key": "epic-35.21/53",
+      "label": "absence",
+      "marked": false,
+      "max_confidence": null,
+      "question": "(run) The tool appends to whatever store directory it is pointed at and never reports the resulting record count, so a measurement run can silently measure a corpus larger than -n (the flag's own help",
+      "seconds": 0.301329,
+      "spans": []
+    },
+    {
+      "id": "08d20fd5a0a684d9",
+      "key": "epic-35.21/16",
+      "label": "supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "(run) The tool defeats the exact guard its own comment cites.",
+      "seconds": 0.403161,
+      "spans": []
+    },
+    {
+      "id": "090641ddc5fa7976",
+      "key": "epic-35.16.11.2.2.4.5/11",
+      "label": "not_supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "(TestMergeResultGroup_SalvagedChunkCountedByWhyItSalvaged) TestMergeResultGroup_SalvagedChunkCountedByWhyItSalvaged's fixture labeled \"stop-reason salvage\" sets only Salvaged: true.",
+      "seconds": 0.730941,
+      "spans": []
+    },
+    {
+      "id": "093b0a4735fbe735",
+      "key": "epic-106.3/28",
+      "label": "supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "invokeSkeptic signature now expects an additional string argument; test updated but any other callers still using the old signature will break",
+      "seconds": 0.539022,
+      "spans": []
+    },
+    {
+      "id": "095bc2c7003c97f9",
+      "key": "epic-61/16",
+      "label": "not_supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "(generateFixes) Comment block uses 'TD' reference to line 256 but that's the current line being changed, creating a self-referential loop",
+      "seconds": 0.564722,
+      "spans": []
+    },
+    {
+      "id": "0969c21526560fcf",
+      "key": "epic-45.0/33",
+      "label": "absence",
+      "marked": false,
+      "max_confidence": null,
+      "question": "New `atcr ignore` command documented but no validation that the command actually exists in the CLI or that the skill handler routes to it",
+      "seconds": 0.951157,
+      "spans": []
+    },
+    {
+      "id": "09c73340cf0167ad",
+      "key": "epic-89/19",
+      "label": "supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Ensured that a fail-open mapper retains the prefetch context, while a dropping mapper removes it.",
+      "seconds": 0.618786,
+      "spans": []
+    },
+    {
+      "id": "09d039bf8baa98e0",
+      "key": "epic-55/20",
+      "label": "supported",
+      "marked": false,
+      "max_confidence": null,
+      "question": "(buildSlots) The new deferral warning is the only stderr write in buildSlots' baseline branch that is NOT gated on warnOversized.",
+      "seconds": 0.792482,
+      "spans": []
+    },
+    {
+      "id": "0a0865ca750d474c",
+      "key": "epic-74/1",
+      "label": "supported",
+      "marked": true,
+      "max_confidence": 0.6984912157058716,
+      "question": "(TestOSLevelBackendRun_SlowDescendantCannotRecreateTheScratchTree) The shim writes the descendant pid with `echo $! > '<pidFile>'` without the atomic tmp+rename used in the sibling setsid test, while ",
+      "seconds": 0.684482,
+      "spans": [
+        {
+          "confidence": 0.6984912157058716,
+          "end": 242,
+          "start": 234,
+          "text": "require."
+        }
+      ]
+    }
+  ],
+  "marks": {
+    "absence": {
+      "marked": 0,
+      "rate": 0.0,
+      "total": 12
+    },
+    "not_supported": {
+      "marked": 0,
+      "rate": 0.0,
+      "total": 14
+    },
+    "supported": {
+      "marked": 2,
+      "rate": 0.083333,
+      "total": 24
+    }
+  },
+  "model": {
+    "name": "KRLabsOrg/lettucedect-v2-mmbert-base",
+    "package": "0.2.3",
+    "revision": "e4b105921ef7e58340279ebd0b4d24af428ca197"
+  },
+  "probes": {
+    "reason": "cpu run: the orchestrator probes apply to the GPU run only",
+    "status": "not run"
+  },
+  "schema": 1,
+  "set": "real50",
+  "threshold": 0.5,
+  "timing": {
+    "model_load_seconds": 6.662293,
+    "per_finding_seconds": {
+      "n": 50,
+      "p50": 0.562229,
+      "p95": 0.825324
+    }
+  }
+}
