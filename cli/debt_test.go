@@ -1553,6 +1553,52 @@ func TestDebtReaders_StoredSeverityIsTrimmedAtDecode(t *testing.T) {
 	assert.True(t, strings.HasPrefix(columnAt(out, "SEVERITY"), "HIGH "), "debt resolve:\n%s", out)
 }
 
+// Row 71e0faea (epic 184): a stored Confidence or Category with surrounding
+// space is trimmed at decode, beside Severity, so `debt filter --confidence
+// verified` selects a " VERIFIED " record and list and filter print the
+// category trimmed.
+func TestDebtReaders_StoredConfidenceAndCategoryAreTrimmedAtDecode(t *testing.T) {
+	padded := localdebt.Record{
+		SchemaVersion: localdebt.SchemaVersion, RunID: "2026-11-conf", Timestamp: "2026-11-01T09:00:00Z",
+		Severity: "HIGH", Confidence: " VERIFIED ", File: "pkg/a.go", Line: 1,
+		Problem: "p", Fix: "f", Category: " correctness ", EstMinutes: 10,
+	}
+	other := padded
+	other.Confidence, other.Category, other.File = "LOW", "style", "pkg/b.go"
+	padded.StampID()
+	other.StampID()
+	dir := writeLocalDebt(t, other, padded)
+
+	out, err := runDebt(t, "filter", "--store", dir, "--confidence", "verified", "--mode", "all", "--json")
+	require.NoError(t, err)
+	var doc debtFilterDoc
+	require.NoError(t, json.Unmarshal([]byte(out), &doc))
+	require.Len(t, doc.Items, 1, "--confidence verified selects the padded VERIFIED record:\n%s", out)
+	assert.Equal(t, padded.ID, doc.Items[0].ID)
+	assert.Equal(t, "VERIFIED", doc.Items[0].Confidence, "debt filter --json confidence")
+	assert.Equal(t, "correctness", doc.Items[0].Category, "debt filter --json category")
+
+	out, err = runDebt(t, "filter", "--store", dir, "--confidence", "verified", "--mode", "all")
+	require.NoError(t, err)
+	assert.NotContains(t, out, " correctness ", "debt filter output:\n%s", out)
+
+	out, err = runDebt(t, "list", "--store", dir, "--category", "correctness", "--json")
+	require.NoError(t, err)
+	var listed []localdebt.Record
+	require.NoError(t, json.Unmarshal([]byte(out), &listed))
+	require.Len(t, listed, 1)
+	assert.Equal(t, "correctness", listed[0].Category, "debt list --json")
+
+	out, err = runDebt(t, "list", "--store", dir, "--category", "correctness")
+	require.NoError(t, err)
+	lines := strings.Split(out, "\n")
+	require.GreaterOrEqual(t, len(lines), 2, out)
+	col := strings.Index(lines[0], "CATEGORY")
+	require.GreaterOrEqual(t, col, 0, out)
+	require.Greater(t, len(lines[1]), col, out)
+	assert.True(t, strings.HasPrefix(lines[1][col:], "correctness "), "debt list table:\n%s", out)
+}
+
 // unfinishableConversion writes a store holding a committed conversion whose
 // journal cannot be parsed, so a read cannot finish it and reads the store as it
 // stands (localdebt.ReadResult.ConversionUnfinished).

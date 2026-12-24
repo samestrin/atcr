@@ -649,3 +649,54 @@ func TestStreamSummaries_OverLongWarningMatchesFullReadPath(t *testing.T) {
 	assert.Equal(t, readDiag.String(), streamDiag.String(),
 		"both readers emit the over-long warning from one shared constant")
 }
+
+// Row 71e0faea (epic 184): a stored Status, Category, Origin or Confidence with
+// surrounding space (a hand-edited or foreign-written store; Append stores it
+// verbatim) is trimmed once at decode, beside Severity, so decodeRecord and
+// decodeSummary agree and every reader, folded or not, sees the trimmed value.
+func TestDecode_TrimsPaddedFieldsInBothDecoders(t *testing.T) {
+	cases := []struct {
+		field, padded, want string
+		gotRecord           func(Record) string
+		gotSummary          func(Summary) string
+	}{
+		{"status", " resolved ", "resolved",
+			func(r Record) string { return r.Status }, func(s Summary) string { return s.Status }},
+		{"category", " correctness ", "correctness",
+			func(r Record) string { return r.Category }, func(s Summary) string { return s.Category }},
+		{"origin", " manual ", "manual",
+			func(r Record) string { return r.Origin }, func(s Summary) string { return s.Origin }},
+		{"confidence", " VERIFIED ", "VERIFIED",
+			func(r Record) string { return r.Confidence }, func(s Summary) string { return s.Confidence }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.field, func(t *testing.T) {
+			line := fmt.Sprintf(`{"schema_version":%d,"run_id":"r","id":"abc","timestamp":"2026-11-01T09:00:00Z",%q:%q}`,
+				SchemaVersion, tc.field, tc.padded)
+
+			r, outcome := decodeRecord([]byte(line), "s.jsonl", io.Discard)
+			require.Equal(t, decodeOK, outcome)
+			assert.Equal(t, tc.want, tc.gotRecord(r), "decodeRecord")
+			s, ok := decodeSummary([]byte(line), "s.jsonl", io.Discard)
+			require.True(t, ok)
+			assert.Equal(t, tc.want, tc.gotSummary(s), "decodeSummary")
+
+			dir := t.TempDir()
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "2026-11.jsonl"), []byte(line+"\n"), 0o600))
+			recs, err := ReadAll(dir, ReadOpts{})
+			require.NoError(t, err)
+			require.Len(t, recs, 1)
+			assert.Equal(t, tc.want, tc.gotRecord(recs[0]), "ReadAll")
+			folded := FoldRecords(recs)
+			require.Len(t, folded, 1)
+			assert.Equal(t, tc.want, tc.gotRecord(folded[0]), "FoldRecords")
+			sums, err := ReadSummaries(dir, ReadOpts{})
+			require.NoError(t, err)
+			require.Len(t, sums, 1)
+			assert.Equal(t, tc.want, tc.gotSummary(sums[0]), "ReadSummaries")
+			fsums := FoldSummaries(sums)
+			require.Len(t, fsums, 1)
+			assert.Equal(t, tc.want, tc.gotSummary(fsums[0]), "FoldSummaries")
+		})
+	}
+}
