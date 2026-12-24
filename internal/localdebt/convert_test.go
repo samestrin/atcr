@@ -1186,3 +1186,23 @@ func TestConvert_RepointedRootReadsTheCheckedTree(t *testing.T) {
 		assert.Empty(t, foldDiff(before, storeFold(t, f.realStore())), "the checked tree folds as before")
 	})
 }
+
+// EST-13224: FinishPendingConversionForRead is the read-side finish for a caller
+// that walks the record files itself. It finishes a plan it can finish, and fills
+// opts.Result with whether one was left that it could not.
+func TestFinishPendingConversionForRead_FinishesOrReportsUnfinished(t *testing.T) {
+	t.Run("finishable", func(t *testing.T) {
+		dir, _ := halfFinishedConversion(t)
+		res := ReadResult{ConversionUnfinished: true}
+		require.NoError(t, FinishPendingConversionForRead(dir, ReadOpts{Writer: io.Discard, Result: &res}))
+		assert.False(t, res.ConversionUnfinished, "a finished plan is not unfinished")
+		requireConversionFinished(t, dir)
+	})
+	t.Run("unfinishable", func(t *testing.T) {
+		dir, _ := halfFinishedConversion(t)
+		require.NoError(t, os.WriteFile(filepath.Join(dir, convertSubdir, convertJournal), []byte("not json"), 0o600))
+		var res ReadResult
+		require.NoError(t, FinishPendingConversionForRead(dir, ReadOpts{Writer: io.Discard, Result: &res}))
+		assert.True(t, res.ConversionUnfinished, "the plan it cannot finish is reported in Result")
+	})
+}

@@ -73,6 +73,11 @@ func TestReportCmd_AXICappedHelpNamesMaxLines(t *testing.T) {
 	code, out, _ = execCmdSplit(t, "report", "--format", "axi", "--full", "r")
 	require.Equal(t, 0, code)
 	assert.Contains(t, out, "help[3]: ATCR_AXI_MAX_LINES=21 atcr report <id> --format axi --full,")
+
+	// --fields is carried too, so the remainder comes back in the same columns.
+	code, out, _ = execCmdSplit(t, "report", "--format", "axi", "--fields=id,problem", "r")
+	require.Equal(t, 0, code)
+	assert.Contains(t, out, `help[3]: "ATCR_AXI_MAX_LINES=21 atcr report <id> --format axi --fields=id,problem",`)
 }
 
 // TestReportCmd_AXIUncutCarriesNoHints: a report that fits its cap and has no
@@ -86,4 +91,14 @@ func TestReportCmd_AXIUncutCarriesNoHints(t *testing.T) {
 	assert.NotContains(t, out, "truncated: true")
 	assert.NotContains(t, out, "full size:")
 	assert.True(t, strings.HasSuffix(out, "\ntruncated: false\n"+wantReportHelp))
+}
+
+// TestAXIMaxLinesStep_CarriesFieldsSanitized: the carried --fields value goes
+// through carryValue, so one that is not a plain shell word is quoted, and an
+// invocation without --fields or --full gives the bare rerun.
+func TestAXIMaxLinesStep_CarriesFieldsSanitized(t *testing.T) {
+	assert.Equal(t, "ATCR_AXI_MAX_LINES=21 atcr report <id> --format axi",
+		axiMaxLinesStep(20, invocation{Flags: map[string]string{}}))
+	assert.Equal(t, "ATCR_AXI_MAX_LINES=21 atcr report <id> --format axi --fields='id, problem' --full",
+		axiMaxLinesStep(20, invocation{Flags: map[string]string{"fields": "id,\tproblem", "full": "true"}}))
 }

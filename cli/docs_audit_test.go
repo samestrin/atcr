@@ -3063,7 +3063,7 @@ var axiCitationPins = map[string]string{
 	"cli/suggestions.go:319-330":              "func writeAXIOrNextSteps(cmd *cobra.Command, payload toon.Object, key ",
 	"cli/suggestions.go:319-342":              "func writeAXIHelp(w io.Writer, payload toon.Object, lines []string) error {",
 	"cli/suggestions.go:332-342":              "func writeAXIHelp(w io.Writer, payload toon.Object, lines []string) error {",
-	"cli/suggestions.go:362":                  "func axiMaxLinesStep(total int, full bool) string {",
+	"cli/suggestions.go:362":                  "func axiMaxLinesStep(total int, inv invocation) string {",
 	"cli/suggestions.go:89-136":               "var suggestionRegistry = map[suggestionKey][]nextStep{",
 	"cli/telemetry.go:126-144":                "func telemetryEnabled(envEnabled bool, cfgTelemetry *bool) bool {",
 	"cli/telemetry.go:216-288":                "func maybeDiscloseTelemetry(cmd *cobra.Command, client *telemetry.Client) {",

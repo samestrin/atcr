@@ -19,6 +19,9 @@ func newDebtCompactCmd() *cobra.Command {
 			"It folds month shards only. Event files (items/, the opt-in event\n" +
 			"layout) are never rewritten or removed, so on an event-only store it\n" +
 			"is a no-op.\n\n" +
+			"A store holding a committed conversion is finished first; if that\n" +
+			"conversion cannot be finished, compact exits with its error and\n" +
+			"rewrites nothing. Run `atcr debt convert` to finish it.\n\n" +
 			"It is the only irreversible subcommand in the namespace; run it with\n" +
 			"--dry-run first to see what a real run would drop.",
 		Args: usageArgs(cobra.NoArgs),

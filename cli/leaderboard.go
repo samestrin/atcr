@@ -515,7 +515,11 @@ func runLeaderboardExportAt(cmd *cobra.Command, records []scorecard.Record, filt
 	// second pass cost 7 regex executions per field per record for an identity needing
 	// no scrubbing and 14 for one that changes once — across the whole unrotated store.
 	// (Up to 56 under the scrubPasses cap, which no current rule reaches.)
-	data, err := scorecard.ExportSelectedCached(selected, now, scrubs)
+	//
+	// The envelope comes back beside the bytes so the receipt reads its schema and
+	// reviewer-row count from memory. len(selected) would be wrong: records group by
+	// (persona, model), so the row count is len(env.Reviewers).
+	env, data, err := scorecard.ExportSelectedEnvelope(selected, now, scrubs)
 	if err != nil {
 		return err
 	}
@@ -526,7 +530,7 @@ func runLeaderboardExportAt(cmd *cobra.Command, records []scorecard.Record, filt
 	if err := writeExportFile(output, data); err != nil {
 		return err
 	}
-	return writeExportReceipt(cmd, suggestLeaderboardExport, output, data)
+	return writeExportReceipt(cmd, suggestLeaderboardExport, output, env.SubmissionSchema, len(env.Reviewers))
 }
 
 // selectPublishableRecordIdentities returns the subset of the selection whose published
