@@ -77,7 +77,7 @@ var helpExamples = map[string][]helpExample{
 	},
 	"atcr debt add": {
 		{"atcr debt add", "prompt for each field (on a terminal)"},
-		{`atcr debt add --severity HIGH --file x.go:12 --problem "nil map" --fix init`, "prompts only for --category (on a terminal)"},
+		{`atcr debt add --severity HIGH --file x.go:12 --problem "nil map" --fix init`, "the prompts prefill these flags (on a terminal)"},
 	},
 	"atcr debt backfill-justifications": {
 		{"atcr debt backfill-justifications --dry-run", "what would change; writes nothing"},

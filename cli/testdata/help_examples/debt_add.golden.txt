@@ -1,4 +1,4 @@
   atcr debt add
     # prompt for each field (on a terminal)
   atcr debt add --severity HIGH --file x.go:12 --problem "nil map" --fix init
-    # prompts only for --category (on a terminal)
+    # the prompts prefill these flags (on a terminal)
