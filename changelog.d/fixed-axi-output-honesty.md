@@ -1,0 +1,2 @@
+- `atcr debt group --axi` now puts each group's `items` first in the group row, so the stock TOON decoder (`goaxi.Decode`) reads the payload back; it rejected the old layout with `invalid indentation for tabular row`. (epic 181)
+- The AXI `recorded` detail of `atcr debt sync-outcomes` is now formatted from the recorded-row data instead of the human summary line, so rewording the human output can no longer silently change the agent-facing detail. (epic 181)
