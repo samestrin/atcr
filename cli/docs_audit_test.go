@@ -3986,7 +3986,74 @@ var invocationFieldGuards = map[string]invocationGuard{
 // first table under `## Invocation` whose header starts `| Command | AXI
 // output |`.
 func invocationTableRows(md string) []invocationRow {
-	return nil
+	section, _ := markdownSection(md, regexp.MustCompile(`^Invocation$`))
+	var rows []invocationRow
+	inTable := false
+	for _, ln := range strings.Split(section, "\n") {
+		ln = strings.TrimSpace(ln)
+		if !inTable {
+			inTable = strings.HasPrefix(ln, "| Command | AXI output |")
+			continue
+		}
+		if !strings.HasPrefix(ln, "|") {
+			break
+		}
+		cells := strings.Split(strings.Trim(ln, "|"), "|")
+		cmd := strings.TrimSpace(cells[0])
+		if strings.HasPrefix(cmd, "---") {
+			continue
+		}
+		payload := ""
+		if len(cells) > 2 {
+			payload = strings.TrimSpace(strings.Join(cells[2:], "|"))
+		}
+		rows = append(rows, invocationRow{cmd, payload})
+	}
+	return rows
+}
+
+// payloadFields reads the first {...} list of a payload cell: each top-level
+// key, mapped to the row fields a key written name[a,b] lists (nil for a plain
+// key, and {"..."} for an elided list). ok is false when the cell has none.
+func payloadFields(cell string) (fields map[string][]string, ok bool) {
+	start := strings.Index(cell, "{")
+	end := strings.Index(cell, "}")
+	if start < 0 || end < start {
+		return nil, false
+	}
+	inner := cell[start+1 : end]
+	var parts []string
+	depth, last := 0, 0
+	for i, c := range inner {
+		switch c {
+		case '[':
+			depth++
+		case ']':
+			depth--
+		case ',':
+			if depth == 0 {
+				parts = append(parts, inner[last:i])
+				last = i + 1
+			}
+		}
+	}
+	parts = append(parts, inner[last:])
+	fields = map[string][]string{}
+	for _, p := range parts {
+		name, list, hasList := strings.Cut(strings.TrimSpace(p), "[")
+		if name == "" {
+			continue
+		}
+		fields[name] = nil
+		if !hasList {
+			continue
+		}
+		for _, f := range strings.Split(strings.TrimSuffix(list, "]"), ",") {
+			fields[name] = append(fields[name], strings.TrimSpace(f))
+		}
+		slices.Sort(fields[name])
+	}
+	return fields, len(fields) > 0
 }
 
 // invocationGuardErrors checks rows against manifest both ways and, for each
@@ -3994,7 +4061,99 @@ func invocationTableRows(md string) []invocationRow {
 // probe's document carries. help[] is on every agent-path document and is not
 // listed per row, so it is not compared.
 func invocationGuardErrors(t *testing.T, rows []invocationRow, manifest map[string]invocationGuard) []string {
-	return nil
+	if len(rows) == 0 {
+		return []string{"the Invocation table has no rows"}
+	}
+	var errs []string
+	seen := map[string]bool{}
+	for _, row := range rows {
+		seen[row.command] = true
+		g, ok := manifest[row.command]
+		switch {
+		case !ok:
+			errs = append(errs, fmt.Sprintf("row %s has no entry in invocationFieldGuards; add it guarded by a probe or unguarded with a reason", row.command))
+			continue
+		case g.probe != nil && g.reason != "":
+			errs = append(errs, fmt.Sprintf("row %s is both guarded and unguarded", row.command))
+			continue
+		case g.probe == nil:
+			if strings.TrimSpace(g.reason) == "" {
+				errs = append(errs, fmt.Sprintf("row %s is unguarded with an empty reason", row.command))
+			}
+			continue
+		}
+		errs = append(errs, invocationRowFieldErrors(t, row, g.probe)...)
+	}
+	for key := range manifest {
+		if !seen[key] {
+			errs = append(errs, fmt.Sprintf("invocationFieldGuards entry %s names no row of the Invocation table", key))
+		}
+	}
+	slices.Sort(errs)
+	return errs
+}
+
+// invocationRowFieldErrors runs one guarded row's probe in its own subtest, so
+// the working directory isolate moves comes back before the next probe reads
+// its fixture, and compares the document's keys with the row's listed fields.
+func invocationRowFieldErrors(t *testing.T, row invocationRow, probe func(*testing.T) map[string]any) []string {
+	listed, ok := payloadFields(row.payload)
+	if !ok {
+		return []string{fmt.Sprintf("row %s lists no {...} fields to compare", row.command)}
+	}
+	var doc map[string]any
+	t.Run(row.command, func(t *testing.T) { doc = probe(t) })
+	emitted := make([]string, 0, len(doc))
+	for k := range doc {
+		if k != "help" {
+			emitted = append(emitted, k)
+		}
+	}
+	if len(emitted) == 0 {
+		return []string{fmt.Sprintf("row %s: the guarded probe emitted no keys", row.command)}
+	}
+	slices.Sort(emitted)
+	keys := make([]string, 0, len(listed))
+	for k := range listed {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	var errs []string
+	if !slices.Equal(keys, emitted) {
+		errs = append(errs, fmt.Sprintf("row %s lists keys [%s]; the renderer emits [%s]", row.command, strings.Join(keys, ","), strings.Join(emitted, ",")))
+	}
+	for _, name := range keys {
+		want := listed[name]
+		if want == nil {
+			continue
+		}
+		if slices.Equal(want, []string{"..."}) {
+			errs = append(errs, fmt.Sprintf("row %s lists %s[...]; a guarded row names its row fields", row.command, name))
+			continue
+		}
+		list, _ := doc[name].([]any)
+		got := map[string]bool{}
+		for _, r := range list {
+			if m, ok := r.(map[string]any); ok {
+				for k := range m {
+					got[k] = true
+				}
+			}
+		}
+		if len(got) == 0 {
+			errs = append(errs, fmt.Sprintf("row %s: the renderer's %s has no rows to compare with %s[%s]", row.command, name, name, strings.Join(want, ",")))
+			continue
+		}
+		have := make([]string, 0, len(got))
+		for k := range got {
+			have = append(have, k)
+		}
+		slices.Sort(have)
+		if !slices.Equal(want, have) {
+			errs = append(errs, fmt.Sprintf("row %s lists %s[%s]; the renderer's %s rows carry [%s]", row.command, name, strings.Join(want, ","), name, strings.Join(have, ",")))
+		}
+	}
+	return errs
 }
 
 // TestDocsAudit_InvocationTableFieldsMatchRenderers guards each row's field
