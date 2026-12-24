@@ -661,30 +661,24 @@ func runBenchmarkExport(cmd *cobra.Command, _ []string) error {
 	if err := writeExportFile(output, out); err != nil {
 		return err
 	}
-	return writeExportReceipt(cmd, suggestBenchmarkExport, output, out,
+	return writeExportReceipt(cmd, suggestBenchmarkExport, output, sub.SubmissionSchema, len(sub.Reviewers),
 		toon.Field{Key: "suite", Value: sub.Suite},
 		toon.Field{Key: "suite_version", Value: sub.SuiteVersion})
 }
 
 // writeExportReceipt is the agent-path receipt of a public export written with
 // --output (benchmark export, leaderboard export): the file, any identity fields
-// the caller adds, and the envelope's schema version and reviewer-row count, read
-// back from the bytes that were written. Human mode prints nothing, as before.
-func writeExportReceipt(cmd *cobra.Command, key suggestionKey, output string, doc []byte, identity ...toon.Field) error {
+// the caller adds, and the envelope's schema version and reviewer-row count. The
+// caller passes those two from the value it encoded, so nothing re-parses the
+// file just written. Human mode prints nothing, as before.
+func writeExportReceipt(cmd *cobra.Command, key suggestionKey, output string, schema, reviewers int, identity ...toon.Field) error {
 	if !axiFromContext(cmd.Context()) {
 		return nil
 	}
-	var env struct {
-		SubmissionSchema int               `json:"submission_schema"`
-		Reviewers        []json.RawMessage `json:"reviewers"`
-	}
-	if err := json.Unmarshal(doc, &env); err != nil {
-		return fmt.Errorf("reading back the written submission: %w", err)
-	}
 	summary := append([]toon.Field{{Key: "output", Value: output}}, identity...)
 	summary = append(summary,
-		toon.Field{Key: "submission_schema", Value: env.SubmissionSchema},
-		toon.Field{Key: "reviewers", Value: len(env.Reviewers)})
+		toon.Field{Key: "submission_schema", Value: schema},
+		toon.Field{Key: "reviewers", Value: reviewers})
 	return writeAXIResult(cmd.OutOrStdout(), axiResult{
 		Summary: summary,
 		Help:    renderSuggestions(key, invocation{Flags: invocationFlags(cmd)}),
