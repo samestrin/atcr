@@ -903,6 +903,10 @@ event-only store it is a successful no-op that says so, and on a mixed store it
 reports the event records it left untouched. Automatic compaction therefore has
 nothing to shrink in an event-only store.
 
+A store holding a committed conversion is finished first. If that conversion
+cannot be finished, `atcr debt compact` (with or without `--dry-run`) exits with
+the error and rewrites nothing; run `atcr debt convert` to finish it.
+
 ### `atcr debt convert`
 
 Moves a store from month shards to the [event layout](#event-layout-one-file-per-item).
@@ -944,9 +948,11 @@ Flags: `--store`, `--dry-run`.
   committed. So does the next command that reads the store (`atcr debt list`,
   `filter`, `compact` and the others), so a record is never counted twice in the
   meantime; if it cannot finish the conversion it warns that some records may be
-  counted twice and reads the store as it stands; `debt report`, `debt dashboard`
-  and the `debt resolve` worklist add their own note naming `atcr debt convert`
-  on stderr, so their stdout is unchanged. A journal it cannot even check
+  counted twice and reads the store as it stands (except `compact`, which exits
+  with the error and rewrites nothing); `debt report`, `debt dashboard`, the
+  `debt resolve` worklist, `debt resolve <id>`, `debt recluster`,
+  `debt sync-outcomes` and `debt lock` add their own note naming
+  `atcr debt convert` on stderr, so their stdout is unchanged. A journal it cannot even check
   (`.convert/COMMIT` unreadable, for example a permission error) is an error,
   not a warning: the command cannot tell whether a record would be counted twice.
   If a conversion fails after it opted the store in to the event layout, it says

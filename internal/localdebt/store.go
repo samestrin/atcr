@@ -82,6 +82,14 @@ func finishPendingConversionForRead(dir string, opts ReadOpts) error {
 	return err
 }
 
+// FinishPendingConversionForRead is finishPendingConversionForRead for a caller
+// that walks the record files itself (RecordFiles, ReadRecords) rather than through
+// ReadAll or StreamSummaries: it finishes a committed conversion first, fills
+// opts.Result the way those reads do, and must not be called under the store lock.
+func FinishPendingConversionForRead(dir string, opts ReadOpts) error {
+	return finishPendingConversionForRead(dir, opts)
+}
+
 // diagWriter resolves a diagnostics sink: the caller-supplied writer, or os.Stderr
 // when nil or a typed nil of any kind.
 func diagWriter(w io.Writer) io.Writer {

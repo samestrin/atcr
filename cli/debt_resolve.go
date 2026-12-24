@@ -460,14 +460,41 @@ func hydrateOpenDebt(dir string, ids []string, opts localdebt.ReadOpts) ([]local
 // it streams every record file in dir (month shards and event files) one file at
 // a time and retains the RAW (unfolded) records for the wanted ids, so peak memory
 // is one file plus the wanted ids' own history rather than the whole store. hydrateDebtIDs folds
-// this for the worklist; markDebtResolved calls it directly for its single
+// the same walk (walkDebtIDRecords) for the worklist; markDebtResolved calls it directly for its single
 // target id.
 //
 // Every error leaving this function is redacted, the way localdebt.ReadAll
 // redacts the read path this replaced: an EACCES here carries the absolute,
 // username-bearing shard path, and reaching the user unredacted would be a
 // regression against the store package's SECURITY contract.
+//
+// Like ReadAll, it first finishes a committed conversion (EST-13224), filling
+// opts.Result when set, and writes noteConversionUnfinished to opts.Writer when
+// the conversion stays unfinished. hydrateDebtIDs, whose pass 1 already did both,
+// walks the files through walkDebtIDRecords instead, so the note is said once.
 func collectDebtIDRecords(dir string, ids []string, opts localdebt.ReadOpts) ([]localdebt.Record, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	if opts.Result == nil {
+		opts.Result = &localdebt.ReadResult{}
+	}
+	if err := localdebt.FinishPendingConversionForRead(dir, opts); err != nil {
+		return nil, err
+	}
+	if opts.Result.ConversionUnfinished {
+		w := opts.Writer
+		if w == nil {
+			w = os.Stderr
+		}
+		noteConversionUnfinished(w)
+	}
+	return walkDebtIDRecords(dir, ids, opts)
+}
+
+// walkDebtIDRecords is collectDebtIDRecords's shard walk without the conversion
+// finish, for a pass 2 whose pass 1 already ran it.
+func walkDebtIDRecords(dir string, ids []string, opts localdebt.ReadOpts) ([]localdebt.Record, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
@@ -506,7 +533,7 @@ func collectDebtIDRecords(dir string, ids []string, opts localdebt.ReadOpts) ([]
 // every hydrated id, which is what `debt list` needs — it renders closed and
 // location-less records, so dropping them here would silently shorten the table.
 func hydrateDebtIDs(dir string, ids []string, opts localdebt.ReadOpts, keep func(localdebt.Record) bool) ([]localdebt.Record, error) {
-	retained, err := collectDebtIDRecords(dir, ids, opts)
+	retained, err := walkDebtIDRecords(dir, ids, opts)
 	if err != nil {
 		return nil, err
 	}
