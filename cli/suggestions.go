@@ -357,11 +357,14 @@ func writeNextStepsCmd(cmd *cobra.Command, key suggestionKey, inv invocation) {
 
 // axiMaxLinesStep is the help[] step a row-capped `report --axi` leads with
 // (Exception 4, axi.md principles 3 and 9): the same report rerun with
-// ATCR_AXI_MAX_LINES raised to fit all total rows plus the header line. --full
-// rides along when this run used it, so the remainder comes back the same way.
-func axiMaxLinesStep(total int, full bool) string {
+// ATCR_AXI_MAX_LINES raised to fit all total rows plus the header line. A
+// validated --fields (sanitized by carryValue) and --full ride along when set.
+func axiMaxLinesStep(total int, inv invocation) string {
 	line := fmt.Sprintf("ATCR_AXI_MAX_LINES=%d atcr report %s --format axi", total+1, idPlaceholder)
-	if full {
+	if v, ok := inv.Flags["fields"]; ok {
+		line += " --fields=" + carryValue(v)
+	}
+	if inv.Flags["full"] == "true" {
 		line += " --full"
 	}
 	return line

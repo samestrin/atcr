@@ -207,7 +207,7 @@ func runReport(cmd *cobra.Command, args []string) error {
 		// command that retrieves the remainder (Exception 4).
 		steps := renderSuggestions(suggestReport, invocation{Flags: invocationFlags(cmd)})
 		if len(findings) > report.AXIRowLimit(maxLines) {
-			steps = append([]string{axiMaxLinesStep(len(findings), full)}, steps...)
+			steps = append([]string{axiMaxLinesStep(len(findings), invocation{Flags: invocationFlags(cmd)})}, steps...)
 		}
 		if err := goaxi.WriteHelp(&buf, steps); err != nil {
 			return fmt.Errorf("axi output rendering failed: %w", err)
