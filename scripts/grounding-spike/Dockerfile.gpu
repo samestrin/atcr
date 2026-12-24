@@ -34,3 +34,7 @@ RUN python -c "import sys; from huggingface_hub import snapshot_download; snapsh
  && chmod -R a+rX /opt/model
 ENV GROUNDING_MODEL=$MODEL GROUNDING_MODEL_REVISION=$MODEL_REVISION GROUNDING_MODEL_PATH=/opt/model \
     HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+# Triton needs CUDA capability 7.0+, so the sm_61 card must run plain eager
+# kernels: ModernBERT compiles its embeddings by default (TORCHDYNAMO_DISABLE),
+# and torch routes some eager ops to Triton kernels (TORCH_DISABLE_NATIVE_JIT).
+ENV TORCHDYNAMO_DISABLE=1 TORCH_DISABLE_NATIVE_JIT=1
