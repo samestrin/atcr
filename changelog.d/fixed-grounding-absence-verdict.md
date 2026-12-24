@@ -1,0 +1,1 @@
+- The grounding-v1 results now mark the human-authored absence condition and overall adoption-gate verdict as not measurable because only 4 of the 10 required human-authored absence items are available; the raw 0 / 4 result remains recorded and no pass is claimed. (epic 115)
