@@ -1,0 +1,4 @@
+  atcr debt recluster <id> --kind wrong-merge --reason "unrelated races"
+    # should not be merged
+  atcr debt recluster <id> --kind wrong-split --with <id2> --reason "one issue"
+    # should be one finding

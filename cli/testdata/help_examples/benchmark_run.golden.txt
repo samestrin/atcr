@@ -1,0 +1,6 @@
+  atcr benchmark run --suite-path ./my-suite --output run.json
+    # run the suite
+  atcr benchmark run --suite-path ./my-suite --checkpoint run.ckpt.json
+    # resumable
+  atcr benchmark run --suite-path ./my-suite --replicates 3
+    # three runs per case

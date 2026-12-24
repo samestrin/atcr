@@ -1,0 +1,6 @@
+  atcr debt resolve --severity HIGH
+    # list open HIGH items
+  atcr debt resolve <id>
+    # mark one resolved
+  atcr debt resolve <id> --status wontfix --reason "false positive"
+    # dismiss one

@@ -1,0 +1,2 @@
+  atcr leaderboard export                                       # the submission JSON to stdout
+  atcr leaderboard export --since 12w --output submission.json  # 12 weeks, to a file
