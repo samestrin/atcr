@@ -1,6 +1,6 @@
 # Grounding check spike results
 
-**Verdict: FAIL.** At the recorded threshold of **0.5**, LettuceDetect did not meet the adoption gate. The measurements below are the record; no optional-sidecar follow-up epic is proposed.
+**Verdict: NOT MEASURABLE.** At the recorded threshold of **0.5**, the four measurable adoption-gate conditions fail. The human-authored absence condition is not measurable because only 4 of the 10 items required by AC4 are available, so the overall verdict is not measurable and no pass is claimed. The measurements below are the record; no optional-sidecar follow-up epic is proposed.
 
 All runs used `lettucedetect` 0.2.3 with `KRLabsOrg/lettucedect-v2-mmbert-base` at revision `e4b105921ef7e58340279ebd0b4d24af428ca197`. An item is marked when at least one predicted span has confidence at or above the threshold. Percentages below are rounded to two decimal places.
 
@@ -54,8 +54,8 @@ Sources: [`gpu-full`](results/2026-12-24-gpu-full.json) and [`gpu-real50`](resul
 |---|---:|---:|---|
 | Known-false items marked | At least 40% | 28.46% (35 / 123) | **Fail** |
 | Known-true human-authored items marked | At most 5% | 6.06% (2 / 33) | **Fail** |
-| Known-true human-authored absence items marked | At most 10% | 0.00% (0 / 4) | **Pass** |
+| Known-true human-authored absence items marked | At most 10% | 0.00% (0 / 4) | **Not measurable (4 of the 10 items needed)** |
 | Real findings labelled “content not supported” marked | At least 30% | 0.00% (0 / 14) | **Fail** |
 | Real findings labelled “supported” marked | At most 5% | 8.33% (2 / 24) | **Fail** |
 
-Only the human-authored absence condition passes. The real-finding absence class is reported above but is not gated. Because the adoption gate fails, the spike closes without a sidecar plan or changes to review behavior.
+No adoption-gate condition passes: the four measurable conditions fail, and the human-authored absence condition is not measurable with 4 of the 10 items needed (raw result 0 / 4). The real-finding absence class is reported above but is not gated. Under AC4 the overall verdict is not measurable; the spike closes without a sidecar plan or changes to review behavior.
