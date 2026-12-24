@@ -736,7 +736,7 @@ refused outside AXI output: the JSON document always carries every field.
 
 With `--axi`, a `problem` or `fix` cell over 500 characters is cut the way
 `atcr report` cuts a findings cell: its first 497 characters, an ellipsis, then
-`(truncated: true, full size: N chars; --full prints it whole)`. `--full` prints
+`(truncated: true, full size: N runes; --full prints it whole)`. `--full` prints
 every cell whole and, like `--fields`, is refused outside AXI output. Each view
 ends with a `help[]` block of next steps (`debt filter`: `atcr debt validate`
 and `atcr debt resolve <id>`; `debt clean`: `atcr debt filter` and

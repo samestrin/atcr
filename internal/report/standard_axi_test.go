@@ -333,7 +333,7 @@ func TestAXIText_SanitizesBeforeTruncating(t *testing.T) {
 	assert.NotContains(t, got, "\uFFFD", "invalid UTF-8 must be stripped, not replaced, on over-cap fields too")
 	// The cut keeps 497 runes + ellipsis (500), then the Exception 3 size hint,
 	// whose size is the sanitized length (501, the invalid byte stripped).
-	assert.Equal(t, strings.Repeat("a", 497)+"... (truncated: true, full size: 501 chars; --full prints it whole)", got,
+	assert.Equal(t, strings.Repeat("a", 497)+"... (truncated: true, full size: 501 runes; --full prints it whole)", got,
 		"cap applies to the sanitized text (497 runes + ellipsis = 500)")
 
 	// 450 clean runes padded with 60 ESC bytes: sanitized length fits, no cut.
