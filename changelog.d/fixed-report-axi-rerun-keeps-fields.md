@@ -1,0 +1,1 @@
+- A row-capped `atcr report --format axi` run with `--fields` now leads its `help[]` with an `ATCR_AXI_MAX_LINES` rerun that keeps the same `--fields` value, so the remainder comes back in the same columns. A run without `--fields` gets the same hint as before. (epic 185)
