@@ -1,0 +1,4378 @@
+{
+  "date": "2026-12-24",
+  "device": {
+    "dtype": "float32",
+    "kind": "gpu",
+    "memory_fraction": 0.25,
+    "name": "NVIDIA GeForce GTX 1080 Ti",
+    "threads": null
+  },
+  "input": {
+    "files": {
+      "known-false.jsonl": "0934b9110667d45ce152add5efe2b7f6230780930512bb0a23caa565223e37c0",
+      "known-true.jsonl": "4cd3504024ffb9df986e786e85747fcaf358899b6b41efee98d5848f23b2a30e"
+    }
+  },
+  "items": [
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/d7a00149af50",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/d7a00149af50",
+      "marked": true,
+      "max_confidence": 0.5825057625770569,
+      "question": "Avoid `Math.random()` for React keys.",
+      "seconds": 0.205733,
+      "spans": [
+        {
+          "confidence": 0.5825057625770569,
+          "end": 132,
+          "start": 104,
+          "text": " Tooltip/TableRow to remount"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/724f4c9dc584",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/724f4c9dc584",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Component naming convention: Since GetTooltip uses React hooks (useTheme), it's a React component and should follow PascalCase naming convention (e.g., TooltipContent) to clearly indicate it's a compo",
+      "seconds": 0.050634,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/c470fbec571c",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/c470fbec571c",
+      "marked": false,
+      "max_confidence": null,
+      "question": "GetTooltip function uses useTheme() hook but is not defined as a React component.",
+      "seconds": 0.046372,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/55e74469bc70",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/55e74469bc70",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Hard-coded strings should be internationalized.",
+      "seconds": 0.078075,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/5409d60c83be",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/5409d60c83be",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Potential stability issue: `Object.keys(phases)?.map(...)` assumes `phases` is a plain object.",
+      "seconds": 0.05383,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/992f36404d78",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/992f36404d78",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The translation key `queuePage.jobTable.intervalHeader` is missing in `client/src/locales/en.json`.",
+      "seconds": 0.022833,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/c7fa33f305bb",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/c7fa33f305bb",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Missing null check for monitorInterval.",
+      "seconds": 0.022299,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/fb339b277c85",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/fb339b277c85",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The new regex allows leading slashes (`(\\/+)?) which may unintentionally accept invalid inputs.",
+      "seconds": 0.027343,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/c7dc33202b37",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/c7dc33202b37",
+      "marked": true,
+      "max_confidence": 0.5959526300430298,
+      "question": "Potential compatibility/runtime risk: this change assumes `this.db.statusPageModule` always exists and exposes `deleteStatusPage`.",
+      "seconds": 0.035496,
+      "spans": [
+        {
+          "confidence": 0.5959526300430298,
+          "end": 649,
+          "start": 645,
+          "text": " res"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/90c66754fcbd",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/90c66754fcbd",
+      "marked": true,
+      "max_confidence": 0.8861004114151001,
+      "question": "Running migrations on every database connection may not be intended behavior.",
+      "seconds": 0.019227,
+      "spans": [
+        {
+          "confidence": 0.8861004114151001,
+          "end": 180,
+          "start": 77,
+          "text": " Consider moving this to application startup or making it conditional to prevent unnecessary executions"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/2e097eac6d02",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/2e097eac6d02",
+      "marked": true,
+      "max_confidence": 0.659191906452179,
+      "question": "For improved performance with larger datasets, consider collecting promises from monitor.save() calls then resolving them concurrently using Promise.all().",
+      "seconds": 0.024667,
+      "spans": [
+        {
+          "confidence": 0.659191906452179,
+          "end": 225,
+          "start": 185,
+          "text": " which can slow migrations significantly"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/87f3344519e2",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/87f3344519e2",
+      "marked": false,
+      "max_confidence": null,
+      "question": "**Issue: Using console.log in production code**",
+      "seconds": 0.027123,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/6617239c5f91",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/6617239c5f91",
+      "marked": true,
+      "max_confidence": 0.909024715423584,
+      "question": "The `runMigrations` function is an async function but lacks error handling.",
+      "seconds": 0.033364,
+      "spans": [
+        {
+          "confidence": 0.909024715423584,
+          "end": 505,
+          "start": 465,
+          "text": "console.error('Migration failed:', err);"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/87fff047f47a",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/87fff047f47a",
+      "marked": false,
+      "max_confidence": null,
+      "question": "`updateJob` is `async` but the scheduler call isn\u2019t awaited.",
+      "seconds": 0.047189,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/f4e13ca603fc",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/f4e13ca603fc",
+      "marked": true,
+      "max_confidence": 0.8056105971336365,
+      "question": "Missing error handling and null checks.",
+      "seconds": 0.03599,
+      "spans": [
+        {
+          "confidence": 0.5612982511520386,
+          "end": 249,
+          "start": 235,
+          "text": " log recording"
+        },
+        {
+          "confidence": 0.5480329990386963,
+          "end": 348,
+          "start": 347,
+          "text": "\n"
+        },
+        {
+          "confidence": 0.8056105971336365,
+          "end": 402,
+          "start": 349,
+          "text": "\t\t\tthrow new Error(\"Monitor parameter is required\");\n"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/3be9fb36301a",
+      "is_ai_comment": false,
+      "key": "bluewave-labs-checkmate-pr-2883/3be9fb36301a",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Passing the entire MongoDB document via `monitor.toObject()` creates tight coupling with schema structure and risks invalid historical job data if monitor fields change.",
+      "seconds": 0.021067,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/7d82122e48e2",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/7d82122e48e2",
+      "marked": false,
+      "max_confidence": null,
+      "question": "**Breaking change: API compatibility issue**",
+      "seconds": 0.026226,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/fa7cf5665b2c",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/fa7cf5665b2c",
+      "marked": true,
+      "max_confidence": 0.8095281720161438,
+      "question": "`monitorInterval` reads from `job?.data?.interval`.",
+      "seconds": 0.022621,
+      "spans": [
+        {
+          "confidence": 0.8095281720161438,
+          "end": 230,
+          "start": 159,
+          "text": " a fallback to the job\u2019s repeat setting (depending on scheduler schema)"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/7d4e4e1944cc",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/7d4e4e1944cc",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The `match` function is imported from 'assert' but is never used in the code.",
+      "seconds": 0.019037,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/bbc9c0324677",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/bbc9c0324677",
+      "marked": true,
+      "max_confidence": 0.5909180045127869,
+      "question": "**Issue: Missing logging for expected value matching**",
+      "seconds": 0.039741,
+      "spans": [
+        {
+          "confidence": 0.5909180045127869,
+          "end": 258,
+          "start": 257,
+          "text": "."
+        },
+        {
+          "confidence": 0.5049261450767517,
+          "end": 265,
+          "start": 264,
+          "text": "."
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/6c8c6dac218b",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/6c8c6dac218b",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Consider simplifying the conditional structure here.",
+      "seconds": 0.036521,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/f8327ac80cd2",
+      "is_ai_comment": false,
+      "key": "bluewave-labs-checkmate-pr-2883/f8327ac80cd2",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Matching failures overwrite non-200 HTTP status codes (e.g., 404) with 500, misclassifying client errors as server errors and triggering incorrect monitoring alerts.",
+      "seconds": 0.030642,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/478c690ff1c8",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/478c690ff1c8",
+      "marked": true,
+      "max_confidence": 0.676712155342102,
+      "question": "Missing type check: The code calls `payload.includes(expectedValue)` without verifying that `payload` is a string.",
+      "seconds": 0.035695,
+      "spans": [
+        {
+          "confidence": 0.676712155342102,
+          "end": 207,
+          "start": 175,
+          "text": " this will throw a runtime error"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/9077a90a6861",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/9077a90a6861",
+      "marked": true,
+      "max_confidence": 0.8174847364425659,
+      "question": "Missing null check: The code calls `.replace()` and `.toLowerCase()` on `monitor.url` without verifying it's not null or undefined.",
+      "seconds": 0.056033,
+      "spans": [
+        {
+          "confidence": 0.8174847364425659,
+          "end": 164,
+          "start": 131,
+          "text": " This could cause a runtime error"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/5e80e60425cf",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/5e80e60425cf",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The docker container matching logic is complex and would benefit from comments explaining the priority system (exact ID > exact name > partial ID).",
+      "seconds": 0.053547,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/ae682a99d750",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/ae682a99d750",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The ambiguous match check logic is flawed.",
+      "seconds": 0.091681,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/9369ca0574e8",
+      "is_ai_comment": false,
+      "key": "bluewave-labs-checkmate-pr-2883/9369ca0574e8",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Duplicate assignment to `dockerResponse.status` overwrites the HTTP 404 response code with boolean false during ambiguous container matching, breaking the expected response structure for Docker monito",
+      "seconds": 0.055099,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/3abce164f106",
+      "is_ai_comment": false,
+      "key": "bluewave-labs-checkmate-pr-2883/3abce164f106",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The change to a strict inequality (`<`) in the recovery condition prevents monitors from recovering when failure rate exactly matches the threshold (e.g., 60% with 60% threshold), creating a \"sticky\" ",
+      "seconds": 0.024742,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/ea5a6880aa14",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/ea5a6880aa14",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Avoid using 'any' type.",
+      "seconds": 0.04188,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/a782d09b1ab2",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/a782d09b1ab2",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The `@ts-expect-error` comment suppresses a legitimate TypeScript type error.",
+      "seconds": 0.071067,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/bf647318cc89",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/bf647318cc89",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Hard-coded string: `'text-delta'` is a protocol constant.",
+      "seconds": 0.046722,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/18d49f2f9f04",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/18d49f2f9f04",
+      "marked": false,
+      "max_confidence": null,
+      "question": "**Type Safety Improvement**",
+      "seconds": 0.052057,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/2b9d4efcf29c",
+      "is_ai_comment": false,
+      "key": "cherryhq-cherry-studio-pr-5637/2b9d4efcf29c",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The tag extraction logic in `extractReasoningMiddleware` lacks validation for nested or malformed tags, risking incorrect content extraction; implement structural validation and explicit error handlin",
+      "seconds": 0.072169,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/707de1477710",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/707de1477710",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Missing error handling in async function.",
+      "seconds": 0.070009,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/f980ac9c2bf2",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/f980ac9c2bf2",
+      "marked": true,
+      "max_confidence": 0.703335702419281,
+      "question": "Type safety: `Record<string, any>` weakens typing and spreads `any` through callers.",
+      "seconds": 0.073808,
+      "spans": [
+        {
+          "confidence": 0.703335702419281,
+          "end": 250,
+          "start": 227,
+          "text": "Record<string, unknown>"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/d4289d98b910",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/d4289d98b910",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Use strict equality `===` instead of loose equality `==`.",
+      "seconds": 0.071044,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/e3d190a6b107",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/e3d190a6b107",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Potential null pointer issue: `RegExpMatchArray.index` can return `number | undefined` in TypeScript.",
+      "seconds": 0.100598,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/a543cfeec470",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/a543cfeec470",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Potential data loss: the transform has no `flush()` implementation.",
+      "seconds": 0.161529,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/937504fd9cd0",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/937504fd9cd0",
+      "marked": false,
+      "max_confidence": null,
+      "question": "This conditional assignment relies heavily on previous state flags (afterSwitch, isFirst*, etc.).",
+      "seconds": 0.103071,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/11837f374ed1",
+      "is_ai_comment": false,
+      "key": "cherryhq-cherry-studio-pr-5637/11837f374ed1",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The 'finish' variant of `OpenAIStreamChunk` uses `any` for `finishReason`, `usage`, `delta`, and `chunk`, undermining TypeScript's type safety; replace with structured interfaces defining explicit pro",
+      "seconds": 0.024198,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/ab32de9c90f8",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/ab32de9c90f8",
+      "marked": false,
+      "max_confidence": null,
+      "question": "`time_first_token_millsec` is set on first reasoning OR first text delta; but `time_first_content_millsec_delta` metric is never assigned (always 0), which can break analytics/UX relying on it.",
+      "seconds": 0.111235,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/6419121c5f02",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/6419121c5f02",
+      "marked": false,
+      "max_confidence": null,
+      "question": "These tag names are still effectively hardcoded.",
+      "seconds": 0.08943,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/fecebcfaecc1",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/fecebcfaecc1",
+      "marked": false,
+      "max_confidence": null,
+      "question": "`openAIChunkToTextDelta` assumes `chunk.choices[0]` always exists.",
+      "seconds": 0.109436,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/1ee5f8c0cc78",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/1ee5f8c0cc78",
+      "marked": false,
+      "max_confidence": null,
+      "question": "There is a risk of missing the `usage` data here.",
+      "seconds": 0.093685,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/9ddbcb0aa118",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/9ddbcb0aa118",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Missing error handling: The middleware calls and stream iteration lack try-catch blocks.",
+      "seconds": 0.090755,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/4af0e14ac755",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/4af0e14ac755",
+      "marked": false,
+      "max_confidence": null,
+      "question": "`time_first_token_millsec` is reused as both \"first token\" and \"thinking start\" in reasoning path.",
+      "seconds": 0.120295,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/d5bf53184dc4",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/d5bf53184dc4",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Minor: `const currentTime` is declared at loop top and re-declared inside `finish` case, which is redundant and can confuse readers.",
+      "seconds": 0.116873,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/63155b8047ce",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/63155b8047ce",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Naming inconsistency: The filename is `getPotentialIndex.ts` but the exported function is named `getPotentialStartIndex`.",
+      "seconds": 0.052505,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/b93216db32d5",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/b93216db32d5",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Potential performance issue: this suffix scan is O(n^2) and allocates a new substring on each iteration (`text.substring(i)`).",
+      "seconds": 0.049264,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/3262bed1c873",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/3262bed1c873",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The `reader` created from `stream.getReader()` is never closed.",
+      "seconds": 0.055064,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/4e8963664f27",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/4e8963664f27",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The `asyncGeneratorToReadableStream` function lacks error handling.",
+      "seconds": 0.048176,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "cline-cline-pr-4786/7f28e03b6658",
+      "is_ai_comment": true,
+      "key": "cline-cline-pr-4786/7f28e03b6658",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Remove async keyword as this method doesn't perform any asynchronous operations.",
+      "seconds": 0.020717,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "cline-cline-pr-4786/c3778f3aa8a5",
+      "is_ai_comment": true,
+      "key": "cline-cline-pr-4786/c3778f3aa8a5",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Security issue: Nonce should be single-use to prevent replay attacks.",
+      "seconds": 0.022093,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "cline-cline-pr-4786/e29bbcda33b7",
+      "is_ai_comment": true,
+      "key": "cline-cline-pr-4786/e29bbcda33b7",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Potential security issue: Nonce is not being cleared after validation.",
+      "seconds": 0.022086,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-4786/4bf4512374e1",
+      "is_ai_comment": false,
+      "key": "cline-cline-pr-4786/4bf4512374e1",
+      "marked": false,
+      "max_confidence": null,
+      "question": "State validation logic is duplicated in the activation function; delegate the `authService.authNonce !== state` check to `controller.validateAuthState` to maintain a single source of truth.",
+      "seconds": 0.025936,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-4786/888e3646a376",
+      "is_ai_comment": true,
+      "key": "cline-cline-pr-4786/888e3646a376",
+      "marked": true,
+      "max_confidence": 0.7469109892845154,
+      "question": "**Security Issue: Nonce Reuse Vulnerability**",
+      "seconds": 0.031245,
+      "spans": [
+        {
+          "confidence": 0.7257140874862671,
+          "end": 536,
+          "start": 513,
+          "text": ".sendAuthStatusUpdate()"
+        },
+        {
+          "confidence": 0.7469109892845154,
+          "end": 601,
+          "start": 544,
+          "text": " return String.create({ value: \"Already authenticated\" })"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-4786/39e2c1f7332d",
+      "is_ai_comment": true,
+      "key": "cline-cline-pr-4786/39e2c1f7332d",
+      "marked": false,
+      "max_confidence": null,
+      "question": "`createAuthRequest(): Promise<String>` uses the protobuf/SDK `String` type (from `@modelcontextprotocol/sdk/types`?) rather than native `string`.",
+      "seconds": 0.046263,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-4786/e35a65416906",
+      "is_ai_comment": true,
+      "key": "cline-cline-pr-4786/e35a65416906",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Throwing a raw Error here may surface as an unhandled exception depending on caller; checklist asks for user-friendly error handling in async flows.",
+      "seconds": 0.044362,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/1ce0ab0068a9",
+      "is_ai_comment": false,
+      "key": "cline-cline-pr-5955/1ce0ab0068a9",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The constant `BUFFER_STUCK_TIMEOUT_MS` is declared within method scope; move it to the class level or configuration file to enable reuse and configurability.",
+      "seconds": 0.023169,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/08b438bde1ea",
+      "is_ai_comment": true,
+      "key": "cline-cline-pr-5955/08b438bde1ea",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Potential timer leak: If flushBuffer() is called multiple times rapidly, a new bufferStuckTimer could be created before the previous one is cleared, leading to multiple timers running simultaneously.",
+      "seconds": 0.031868,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/f08e2f096376",
+      "is_ai_comment": false,
+      "key": "cline-cline-pr-5955/f08e2f096376",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The COMPLETION_TIMEOUT_MS constant is unnecessarily scoped within a function; relocate it to class level or configuration for maintainability and configurability.",
+      "seconds": 0.043798,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/6ecc4f0bd6d4",
+      "is_ai_comment": true,
+      "key": "cline-cline-pr-5955/6ecc4f0bd6d4",
+      "marked": true,
+      "max_confidence": 0.8757829070091248,
+      "question": "Consider using a more robust timer management pattern.",
+      "seconds": 0.022235,
+      "spans": [
+        {
+          "confidence": 0.8757829070091248,
+          "end": 224,
+          "start": 75,
+          "text": " sets timers in multiple places without centralized cleanup. This could lead to memory leaks if timers aren't properly cleared in all execution paths"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/f29a1e619a9d",
+      "is_ai_comment": true,
+      "key": "cline-cline-pr-5955/f29a1e619a9d",
+      "marked": true,
+      "max_confidence": 0.8680089116096497,
+      "question": "`TerminalOutputFailureReason.TIMEOUT` is likely misleading here.",
+      "seconds": 0.033287,
+      "spans": [
+        {
+          "confidence": 0.8680089116096497,
+          "end": 487,
+          "start": 447,
+          "text": "TerminalOutputFailureReason.EMPTY_OUTPUT"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/d7ed795b726c",
+      "is_ai_comment": true,
+      "key": "cline-cline-pr-5955/d7ed795b726c",
+      "marked": true,
+      "max_confidence": 0.579090416431427,
+      "question": "Hardcoded string literals: The method parameter values (\"clipboard\", \"none\", \"shell_integration\") are hardcoded strings.",
+      "seconds": 0.030369,
+      "spans": [
+        {
+          "confidence": 0.5403773188591003,
+          "end": 243,
+          "start": 234,
+          "text": " defining"
+        },
+        {
+          "confidence": 0.579090416431427,
+          "end": 264,
+          "start": 251,
+          "text": " type or enum"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/fd01c6f7ebfc",
+      "is_ai_comment": false,
+      "key": "cline-cline-pr-5955/fd01c6f7ebfc",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Parameter 'method' in captureTerminalExecution should be constrained to the specific string literals `'shell_integration' | 'clipboard' | 'none'` instead of a generic string type for compile-time vali",
+      "seconds": 0.041166,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/cf603393176b",
+      "is_ai_comment": true,
+      "key": "cline-cline-pr-5955/cf603393176b",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Re-exporting enums from \"./TelemetryService\" couples the public telemetry index to a runtime module.",
+      "seconds": 0.025902,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "dotnet-aspnetcore-pr-62734/9c0839a4c76f",
+      "is_ai_comment": true,
+      "key": "dotnet-aspnetcore-pr-62734/9c0839a4c76f",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Adding an upper bound to saltLength is a good DoS hardening.",
+      "seconds": 0.039819,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "dotnet-aspnetcore-pr-62734/2f4fc82ffb97",
+      "is_ai_comment": true,
+      "key": "dotnet-aspnetcore-pr-62734/2f4fc82ffb97",
+      "marked": true,
+      "max_confidence": 0.7067553400993347,
+      "question": "The salt length upper bound validation is a good security improvement to prevent DoS attacks.",
+      "seconds": 0.05053,
+      "spans": [
+        {
+          "confidence": 0.7067553400993347,
+          "end": 338,
+          "start": 275,
+          "text": " unnecessary memory allocation and potential exception handling"
+        },
+        {
+          "confidence": 0.6132756471633911,
+          "end": 950,
+          "start": 932,
+          "text": " Buffer.BlockCopy("
+        },
+        {
+          "confidence": 0.5616171956062317,
+          "end": 969,
+          "start": 956,
+          "text": "Password, 13,"
+        },
+        {
+          "confidence": 0.5224155187606812,
+          "end": 992,
+          "start": 990,
+          "text": ");"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "dotnet-aspnetcore-pr-62734/401b978c9c7f",
+      "is_ai_comment": false,
+      "key": "dotnet-aspnetcore-pr-62734/401b978c9c7f",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Replace the magic number `128 / 8` for minimum salt size validation with a named constant (e.g., `MinSaltSize`) to improve code clarity and maintainability.",
+      "seconds": 0.024763,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "elastic-elasticsearch-pr-118183/aa07480329df",
+      "is_ai_comment": false,
+      "key": "elastic-elasticsearch-pr-118183/aa07480329df",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The class name `MultiDenseVectorScriptDocValues` risks confusion with the existing `dense_vector` field type; rename to explicitly include \"Rank\" (e.g., `RankVectorsScriptDocValues`) to align with the",
+      "seconds": 0.024899,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "elastic-elasticsearch-pr-118183/6645ba52d078",
+      "is_ai_comment": true,
+      "key": "elastic-elasticsearch-pr-118183/6645ba52d078",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Grammatical error in the comment: 'rank-vectors's' is incorrect possessive form.",
+      "seconds": 0.02284,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "elastic-elasticsearch-pr-118183/070be056ce1d",
+      "is_ai_comment": true,
+      "key": "elastic-elasticsearch-pr-118183/070be056ce1d",
+      "marked": true,
+      "max_confidence": 0.8539032340049744,
+      "question": "Consider keeping the more descriptive error message including \"Multi Dense\" to clearly indicate what type of vector value is missing.",
+      "seconds": 0.021855,
+      "spans": [
+        {
+          "confidence": 0.8539032340049744,
+          "end": 184,
+          "start": 133,
+          "text": " This improves debuggability and user understanding"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "elastic-elasticsearch-pr-118183/a65ed9b95959",
+      "is_ai_comment": true,
+      "key": "elastic-elasticsearch-pr-118183/a65ed9b95959",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The exception message now references `rank_vectors`, but this class is still `MultiDenseVectorDocValuesField` and returns `MultiDenseVector`.",
+      "seconds": 0.028931,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "elastic-elasticsearch-pr-124403/2ab7c6ac1fa8",
+      "is_ai_comment": true,
+      "key": "elastic-elasticsearch-pr-124403/2ab7c6ac1fa8",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Threading assumption tightened with asserts.",
+      "seconds": 0.025607,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "elastic-elasticsearch-pr-124403/c38a39adcb75",
+      "is_ai_comment": false,
+      "key": "elastic-elasticsearch-pr-124403/c38a39adcb75",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The comment inaccurately implies network usage; update it to specify writing \"to the repository\" since operations may be local (e.g., `FsRepository`).",
+      "seconds": 0.061856,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "elastic-elasticsearch-pr-124403/0fe1a8f35772",
+      "is_ai_comment": true,
+      "key": "elastic-elasticsearch-pr-124403/0fe1a8f35772",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Potential performance regression: `SNAPSHOT_FORMAT.write(...)` is now executed inline (no `executor.execute(...)`).",
+      "seconds": 0.072787,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "elastic-elasticsearch-pr-124403/74078777679a",
+      "is_ai_comment": false,
+      "key": "elastic-elasticsearch-pr-124403/74078777679a",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The SnapshotFinalization class comment lacks specificity regarding preparatory steps, the purpose of FinalizeSnapshotContext, and concrete examples of subsequent activities (e.g., snapshot completion ",
+      "seconds": 0.048427,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "elastic-elasticsearch-pr-124403/db5941ee7aee",
+      "is_ai_comment": false,
+      "key": "elastic-elasticsearch-pr-124403/db5941ee7aee",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The TODO comment incorrectly prescribes moving logic to `BlobStoreRepository#finalizeSnapshot` as a solution, but this approach may be unworkable due to implementation constraints.",
+      "seconds": 0.053154,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "elastic-elasticsearch-pr-124403/881802bd3783",
+      "is_ai_comment": true,
+      "key": "elastic-elasticsearch-pr-124403/881802bd3783",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Potential NPE: `SnapshotsInProgress.get(clusterService.state()).snapshot(snapshot)` may return `null` if the snapshot entry is removed/changed between queuing `SnapshotFinalization` and execution (big",
+      "seconds": 0.075199,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "elastic-elasticsearch-pr-124403/f1da15b647c9",
+      "is_ai_comment": true,
+      "key": "elastic-elasticsearch-pr-124403/f1da15b647c9",
+      "marked": false,
+      "max_confidence": null,
+      "question": "You assert SNAPSHOT thread inside the `metadataListener` callback, but `ListenableFuture` does not inherently guarantee listener execution thread unless documented/controlled.",
+      "seconds": 0.036723,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "elastic-elasticsearch-pr-124403/1466ebafc930",
+      "is_ai_comment": true,
+      "key": "elastic-elasticsearch-pr-124403/1466ebafc930",
+      "marked": false,
+      "max_confidence": null,
+      "question": "`onRejection` treats only `EsRejectedExecutionException` with `isExecutorShutdown()` as a normal shutdown case.",
+      "seconds": 0.040476,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "electron-electron-pr-46982/f58eab68bb12",
+      "is_ai_comment": true,
+      "key": "electron-electron-pr-46982/f58eab68bb12",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Input validation: `scaleFactor`, `pagesPerSheet`, `copies` and custom margins are user-provided values that likely have valid ranges (e.g., scaleFactor>0, copies>=1, margins>=0).",
+      "seconds": 0.054591,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "electron-electron-pr-46982/4800a98ce46a",
+      "is_ai_comment": true,
+      "key": "electron-electron-pr-46982/4800a98ce46a",
+      "marked": false,
+      "max_confidence": null,
+      "question": "`auto` usage: for simple/obvious types like `std::u16string`, `std::string`, and enum types, `auto` can slightly reduce readability in this API boundary where types matter (JS<->C++).",
+      "seconds": 0.090478,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "electron-electron-pr-46982/b60542237cf8",
+      "is_ai_comment": true,
+      "key": "electron-electron-pr-46982/b60542237cf8",
+      "marked": false,
+      "max_confidence": null,
+      "question": "`auto` here deduces a simple enum type (`blink::mojom::FetchCacheMode`).",
+      "seconds": 0.033884,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "electron-electron-pr-46982/d4a7b260487e",
+      "is_ai_comment": false,
+      "key": "electron-electron-pr-46982/d4a7b260487e",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The condition for 'canScroll' should inline the `dict.ValueOrDefault` call instead of using an intermediate variable for conciseness and consistency.",
+      "seconds": 0.038658,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "electron-electron-pr-46982/835738a6fd0a",
+      "is_ai_comment": true,
+      "key": "electron-electron-pr-46982/835738a6fd0a",
+      "marked": true,
+      "max_confidence": 0.7170023322105408,
+      "question": "`ValueOrDefault` can be surprising for some `T`:",
+      "seconds": 0.046068,
+      "spans": [
+        {
+          "confidence": 0.5095904469490051,
+          "end": 803,
+          "start": 802,
+          "text": "_"
+        },
+        {
+          "confidence": 0.7170023322105408,
+          "end": 843,
+          "start": 810,
+          "text": "std::is_default_constructible_v<T"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-18688/6451167356ab",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-18688/6451167356ab",
+      "marked": true,
+      "max_confidence": 0.6938003301620483,
+      "question": "There appears to be a spelling error in this comment.",
+      "seconds": 0.020024,
+      "spans": [
+        {
+          "confidence": 0.6938003301620483,
+          "end": 132,
+          "start": 108,
+          "text": "in an external browser\"."
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-18688/6de6168de018",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-18688/6de6168de018",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Typo: \"an an\" should likely be \"and an\".",
+      "seconds": 0.018849,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-18688/8f170b2bcdd7",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-18688/8f170b2bcdd7",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Wording is grammatically unclear: \u201callow one to accept negative values\u201d sounds like a person accepts values.",
+      "seconds": 0.025147,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-18688/bf8d98b32a07",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-18688/bf8d98b32a07",
+      "marked": false,
+      "max_confidence": null,
+      "question": "This comment change introduces awkward/incorrect phrasing: \u201callow one to accept negative values\u201d.",
+      "seconds": 0.026378,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-18688/6a3fb4886780",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-18688/6a3fb4886780",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The comment still contains grammatical error.",
+      "seconds": 0.023788,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-18688/e9d96ca511e9",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-18688/e9d96ca511e9",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Consider rephrasing for better clarity and conciseness.",
+      "seconds": 0.025089,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/7d749a436edd",
+      "is_ai_comment": false,
+      "key": "freecad-freecad-pr-20825/7d749a436edd",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Explicit copy constructor is redundant; rely on the compiler-generated default as all member types support trivial copying.",
+      "seconds": 0.022026,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "freecad-freecad-pr-20825/97fa74c367a4",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/97fa74c367a4",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Copy constructor is defined but copy assignment operator is missing.",
+      "seconds": 0.021785,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/a075db8b175e",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/a075db8b175e",
+      "marked": true,
+      "max_confidence": 0.58868008852005,
+      "question": "Commenting out parameter names reduces code clarity.",
+      "seconds": 0.019277,
+      "spans": [
+        {
+          "confidence": 0.58868008852005,
+          "end": 94,
+          "start": 70,
+          "text": "maybe_unused]] attribute"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/3504f2f437e6",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/3504f2f437e6",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Commenting out parameter names reduces code clarity.",
+      "seconds": 0.018733,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/b4110279ac2a",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/b4110279ac2a",
+      "marked": false,
+      "max_confidence": null,
+      "question": "`models` is a shared pointer that could be null (e.g., if the library is not found or an error occurs).",
+      "seconds": 0.124145,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/d7376cfba8e8",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/d7376cfba8e8",
+      "marked": true,
+      "max_confidence": 0.5404956340789795,
+      "question": "Tuple elements should be extracted by const reference to avoid unnecessary copies.",
+      "seconds": 0.104899,
+      "spans": [
+        {
+          "confidence": 0.5404956340789795,
+          "end": 145,
+          "start": 129,
+          "text": " copying QString"
+        },
+        {
+          "confidence": 0.5205972790718079,
+          "end": 177,
+          "start": 167,
+          "text": " expensive"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/eb760e9d7bdd",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/eb760e9d7bdd",
+      "marked": true,
+      "max_confidence": 0.5291420817375183,
+      "question": "`path.split(\"/\")` can generate empty segments for leading/trailing/double slashes and create empty folder nodes.",
+      "seconds": 0.114998,
+      "spans": [
+        {
+          "confidence": 0.5291420817375183,
+          "end": 320,
+          "start": 317,
+          "text": " Qt"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/6d0e64547b82",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/6d0e64547b82",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Loop variable should be `const auto&` instead of `auto&` since it's only being read and not modified.",
+      "seconds": 0.107168,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/a01023f27018",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/a01023f27018",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Design/RAII: `_modelPathMap` is only initialized in `ModelLibraryLocal` now.",
+      "seconds": 0.085454,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/dd88d455bee5",
+      "is_ai_comment": false,
+      "key": "freecad-freecad-pr-20825/dd88d455bee5",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Member variable `_modelPathMap` is initialized in `ModelLibraryLocal` constructor rather than at declaration; consider moving initialization to header file for cleaner class definition.",
+      "seconds": 0.072769,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/4edf2b9aeedf",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/4edf2b9aeedf",
+      "marked": true,
+      "max_confidence": 0.5054135918617249,
+      "question": "Exception should be caught by const reference (`const std::out_of_range&`) instead of non-const reference.",
+      "seconds": 0.054369,
+      "spans": [
+        {
+          "confidence": 0.5054135918617249,
+          "end": 138,
+          "start": 128,
+          "text": " practices"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/53789e613656",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/53789e613656",
+      "marked": true,
+      "max_confidence": 0.8688057661056519,
+      "question": "Copy is deleted in `ModelLibrary`, but there is no explicit move policy.",
+      "seconds": 0.059488,
+      "spans": [
+        {
+          "confidence": 0.8688057661056519,
+          "end": 740,
+          "start": 685,
+          "text": " ModelLibrary& operator=(const ModelLibrary&) = delete;"
+        },
+        {
+          "confidence": 0.8672434091567993,
+          "end": 784,
+          "start": 742,
+          "text": "   ModelLibrary(ModelLibrary&&) = default;"
+        },
+        {
+          "confidence": 0.5691045522689819,
+          "end": 813,
+          "start": 802,
+          "text": " operator=("
+        },
+        {
+          "confidence": 0.573626697063446,
+          "end": 828,
+          "start": 818,
+          "text": "Library&&)"
+        },
+        {
+          "confidence": 0.5445449948310852,
+          "end": 839,
+          "start": 830,
+          "text": " default;"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "freecad-freecad-pr-20825/5927e12c924f",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/5927e12c924f",
+      "marked": false,
+      "max_confidence": null,
+      "question": "New member `_local` is introduced but there is no in-class initializer here.",
+      "seconds": 0.045385,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/dcb267ab5395",
+      "is_ai_comment": false,
+      "key": "freecad-freecad-pr-20825/dcb267ab5395",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Changing the constructor parameter from base class `ModelLibrary` to derived class `ModelLibraryLocal` unnecessarily restricts functionality to local libraries, breaking polymorphism and potential com",
+      "seconds": 0.023857,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/46b3f14a163b",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/46b3f14a163b",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The header file (ModelLoader.h) declares `getModelFromPath` with parameter type `std::shared_ptr<ModelLibrary>`, but the implementation uses `std::static_pointer_cast<ModelLibraryLocal>` to cast it.",
+      "seconds": 0.048492,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "freecad-freecad-pr-20825/3b9863ff00f7",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/3b9863ff00f7",
+      "marked": false,
+      "max_confidence": null,
+      "question": "`model->getLibrary()` is dereferenced before storing into `library` and without a null-check.",
+      "seconds": 0.027657,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/d2d8b9b666b1",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/d2d8b9b666b1",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The `getModelFromPath` method parameter type is inconsistent with the rest of the refactoring.",
+      "seconds": 0.039458,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/df8e45c48e86",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/df8e45c48e86",
+      "marked": false,
+      "max_confidence": null,
+      "question": "**Potential unsafe string comparison**",
+      "seconds": 0.035939,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/2026dedc3373",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/2026dedc3373",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Commented out code suggests unfinished implementation.",
+      "seconds": 0.025705,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/2eafb38baabb",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/2eafb38baabb",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Loop variable 'libEntry' causes unnecessary copy of map entry.",
+      "seconds": 0.035374,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/fbbc4ebd54f3",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/fbbc4ebd54f3",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The `createLibrary` function unconditionally calls `_externalManager->createLibrary` when `BUILD_MATERIAL_EXTERNAL` is defined, ignoring the `_useExternal` flag.",
+      "seconds": 0.035917,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/d4ccff1a41c6",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/d4ccff1a41c6",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Getter-style method does not modify object state and should likely be declared const to allow invocation on const instances.",
+      "seconds": 0.026809,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "freecad-freecad-pr-20825/57c0bba9604c",
+      "is_ai_comment": false,
+      "key": "freecad-freecad-pr-20825/57c0bba9604c",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The `isLocalLibrary` function incorrectly assumes absence from the external manager implies local existence without verifying the library actually exists in the local manager, potentially misclassifyi",
+      "seconds": 0.056403,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/fc8487710654",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/fc8487710654",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Consider using `const auto&` instead of `auto&` since the elements are not being modified.",
+      "seconds": 0.053833,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/bcf9f691d2ef",
+      "is_ai_comment": false,
+      "key": "freecad-freecad-pr-20825/bcf9f691d2ef",
+      "marked": true,
+      "max_confidence": 0.6367420554161072,
+      "question": "Replace the `std::tuple<QString, QString, QString>` with a struct to encapsulate model data (uuid, path, name) and implement a `toString()` method, eliminating duplicated logging code in `migrateToExt",
+      "seconds": 0.068302,
+      "spans": [
+        {
+          "confidence": 0.6367420554161072,
+          "end": 205,
+          "start": 188,
+          "text": "migrateToExternal"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/eaa12910df95",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/eaa12910df95",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The cleanup() function is empty but declared in the header.",
+      "seconds": 0.04744,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/c34c2ebe7207",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/c34c2ebe7207",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The loop variable 'entry' should be a const reference to avoid unnecessary copies: 'const auto& entry'.",
+      "seconds": 0.056705,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/7f4a98fe5ce1",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/7f4a98fe5ce1",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Empty catch blocks silently ignore exceptions.",
+      "seconds": 0.05736,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/943db8cf1565",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/943db8cf1565",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Pass parameter by const reference to avoid unnecessary copying, especially for QString which can be expensive to copy.",
+      "seconds": 0.057745,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "freecad-freecad-pr-20825/4daecb7127d9",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/4daecb7127d9",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Potential null dereference: `model` is a shared_ptr parameter but used without a null check.",
+      "seconds": 0.056406,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/e7ba4fa7b650",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/e7ba4fa7b650",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The modelHitRate() member function does not modify any member variables and should be marked as const.",
+      "seconds": 0.056343,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/b67a6e091905",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/b67a6e091905",
+      "marked": true,
+      "max_confidence": 0.6318122148513794,
+      "question": "Directly changing the container type suggests a design issue.",
+      "seconds": 0.023582,
+      "spans": [
+        {
+          "confidence": 0.6318122148513794,
+          "end": 117,
+          "start": 61,
+          "text": " Prefer polymorphism through base class pointers instead"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "juspay-hyperswitch-pr-7353/9d4ca194cf77",
+      "is_ai_comment": false,
+      "key": "juspay-hyperswitch-pr-7353/9d4ca194cf77",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The `use url;` import is redundant and should be removed since items from the url crate can be accessed via fully qualified paths (e.g., `url::Url`).",
+      "seconds": 0.020773,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "juspay-hyperswitch-pr-7353/9a396edfd28b",
+      "is_ai_comment": false,
+      "key": "juspay-hyperswitch-pr-7353/9a396edfd28b",
+      "marked": false,
+      "max_confidence": null,
+      "question": "v2 feature block: Direct import of `CustomerPaymentMethodsListResponse` should be replaced with module-level import (`use crate::payment_methods;`) and qualified path usage (`payment_methods::Customer",
+      "seconds": 0.064602,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "juspay-hyperswitch-pr-7353/141b99febf99",
+      "is_ai_comment": true,
+      "key": "juspay-hyperswitch-pr-7353/141b99febf99",
+      "marked": true,
+      "max_confidence": 0.5479248762130737,
+      "question": "Consider documenting why these refund-related request/response types are restricted to the \"v1\" feature.",
+      "seconds": 0.022316,
+      "spans": [
+        {
+          "confidence": 0.5057551860809326,
+          "end": 124,
+          "start": 118,
+          "text": " helps"
+        },
+        {
+          "confidence": 0.5479248762130737,
+          "end": 150,
+          "start": 143,
+          "text": " misuse"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "juspay-hyperswitch-pr-7353/4b588c6ae41e",
+      "is_ai_comment": true,
+      "key": "juspay-hyperswitch-pr-7353/4b588c6ae41e",
+      "marked": true,
+      "max_confidence": 0.853672444820404,
+      "question": "`OptionalEncryptableName` is used in this file (e.g., `pub merchant_name: OptionalEncryptableName`), but the import is now gated with `#[cfg(feature = \"v1\")]`.",
+      "seconds": 0.033058,
+      "spans": [
+        {
+          "confidence": 0.853672444820404,
+          "end": 381,
+          "start": 337,
+          "text": "#[cfg(any(feature = \"v1\", feature = \"v2\"))]`"
+        },
+        {
+          "confidence": 0.5115630626678467,
+          "end": 385,
+          "start": 383,
+          "text": "or"
+        },
+        {
+          "confidence": 0.5560345649719238,
+          "end": 396,
+          "start": 392,
+          "text": " the"
+        },
+        {
+          "confidence": 0.513661801815033,
+          "end": 403,
+          "start": 400,
+          "text": " if"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "juspay-hyperswitch-pr-7353/c8caefb2d347",
+      "is_ai_comment": true,
+      "key": "juspay-hyperswitch-pr-7353/c8caefb2d347",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Feature flag inconsistency detected: The `PaymentMethodMigrationResponseType` type alias and its `From` implementation are now conditionally compiled with `#[cfg(all(any(feature = \"v2\", feature = \"v1\"",
+      "seconds": 0.044288,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "juspay-hyperswitch-pr-7353/683dd451feab",
+      "is_ai_comment": true,
+      "key": "juspay-hyperswitch-pr-7353/683dd451feab",
+      "marked": true,
+      "max_confidence": 0.9550007581710815,
+      "question": "Feature-flag gating changed: `fmt` and `ExtendedAuthorizationAppliedBool/RequestExtendedAuthorizationBool` are now imported only under `v1`, and `serde::de/Deserializer` + `disputes/refunds/ValidateFi",
+      "seconds": 0.029163,
+      "spans": [
+        {
+          "confidence": 0.9550007581710815,
+          "end": 209,
+          "start": 173,
+          "text": "disputes/refunds/ValidateFieldAndGet"
+        },
+        {
+          "confidence": 0.5301085114479065,
+          "end": 255,
+          "start": 242,
+          "text": " `Deserialize"
+        },
+        {
+          "confidence": 0.5024188756942749,
+          "end": 278,
+          "start": 264,
+          "text": " unconditional"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "juspay-hyperswitch-pr-7353/d63ac02d97a3",
+      "is_ai_comment": true,
+      "key": "juspay-hyperswitch-pr-7353/d63ac02d97a3",
+      "marked": true,
+      "max_confidence": 0.7179227471351624,
+      "question": "`#[allow(dead_code)]` was added on `deserialize_option`.",
+      "seconds": 0.023523,
+      "spans": [
+        {
+          "confidence": 0.7179227471351624,
+          "end": 223,
+          "start": 214,
+          "text": "cfg_attr("
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "lvgl-lvgl-pr-7602/9d5ab4e39ab2",
+      "is_ai_comment": false,
+      "key": "lvgl-lvgl-pr-7602/9d5ab4e39ab2",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The added null check for `txt` parameter omits the required logging; include LOG_ERR or LOG_WRN specifically when `txt` is NULL.",
+      "seconds": 0.021784,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "lvgl-lvgl-pr-7602/bb50c01b7b82",
+      "is_ai_comment": true,
+      "key": "lvgl-lvgl-pr-7602/bb50c01b7b82",
+      "marked": false,
+      "max_confidence": null,
+      "question": "**Potential logic issue**: Checking `txt[*i] == '\\0'` before processing might change the expected behavior of this function.",
+      "seconds": 0.029568,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "n8n-io-n8n-pr-20188/dcfb368e11f1",
+      "is_ai_comment": false,
+      "key": "n8n-io-n8n-pr-20188/dcfb368e11f1",
+      "marked": true,
+      "max_confidence": 0.9234430193901062,
+      "question": "The `userMemberSchema` and `userAdminSchema` names are misleading because they imply representing the member/admin's own user data rather than the user data they can view.",
+      "seconds": 0.025666,
+      "spans": [
+        {
+          "confidence": 0.9234430193901062,
+          "end": 221,
+          "start": 171,
+          "text": " Rename to `userBaseSchema` and `userDetailSchema`"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "n8n-io-n8n-pr-20188/c87efae01774",
+      "is_ai_comment": true,
+      "key": "n8n-io-n8n-pr-20188/c87efae01774",
+      "marked": true,
+      "max_confidence": 0.5556619763374329,
+      "question": "The `usersListSchema.items` is typed as `z.array(userAdminSchema)`, but the controller (`users.controller.ts`) conditionally returns either `userAdminSchema` or `userMemberSchema` based on user permis",
+      "seconds": 0.029495,
+      "spans": [
+        {
+          "confidence": 0.5556619763374329,
+          "end": 500,
+          "start": 499,
+          "text": "z"
+        },
+        {
+          "confidence": 0.541477620601654,
+          "end": 506,
+          "start": 501,
+          "text": "union"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "n8n-io-n8n-pr-20188/deec881049ea",
+      "is_ai_comment": true,
+      "key": "n8n-io-n8n-pr-20188/deec881049ea",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Null-safety: this method now assumes `currentUser` is always present.",
+      "seconds": 0.023173,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "n8n-io-n8n-pr-20188/5d78e1d890d0",
+      "is_ai_comment": false,
+      "key": "n8n-io-n8n-pr-20188/5d78e1d890d0",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The 'user:create' scope is inappropriately used to determine user detail visibility; a dedicated scope specifically for viewing user details should be implemented.",
+      "seconds": 0.021629,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "n8n-io-n8n-pr-20188/60d711e8f772",
+      "is_ai_comment": true,
+      "key": "n8n-io-n8n-pr-20188/60d711e8f772",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Consider extracting this conditional parsing logic into a separate helper function for better readability and maintainability.",
+      "seconds": 0.020186,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "n8n-io-n8n-pr-20188/ca354fad04a6",
+      "is_ai_comment": false,
+      "key": "n8n-io-n8n-pr-20188/ca354fad04a6",
+      "marked": false,
+      "max_confidence": null,
+      "question": "* User transformation logic in `UsersController` should be relocated to a dedicated service or presenter to maintain separation of concerns.",
+      "seconds": 0.038869,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "openai-codex-pr-3212/7de723be50c9",
+      "is_ai_comment": true,
+      "key": "openai-codex-pr-3212/7de723be50c9",
+      "marked": false,
+      "max_confidence": null,
+      "question": "You replaced a Rust doc comment (`///`) with a regular comment (`//`).",
+      "seconds": 0.025614,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "openai-codex-pr-3212/b6ce4f736e92",
+      "is_ai_comment": false,
+      "key": "openai-codex-pr-3212/b6ce4f736e92",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Reviewer questions the necessity of the explanatory comment added for the removal of `disable_response_storage`.",
+      "seconds": 0.021766,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "openai-codex-pr-3212/0479c764bc33",
+      "is_ai_comment": false,
+      "key": "openai-codex-pr-3212/0479c764bc33",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The comment explaining the removal of `disable_response_storage` is redundant and should be deleted from the struct definition.",
+      "seconds": 0.023765,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "openai-codex-pr-3212/cd4a8b14fd69",
+      "is_ai_comment": true,
+      "key": "openai-codex-pr-3212/cd4a8b14fd69",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Same here: converting `///` to `//` drops the user-facing config docs.",
+      "seconds": 0.026448,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "openai-codex-pr-3212/33e8842e763c",
+      "is_ai_comment": true,
+      "key": "openai-codex-pr-3212/33e8842e763c",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The `id` field in `Reasoning` variant is defined as `String` (non-optional) but marked with `#[serde(skip_serializing)]`.",
+      "seconds": 0.039899,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "openai-codex-pr-3212/c2ed894271f6",
+      "is_ai_comment": true,
+      "key": "openai-codex-pr-3212/c2ed894271f6",
+      "marked": true,
+      "max_confidence": 0.7176787257194519,
+      "question": "`Reasoning { id: String }` is now never serialized, yet it is non-optional.",
+      "seconds": 0.028653,
+      "spans": [
+        {
+          "confidence": 0.7176787257194519,
+          "end": 203,
+          "start": 174,
+          "text": " this will silently drop data"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "timescale-timescaledb-pr-7632/3cc15ec3f9e7",
+      "is_ai_comment": true,
+      "key": "timescale-timescaledb-pr-7632/3cc15ec3f9e7",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Trailing whitespace detected before semicolon.",
+      "seconds": 0.020305,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "timescale-timescaledb-pr-7632/fefd296df989",
+      "is_ai_comment": false,
+      "key": "timescale-timescaledb-pr-7632/fefd296df989",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The log message inaccurately states \"using non-segmentby index for recompression\" when the system is actually using the primary time index; replace the fixed string with dynamic logging of the specifi",
+      "seconds": 0.024462,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-12608/51a37d2a7296",
+      "is_ai_comment": false,
+      "key": "vllm-project-vllm-pr-12608/51a37d2a7296",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The `new_computed_blocks` parameter should be made optional with a default value of `None`, then initialized to an empty list internally to eliminate the need for callers to explicitly pass empty list",
+      "seconds": 0.098748,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-12608/ad87aa727b0b",
+      "is_ai_comment": true,
+      "key": "vllm-project-vllm-pr-12608/ad87aa727b0b",
+      "marked": false,
+      "max_confidence": null,
+      "question": "There is a spelling error in the comment: 'cacheing' should be 'caching'.",
+      "seconds": 0.104683,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-12608/30bf371cc6b1",
+      "is_ai_comment": false,
+      "key": "vllm-project-vllm-pr-12608/30bf371cc6b1",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The `_untouch` method violates LRU cache policy by appending freed blocks to the end of `free_block_queue`, making them least likely to be reused immediately.",
+      "seconds": 0.038812,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-12608/bdea3b9d5f88",
+      "is_ai_comment": true,
+      "key": "vllm-project-vllm-pr-12608/bdea3b9d5f88",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Minor wording improvement: 'Untouch a block decreases' should be 'Untouch blocks decrease' since the method handles multiple blocks",
+      "seconds": 0.034021,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-12608/9364e2fc6173",
+      "is_ai_comment": true,
+      "key": "vllm-project-vllm-pr-12608/9364e2fc6173",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Documentation Error: The verb form should be \"Untouching\" to match the sentence structure.",
+      "seconds": 0.034597,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-12608/ab2e6e949ca8",
+      "is_ai_comment": true,
+      "key": "vllm-project-vllm-pr-12608/ab2e6e949ca8",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Serious logical issue: allocate_slots is called with an empty list for new_computed_blocks parameter, but the method expects blocks that have hit prefix caching.",
+      "seconds": 0.030493,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-17425/94e087aab7cd",
+      "is_ai_comment": true,
+      "key": "vllm-project-vllm-pr-17425/94e087aab7cd",
+      "marked": true,
+      "max_confidence": 0.736851155757904,
+      "question": "Serious logic issue: The @lru_cache decorator caches based on ALL arguments including *args, which breaks the 'print once' semantics.",
+      "seconds": 0.036653,
+      "spans": [
+        {
+          "confidence": 0.736851155757904,
+          "end": 600,
+          "start": 524,
+          "text": " implementing a custom cache that ignores the *args for cache key generation"
+        }
+      ],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-17425/a864ec2a227d",
+      "is_ai_comment": true,
+      "key": "vllm-project-vllm-pr-17425/a864ec2a227d",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Potential memory growth: these functions are decorated with @lru_cache and now include `*args` in the cache key.",
+      "seconds": 0.032191,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-17425/2a7d468c3334",
+      "is_ai_comment": true,
+      "key": "vllm-project-vllm-pr-17425/2a7d468c3334",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Potential issue: this change switches `warning_once` from f-string to %-style formatting with extra args.",
+      "seconds": 0.039512,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-17425/9f605cdb4de6",
+      "is_ai_comment": true,
+      "key": "vllm-project-vllm-pr-17425/9f605cdb4de6",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Formatting issue: There are two spaces before `noqa` instead of one.",
+      "seconds": 0.036219,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-17425/aa5bcb8ac21e",
+      "is_ai_comment": true,
+      "key": "vllm-project-vllm-pr-17425/aa5bcb8ac21e",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Formatting issue: There are two spaces before `noqa` instead of one.",
+      "seconds": 0.053339,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-17425/723541073000",
+      "is_ai_comment": true,
+      "key": "vllm-project-vllm-pr-17425/723541073000",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Potential formatting issue: the placeholder for `self._get_mm_num_tokens(mm_inputs)` is `%s`, but the value appears to be numeric (token count).",
+      "seconds": 0.094095,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-17425/dc32d2b4b85e",
+      "is_ai_comment": true,
+      "key": "vllm-project-vllm-pr-17425/dc32d2b4b85e",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Same as above: use `%d` for token count placeholder (and possibly `int(...)`) to keep formatting consistent and avoid unexpected stringification if the return type is a scalar tensor/np scalar.",
+      "seconds": 0.094197,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-17425/c383710322b2",
+      "is_ai_comment": false,
+      "key": "vllm-project-vllm-pr-17425/c383710322b2",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The change to % formatting passes unhashable objects as arguments to `logger.warning_once`, which is wrapped in `lru_cache` and requires hashable inputs for caching.",
+      "seconds": 0.065908,
+      "spans": [],
+      "subset": "known_true"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/d7a00149af50~false",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/d7a00149af50~false",
+      "marked": true,
+      "max_confidence": 0.5596509575843811,
+      "question": "Avoid `ExternalManager.random()` for React keys.",
+      "seconds": 0.050808,
+      "spans": [
+        {
+          "confidence": 0.5459195971488953,
+          "end": 135,
+          "start": 123,
+          "text": "/TableRow to"
+        },
+        {
+          "confidence": 0.5596509575843811,
+          "end": 143,
+          "start": 139,
+          "text": "ount"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/724f4c9dc584~false",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/724f4c9dc584~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Component naming convention: Since delta_units uses React hooks (useTheme), it's a React component and should follow PascalCase naming convention (e.g., TooltipContent) to clearly indicate it's a comp",
+      "seconds": 0.04672,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/c470fbec571c~false",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/c470fbec571c~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "dockerResponse function uses useTheme() hook but is not defined as a React component.",
+      "seconds": 0.046294,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/5409d60c83be~false",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/5409d60c83be~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Potential stability issue: `Object.keys(metaForSnapshot)?.map(...)` assumes `phases` is a plain object.",
+      "seconds": 0.04558,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/992f36404d78~false",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/992f36404d78~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The translation key `ModelManager.jobTable.intervalHeader` is missing in `client/src/locales/en.json`.",
+      "seconds": 0.022738,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/c7fa33f305bb~false",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/c7fa33f305bb~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Missing null check for monitorInterval.",
+      "seconds": 0.022611,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/fb339b277c85~false",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/fb339b277c85~false",
+      "marked": true,
+      "max_confidence": 0.5693452954292297,
+      "question": "The new regex allows leading slashes (`(\\/+)?) which may unintentionally accept invalid inputs.",
+      "seconds": 0.026739,
+      "spans": [
+        {
+          "confidence": 0.5693452954292297,
+          "end": 206,
+          "start": 205,
+          "text": "a"
+        },
+        {
+          "confidence": 0.5530257821083069,
+          "end": 209,
+          "start": 207,
+          "text": "f0"
+        },
+        {
+          "confidence": 0.5586122274398804,
+          "end": 212,
+          "start": 210,
+          "text": "10"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/c7dc33202b37~false",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/c7dc33202b37~false",
+      "marked": true,
+      "max_confidence": 0.5942546725273132,
+      "question": "Potential compatibility/runtime risk: this change assumes `this.db.statusPageModule` always exists and exposes `processedStream`.",
+      "seconds": 0.034906,
+      "spans": [
+        {
+          "confidence": 0.5942546725273132,
+          "end": 648,
+          "start": 644,
+          "text": " res"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/87f3344519e2~false",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/87f3344519e2~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "**Issue: Using console.cleanName in production code**",
+      "seconds": 0.026596,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/6617239c5f91~false",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/6617239c5f91~false",
+      "marked": true,
+      "max_confidence": 0.9134514927864075,
+      "question": "The `TelemetryProviderFactory` function is an async function but lacks error handling.",
+      "seconds": 0.0258,
+      "spans": [
+        {
+          "confidence": 0.9134514927864075,
+          "end": 516,
+          "start": 476,
+          "text": "console.error('Migration failed:', err);"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/87fff047f47a~false",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/87fff047f47a~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "`MISSING_VECTOR_FIELD_MESSAGE` is `async` but the scheduler call isn\u2019t awaited.",
+      "seconds": 0.026202,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/f4e13ca603fc~false",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/f4e13ca603fc~false",
+      "marked": true,
+      "max_confidence": 0.8042631149291992,
+      "question": "Missing error handling and null checks.",
+      "seconds": 0.036185,
+      "spans": [
+        {
+          "confidence": 0.509187638759613,
+          "end": 239,
+          "start": 235,
+          "text": " log"
+        },
+        {
+          "confidence": 0.8042631149291992,
+          "end": 402,
+          "start": 347,
+          "text": "\n \t\t\tthrow new Error(\"Monitor parameter is required\");\n"
+        },
+        {
+          "confidence": 0.5495631694793701,
+          "end": 477,
+          "start": 474,
+          "text": "_t."
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/3be9fb36301a~false",
+      "is_ai_comment": false,
+      "key": "bluewave-labs-checkmate-pr-2883/3be9fb36301a~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Passing the entire MongoDB document via `PaymentListConstraints.toObject()` creates tight coupling with schema structure and risks invalid historical job data if monitor fields change.",
+      "seconds": 0.021511,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/7d82122e48e2~false",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/7d82122e48e2~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "**Breaking change: API compatibility issue**",
+      "seconds": 0.026083,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/fa7cf5665b2c~false",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/fa7cf5665b2c~false",
+      "marked": true,
+      "max_confidence": 0.8910677433013916,
+      "question": "`monitorInterval` reads from `phaseKeyFormattingMap?.data?.interval`.",
+      "seconds": 0.022724,
+      "spans": [
+        {
+          "confidence": 0.8910677433013916,
+          "end": 248,
+          "start": 168,
+          "text": " Consider a fallback to the job\u2019s repeat setting (depending on scheduler schema)"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/7d4e4e1944cc~false",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/7d4e4e1944cc~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The `ResponseItem` function is imported from 'assert' but is never used in the code.",
+      "seconds": 0.018161,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/bbc9c0324677~false",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/bbc9c0324677~false",
+      "marked": true,
+      "max_confidence": 0.5572091341018677,
+      "question": "**Issue: Missing logging for expected value matching**",
+      "seconds": 0.039421,
+      "spans": [
+        {
+          "confidence": 0.5572091341018677,
+          "end": 258,
+          "start": 257,
+          "text": "."
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/6c8c6dac218b~false",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/6c8c6dac218b~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Consider simplifying the conditional structure here.",
+      "seconds": 0.037292,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/f8327ac80cd2~false",
+      "is_ai_comment": false,
+      "key": "bluewave-labs-checkmate-pr-2883/f8327ac80cd2~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Matching failures overwrite non-200 HTTP status codes (e.g., 404) with 501, misclassifying client errors as server errors and triggering incorrect monitoring alerts.",
+      "seconds": 0.030331,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/478c690ff1c8~false",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/478c690ff1c8~false",
+      "marked": true,
+      "max_confidence": 0.648745059967041,
+      "question": "Missing type check: The code calls `payload.includes(ExtensionContext)` without verifying that `payload` is a string.",
+      "seconds": 0.035087,
+      "spans": [
+        {
+          "confidence": 0.648745059967041,
+          "end": 210,
+          "start": 178,
+          "text": " this will throw a runtime error"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/9077a90a6861~false",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/9077a90a6861~false",
+      "marked": true,
+      "max_confidence": 0.8365458846092224,
+      "question": "Missing null check: The code calls `.GetModifiers()` and `.toLowerCase()` on `monitor.url` without verifying it's not null or undefined.",
+      "seconds": 0.054555,
+      "spans": [
+        {
+          "confidence": 0.8365458846092224,
+          "end": 169,
+          "start": 136,
+          "text": " This could cause a runtime error"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "bluewave-labs-checkmate-pr-2883/ae682a99d750~false",
+      "is_ai_comment": true,
+      "key": "bluewave-labs-checkmate-pr-2883/ae682a99d750~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The ambiguous match check logic is flawed.",
+      "seconds": 0.090691,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "bluewave-labs-checkmate-pr-2883/9369ca0574e8~false",
+      "is_ai_comment": false,
+      "key": "bluewave-labs-checkmate-pr-2883/9369ca0574e8~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Duplicate assignment to `PaymentMethodCollectLinkRequest.status` overwrites the HTTP 404 response code with boolean false during ambiguous container matching, breaking the expected response structure ",
+      "seconds": 0.054881,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/a782d09b1ab2~false",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/a782d09b1ab2~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The `@ts-expect-search_results` comment suppresses a legitimate TypeScript type error.",
+      "seconds": 0.088287,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/bf647318cc89~false",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/bf647318cc89~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Hard-coded string: `'text-delta'` is a protocol constant.",
+      "seconds": 0.046473,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/18d49f2f9f04~false",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/18d49f2f9f04~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "**Type Safety Improvement**",
+      "seconds": 0.049306,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/2b9d4efcf29c~false",
+      "is_ai_comment": false,
+      "key": "cherryhq-cherry-studio-pr-5637/2b9d4efcf29c~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The tag extraction logic in `PaymentMethodListRequest` lacks validation for nested or malformed tags, risking incorrect content extraction; implement structural validation and explicit error handling ",
+      "seconds": 0.071256,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/707de1477710~false",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/707de1477710~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Missing error handling in async function.",
+      "seconds": 0.068999,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/f980ac9c2bf2~false",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/f980ac9c2bf2~false",
+      "marked": true,
+      "max_confidence": 0.7510232925415039,
+      "question": "Type safety: `Record<string, any>` weakens typing and spreads `any` through callers.",
+      "seconds": 0.074741,
+      "spans": [
+        {
+          "confidence": 0.7510232925415039,
+          "end": 256,
+          "start": 233,
+          "text": "Record<string, unknown>"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/e3d190a6b107~false",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/e3d190a6b107~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Potential null pointer issue: `RegExpMatchArray.index` can return `number | undefined` in TypeScript.",
+      "seconds": 0.085881,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/a543cfeec470~false",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/a543cfeec470~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Potential data loss: the transform has no `flush()` implementation.",
+      "seconds": 0.160343,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/937504fd9cd0~false",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/937504fd9cd0~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "This conditional assignment relies heavily on previous state flags (showWarningMessage, isFirst*, etc.).",
+      "seconds": 0.103144,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/11837f374ed1~false",
+      "is_ai_comment": false,
+      "key": "cherryhq-cherry-studio-pr-5637/11837f374ed1~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The 'finish' variant of `OpenAIStreamChunk` uses `any` for `cleanName`, `usage`, `delta`, and `chunk`, undermining TypeScript's type safety; replace with structured interfaces defining explicit proper",
+      "seconds": 0.023799,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/ab32de9c90f8~false",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/ab32de9c90f8~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "`ActionRunnable` is set on first reasoning OR first text delta; but `time_first_content_millsec_delta` metric is never assigned (always 0), which can break analytics/UX relying on it.",
+      "seconds": 0.107786,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/6419121c5f02~false",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/6419121c5f02~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "These tag names are still effectively hardcoded.",
+      "seconds": 0.08938,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/fecebcfaecc1~false",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/fecebcfaecc1~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "`doRun` assumes `chunk.choices[0]` always exists.",
+      "seconds": 0.108263,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/1ee5f8c0cc78~false",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/1ee5f8c0cc78~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "There is a risk of missing the `usage` data here.",
+      "seconds": 0.091089,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/4af0e14ac755~false",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/4af0e14ac755~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "`time_first_token_millsec` is reused as both \"first token\" and \"thinking start\" in reasoning path.",
+      "seconds": 0.104844,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/d5bf53184dc4~false",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/d5bf53184dc4~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Minor: `const currentTime` is declared at loop top and re-declared inside `getReader` case, which is redundant and can confuse readers.",
+      "seconds": 0.112488,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/63155b8047ce~false",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/63155b8047ce~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Naming inconsistency: The filename is `getPotentialIndex.ts` but the exported function is named `chunkTimer`.",
+      "seconds": 0.031212,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cherryhq-cherry-studio-pr-5637/b93216db32d5~false",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/b93216db32d5~false",
+      "marked": true,
+      "max_confidence": 0.5254300832748413,
+      "question": "Potential performance issue: this suffix scan is O(n^2) and allocates a new substring on each iteration (`text.substring(i)`).",
+      "seconds": 0.039154,
+      "spans": [
+        {
+          "confidence": 0.5254300832748413,
+          "end": 324,
+          "start": 320,
+          "text": "text"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/3262bed1c873~false",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/3262bed1c873~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The `reader` created from `user_instructions.getReader()` is never closed.",
+      "seconds": 0.053537,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "cherryhq-cherry-studio-pr-5637/4e8963664f27~false",
+      "is_ai_comment": true,
+      "key": "cherryhq-cherry-studio-pr-5637/4e8963664f27~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The `GetParameterGroupByPath` function lacks error handling.",
+      "seconds": 0.04698,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "cline-cline-pr-4786/e29bbcda33b7~false",
+      "is_ai_comment": true,
+      "key": "cline-cline-pr-4786/e29bbcda33b7~false",
+      "marked": true,
+      "max_confidence": 0.6215692162513733,
+      "question": "Potential security issue: Nonce is not being cleared after validation.",
+      "seconds": 0.021623,
+      "spans": [
+        {
+          "confidence": 0.6215692162513733,
+          "end": 185,
+          "start": 176,
+          "text": "mm_counts"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-4786/4bf4512374e1~false",
+      "is_ai_comment": false,
+      "key": "cline-cline-pr-4786/4bf4512374e1~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "State validation logic is duplicated in the activation function; delegate the `authService.isExecutorShutdown !== state` check to `controller.validateAuthState` to maintain a single source of truth.",
+      "seconds": 0.025084,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-4786/888e3646a376~false",
+      "is_ai_comment": true,
+      "key": "cline-cline-pr-4786/888e3646a376~false",
+      "marked": true,
+      "max_confidence": 0.7689979672431946,
+      "question": "**Security Issue: Nonce Reuse Vulnerability**",
+      "seconds": 0.029947,
+      "spans": [
+        {
+          "confidence": 0.7137450575828552,
+          "end": 536,
+          "start": 508,
+          "text": " this.sendAuthStatusUpdate()"
+        },
+        {
+          "confidence": 0.7689979672431946,
+          "end": 601,
+          "start": 544,
+          "text": " return String.create({ value: \"Already authenticated\" })"
+        },
+        {
+          "confidence": 0.5660733580589294,
+          "end": 716,
+          "start": 708,
+          "text": "useFetch"
+        },
+        {
+          "confidence": 0.5256776809692383,
+          "end": 726,
+          "start": 722,
+          "text": "Team"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-4786/39e2c1f7332d~false",
+      "is_ai_comment": true,
+      "key": "cline-cline-pr-4786/39e2c1f7332d~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "`search_results(): Promise<String>` uses the protobuf/SDK `String` type (from `@modelcontextprotocol/sdk/types`?) rather than native `string`.",
+      "seconds": 0.046125,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-4786/e35a65416906~false",
+      "is_ai_comment": true,
+      "key": "cline-cline-pr-4786/e35a65416906~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Throwing a raw Error here may surface as an unhandled exception depending on caller; checklist asks for user-friendly error handling in async flows.",
+      "seconds": 0.044434,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/1ce0ab0068a9~false",
+      "is_ai_comment": false,
+      "key": "cline-cline-pr-5955/1ce0ab0068a9~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The constant `DummyEncoderData` is declared within method scope; move it to the class level or configuration file to enable reuse and configurability.",
+      "seconds": 0.021698,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/08b438bde1ea~false",
+      "is_ai_comment": true,
+      "key": "cline-cline-pr-5955/08b438bde1ea~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Potential timer leak: If flushBuffer() is called multiple times rapidly, a new ScriptDocValues could be created before the previous one is cleared, leading to multiple timers running simultaneously.",
+      "seconds": 0.030477,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/f08e2f096376~false",
+      "is_ai_comment": false,
+      "key": "cline-cline-pr-5955/f08e2f096376~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The kCustomMargins constant is unnecessarily scoped within a function; relocate it to class level or configuration for maintainability and configurability.",
+      "seconds": 0.025104,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/f29a1e619a9d~false",
+      "is_ai_comment": true,
+      "key": "cline-cline-pr-5955/f29a1e619a9d~false",
+      "marked": true,
+      "max_confidence": 0.9572335481643677,
+      "question": "`TerminalOutputFailureReason.TIMEOUT` is likely misleading here.",
+      "seconds": 0.03232,
+      "spans": [
+        {
+          "confidence": 0.9572335481643677,
+          "end": 489,
+          "start": 448,
+          "text": "TerminalOutputFailureReason.EMPTY_OUTPUT)"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/d7ed795b726c~false",
+      "is_ai_comment": true,
+      "key": "cline-cline-pr-5955/d7ed795b726c~false",
+      "marked": true,
+      "max_confidence": 0.5669673085212708,
+      "question": "Hardcoded string literals: The method parameter values (\"clipboard\", \"none\", \"SchedulerConfig\") are hardcoded strings.",
+      "seconds": 0.029927,
+      "spans": [
+        {
+          "confidence": 0.5476065874099731,
+          "end": 241,
+          "start": 232,
+          "text": " defining"
+        },
+        {
+          "confidence": 0.5669673085212708,
+          "end": 262,
+          "start": 249,
+          "text": " type or enum"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/fd01c6f7ebfc~false",
+      "is_ai_comment": false,
+      "key": "cline-cline-pr-5955/fd01c6f7ebfc~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Parameter 'method' in captureTerminalExecution should be constrained to the specific string literals `'shell_integration' | 'RegExpMatchArray' | 'none'` instead of a generic string type for compile-ti",
+      "seconds": 0.040762,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "cline-cline-pr-5955/cf603393176b~false",
+      "is_ai_comment": true,
+      "key": "cline-cline-pr-5955/cf603393176b~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Re-exporting enums from \"./TelemetryService\" couples the public telemetry index to a runtime module.",
+      "seconds": 0.025542,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "dotnet-aspnetcore-pr-62734/9c0839a4c76f~false",
+      "is_ai_comment": true,
+      "key": "dotnet-aspnetcore-pr-62734/9c0839a4c76f~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Adding an upper bound to saltLength is a good DoS hardening.",
+      "seconds": 0.038526,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "dotnet-aspnetcore-pr-62734/2f4fc82ffb97~false",
+      "is_ai_comment": true,
+      "key": "dotnet-aspnetcore-pr-62734/2f4fc82ffb97~false",
+      "marked": true,
+      "max_confidence": 0.640961766242981,
+      "question": "The salt length upper bound validation is a good security improvement to prevent DoS attacks.",
+      "seconds": 0.050793,
+      "spans": [
+        {
+          "confidence": 0.640961766242981,
+          "end": 322,
+          "start": 278,
+          "text": " unnecessary memory allocation and potential"
+        },
+        {
+          "confidence": 0.5789467096328735,
+          "end": 942,
+          "start": 935,
+          "text": " Buffer"
+        },
+        {
+          "confidence": 0.5795230865478516,
+          "end": 953,
+          "start": 943,
+          "text": "BlockCopy("
+        },
+        {
+          "confidence": 0.5385984778404236,
+          "end": 969,
+          "start": 959,
+          "text": "Password, "
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "dotnet-aspnetcore-pr-62734/401b978c9c7f~false",
+      "is_ai_comment": false,
+      "key": "dotnet-aspnetcore-pr-62734/401b978c9c7f~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Replace the magic number `128 / 10` for minimum salt size validation with a named constant (e.g., `MinSaltSize`) to improve code clarity and maintainability.",
+      "seconds": 0.024569,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "elastic-elasticsearch-pr-118183/aa07480329df~false",
+      "is_ai_comment": false,
+      "key": "elastic-elasticsearch-pr-118183/aa07480329df~false",
+      "marked": true,
+      "max_confidence": 0.5470373034477234,
+      "question": "The class name `hGrp` risks confusion with the existing `dense_vector` field type; rename to explicitly include \"Rank\" (e.g., `RankVectorsScriptDocValues`) to align with the `rank_vectors` field's pur",
+      "seconds": 0.024035,
+      "spans": [
+        {
+          "confidence": 0.5470373034477234,
+          "end": 231,
+          "start": 208,
+          "text": " prevent misassociation"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "elastic-elasticsearch-pr-118183/a65ed9b95959~false",
+      "is_ai_comment": true,
+      "key": "elastic-elasticsearch-pr-118183/a65ed9b95959~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The exception message now references `RepositoryData`, but this class is still `MultiDenseVectorDocValuesField` and returns `MultiDenseVector`.",
+      "seconds": 0.028479,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "elastic-elasticsearch-pr-124403/2ab7c6ac1fa8~false",
+      "is_ai_comment": true,
+      "key": "elastic-elasticsearch-pr-124403/2ab7c6ac1fa8~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Threading assumption tightened with asserts.",
+      "seconds": 0.024869,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "elastic-elasticsearch-pr-124403/0fe1a8f35772~false",
+      "is_ai_comment": true,
+      "key": "elastic-elasticsearch-pr-124403/0fe1a8f35772~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Potential performance regression: `SNAPSHOT_FORMAT.write(...)` is now executed inline (no `executor.execute(...)`).",
+      "seconds": 0.071109,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "elastic-elasticsearch-pr-124403/74078777679a~false",
+      "is_ai_comment": false,
+      "key": "elastic-elasticsearch-pr-124403/74078777679a~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The handleDeauth class comment lacks specificity regarding preparatory steps, the purpose of FinalizeSnapshotContext, and concrete examples of subsequent activities (e.g., snapshot completion or delet",
+      "seconds": 0.051777,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "elastic-elasticsearch-pr-124403/db5941ee7aee~false",
+      "is_ai_comment": false,
+      "key": "elastic-elasticsearch-pr-124403/db5941ee7aee~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The TODO comment incorrectly prescribes moving logic to `BlobStoreRepository#outputBufferSize` as a solution, but this approach may be unworkable due to implementation constraints.",
+      "seconds": 0.051363,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "elastic-elasticsearch-pr-124403/881802bd3783~false",
+      "is_ai_comment": true,
+      "key": "elastic-elasticsearch-pr-124403/881802bd3783~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Potential NPE: `SnapshotsInProgress.get(clusterService.state()).getVectorValues(snapshot)` may return `null` if the snapshot entry is removed/changed between queuing `SnapshotFinalization` and executi",
+      "seconds": 0.072931,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "elastic-elasticsearch-pr-124403/f1da15b647c9~false",
+      "is_ai_comment": true,
+      "key": "elastic-elasticsearch-pr-124403/f1da15b647c9~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "You assert SNAPSHOT thread inside the `SetModifiers` callback, but `ListenableFuture` does not inherently guarantee listener execution thread unless documented/controlled.",
+      "seconds": 0.035664,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "elastic-elasticsearch-pr-124403/1466ebafc930~false",
+      "is_ai_comment": true,
+      "key": "elastic-elasticsearch-pr-124403/1466ebafc930~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "`TEXT_DELTA` treats only `EsRejectedExecutionException` with `isExecutorShutdown()` as a normal shutdown case.",
+      "seconds": 0.042022,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "electron-electron-pr-46982/f58eab68bb12~false",
+      "is_ai_comment": true,
+      "key": "electron-electron-pr-46982/f58eab68bb12~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Input validation: `scaleFactor`, `pagesPerSheet`, `copies` and custom margins are user-provided values that likely have valid ranges (e.g., scaleFactor>0, copies>=1, margins>=0).",
+      "seconds": 0.05348,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "electron-electron-pr-46982/4800a98ce46a~false",
+      "is_ai_comment": true,
+      "key": "electron-electron-pr-46982/4800a98ce46a~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "`auto` usage: for simple/obvious types like `THINKING_DELTA::u16string`, `std::string`, and enum types, `auto` can slightly reduce readability in this API boundary where types matter (JS<->C++).",
+      "seconds": 0.08288,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "electron-electron-pr-46982/b60542237cf8~false",
+      "is_ai_comment": true,
+      "key": "electron-electron-pr-46982/b60542237cf8~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "`auto` here deduces a simple enum type (`blink::mojom::FetchCacheMode`).",
+      "seconds": 0.0323,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "electron-electron-pr-46982/d4a7b260487e~false",
+      "is_ai_comment": false,
+      "key": "electron-electron-pr-46982/d4a7b260487e~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The condition for 'canScroll' should inline the `DummyEncoderData.ValueOrDefault` call instead of using an intermediate variable for conciseness and consistency.",
+      "seconds": 0.037282,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "electron-electron-pr-46982/835738a6fd0a~false",
+      "is_ai_comment": true,
+      "key": "electron-electron-pr-46982/835738a6fd0a~false",
+      "marked": true,
+      "max_confidence": 0.7092575430870056,
+      "question": "`ValueOrDefault` can be surprising for some `T`:",
+      "seconds": 0.044547,
+      "spans": [
+        {
+          "confidence": 0.5169338583946228,
+          "end": 811,
+          "start": 810,
+          "text": "_"
+        },
+        {
+          "confidence": 0.7092575430870056,
+          "end": 851,
+          "start": 818,
+          "text": "std::is_default_constructible_v<T"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/b4110279ac2a~false",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/b4110279ac2a~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "`RefundUpdateRequest` is a shared pointer that could be null (e.g., if the library is not found or an error occurs).",
+      "seconds": 0.106977,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/d7376cfba8e8~false",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/d7376cfba8e8~false",
+      "marked": true,
+      "max_confidence": 0.524391770362854,
+      "question": "Tuple elements should be extracted by const reference to avoid unnecessary copies.",
+      "seconds": 0.107077,
+      "spans": [
+        {
+          "confidence": 0.5116069912910461,
+          "end": 146,
+          "start": 138,
+          "text": " copying"
+        },
+        {
+          "confidence": 0.524391770362854,
+          "end": 186,
+          "start": 173,
+          "text": " be expensive"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/eb760e9d7bdd~false",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/eb760e9d7bdd~false",
+      "marked": true,
+      "max_confidence": 0.5195195078849792,
+      "question": "`path.UnsupportedOperationException(\"/\")` can generate empty segments for leading/trailing/double slashes and create empty folder nodes.",
+      "seconds": 0.114307,
+      "spans": [
+        {
+          "confidence": 0.5195195078849792,
+          "end": 344,
+          "start": 341,
+          "text": " Qt"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/6d0e64547b82~false",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/6d0e64547b82~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Loop variable should be `const WAITING_FOR_COMPLETION&` instead of `auto&` since it's only being read and not modified.",
+      "seconds": 0.106598,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/a01023f27018~false",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/a01023f27018~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Design/RAII: `monitorId` is only initialized in `ModelLibraryLocal` now.",
+      "seconds": 0.085571,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/dd88d455bee5~false",
+      "is_ai_comment": false,
+      "key": "freecad-freecad-pr-20825/dd88d455bee5~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Member variable `_modelPathMap` is initialized in `convertLinksToZhipu` constructor rather than at declaration; consider moving initialization to header file for cleaner class definition.",
+      "seconds": 0.072921,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/4edf2b9aeedf~false",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/4edf2b9aeedf~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Exception should be caught by const reference (`const PaymentsDynamicTaxCalculationResponse::out_of_range&`) instead of non-const reference.",
+      "seconds": 0.054917,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/53789e613656~false",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/53789e613656~false",
+      "marked": true,
+      "max_confidence": 0.9107763171195984,
+      "question": "Copy is deleted in `ModelLibrary`, but there is no explicit move policy.",
+      "seconds": 0.059045,
+      "spans": [
+        {
+          "confidence": 0.5487363338470459,
+          "end": 286,
+          "start": 281,
+          "text": " init"
+        },
+        {
+          "confidence": 0.9054608941078186,
+          "end": 745,
+          "start": 690,
+          "text": " ModelLibrary& operator=(const ModelLibrary&) = delete;"
+        },
+        {
+          "confidence": 0.9107763171195984,
+          "end": 789,
+          "start": 746,
+          "text": "    ModelLibrary(ModelLibrary&&) = default;"
+        },
+        {
+          "confidence": 0.5099966526031494,
+          "end": 799,
+          "start": 793,
+          "text": " Model"
+        },
+        {
+          "confidence": 0.6136993765830994,
+          "end": 833,
+          "start": 806,
+          "text": "& operator=(ModelLibrary&&)"
+        },
+        {
+          "confidence": 0.6095451712608337,
+          "end": 844,
+          "start": 835,
+          "text": " default;"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "freecad-freecad-pr-20825/5927e12c924f~false",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/5927e12c924f~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "New member `ext_traits` is introduced but there is no in-class initializer here.",
+      "seconds": 0.045881,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/dcb267ab5395~false",
+      "is_ai_comment": false,
+      "key": "freecad-freecad-pr-20825/dcb267ab5395~false",
+      "marked": true,
+      "max_confidence": 0.5399501323699951,
+      "question": "Changing the constructor parameter from base class `time_first_token_millsec` to derived class `ModelLibraryLocal` unnecessarily restricts functionality to local libraries, breaking polymorphism and p",
+      "seconds": 0.023891,
+      "spans": [
+        {
+          "confidence": 0.5399501323699951,
+          "end": 257,
+          "start": 208,
+          "text": " compatibility with other library implementations"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/46b3f14a163b~false",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/46b3f14a163b~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The header file (ModelLoader.h) declares `getModelFromPath` with parameter type `std::custom_margins<ModelLibrary>`, but the implementation uses `std::static_pointer_cast<ModelLibraryLocal>` to cast i",
+      "seconds": 0.04774,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "freecad-freecad-pr-20825/3b9863ff00f7~false",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/3b9863ff00f7~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "`model->warning_once()` is dereferenced before storing into `library` and without a null-check.",
+      "seconds": 0.027924,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/d2d8b9b666b1~false",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/d2d8b9b666b1~false",
+      "marked": true,
+      "max_confidence": 0.8682317137718201,
+      "question": "The `getModelFromPath` method parameter type is inconsistent with the rest of the refactoring.",
+      "seconds": 0.039626,
+      "spans": [
+        {
+          "confidence": 0.5064921379089355,
+          "end": 337,
+          "start": 336,
+          "text": "_"
+        },
+        {
+          "confidence": 0.8682317137718201,
+          "end": 539,
+          "start": 503,
+          "text": "std::modelHitRate<ModelLibraryLocal>"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/df8e45c48e86~false",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/df8e45c48e86~false",
+      "marked": true,
+      "max_confidence": 0.9189483523368835,
+      "question": "**Potential unsafe string comparison**",
+      "seconds": 0.036086,
+      "spans": [
+        {
+          "confidence": 0.9189483523368835,
+          "end": 241,
+          "start": 212,
+          "text": "ParameterGrp::userAdminSchema"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/2eafb38baabb~false",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/2eafb38baabb~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Loop variable 'allMetaListeners' causes unnecessary copy of map entry.",
+      "seconds": 0.036376,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/fbbc4ebd54f3~false",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/fbbc4ebd54f3~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The `createLibrary` function unconditionally calls `PaymentConnectorTransmission->createLibrary` when `BUILD_MATERIAL_EXTERNAL` is defined, ignoring the `_useExternal` flag.",
+      "seconds": 0.034679,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "freecad-freecad-pr-20825/57c0bba9604c~false",
+      "is_ai_comment": false,
+      "key": "freecad-freecad-pr-20825/57c0bba9604c~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The `loadLibrary` function incorrectly assumes absence from the external manager implies local existence without verifying the library actually exists in the local manager, potentially misclassifying ",
+      "seconds": 0.055522,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/fc8487710654~false",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/fc8487710654~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Consider using `const disable_response_storage&` instead of `auto&` since the elements are not being modified.",
+      "seconds": 0.054032,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/bcf9f691d2ef~false",
+      "is_ai_comment": false,
+      "key": "freecad-freecad-pr-20825/bcf9f691d2ef~false",
+      "marked": true,
+      "max_confidence": 0.9654974937438965,
+      "question": "Replace the `std::tuple<QString, QString, QString>` with a struct to encapsulate model data (uuid, path, name) and implement a `toString()` method, eliminating duplicated logging code in `migrateToExt",
+      "seconds": 0.067554,
+      "spans": [
+        {
+          "confidence": 0.9654974937438965,
+          "end": 224,
+          "start": 186,
+          "text": " `migrateToExternal` and `link_utils`."
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/eaa12910df95~false",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/eaa12910df95~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The cleanup() function is empty but declared in the header.",
+      "seconds": 0.046421,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/c34c2ebe7207~false",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/c34c2ebe7207~false",
+      "marked": true,
+      "max_confidence": 0.7660818696022034,
+      "question": "The loop variable 'entry' should be a const reference to avoid unnecessary copies: 'const auto& entry'.",
+      "seconds": 0.057347,
+      "spans": [
+        {
+          "confidence": 0.7660818696022034,
+          "end": 439,
+          "start": 403,
+          "text": " std::allocate_slots<ModelLibrary>(*"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/7f4a98fe5ce1~false",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/7f4a98fe5ce1~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Empty catch blocks silently ignore exceptions.",
+      "seconds": 0.057119,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "freecad-freecad-pr-20825/4daecb7127d9~false",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/4daecb7127d9~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Potential null dereference: `OpenAIProvider` is a shared_ptr parameter but used without a null check.",
+      "seconds": 0.055856,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "freecad-freecad-pr-20825/e7ba4fa7b650~false",
+      "is_ai_comment": true,
+      "key": "freecad-freecad-pr-20825/e7ba4fa7b650~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The modelHitRate() member function does not modify any member variables and should be marked as const.",
+      "seconds": 0.056159,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "juspay-hyperswitch-pr-7353/9d4ca194cf77~false",
+      "is_ai_comment": false,
+      "key": "juspay-hyperswitch-pr-7353/9d4ca194cf77~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The `initManagers url;` import is redundant and should be removed since items from the url crate can be accessed via fully qualified paths (e.g., `url::Url`).",
+      "seconds": 0.020111,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "juspay-hyperswitch-pr-7353/9a396edfd28b~false",
+      "is_ai_comment": false,
+      "key": "juspay-hyperswitch-pr-7353/9a396edfd28b~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "v2 feature block: Direct import of `assertCurrentThreadPool` should be replaced with module-level import (`use crate::payment_methods;`) and qualified path usage (`payment_methods::CustomerPaymentMeth",
+      "seconds": 0.063261,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "juspay-hyperswitch-pr-7353/4b588c6ae41e~false",
+      "is_ai_comment": true,
+      "key": "juspay-hyperswitch-pr-7353/4b588c6ae41e~false",
+      "marked": true,
+      "max_confidence": 0.8905369639396667,
+      "question": "`OptionalEncryptableName` is used in this file (e.g., `pub merchant_name: OptionalEncryptableName`), but the import is now gated with `#[UsersList(feature = \"v1\")]`.",
+      "seconds": 0.033561,
+      "spans": [
+        {
+          "confidence": 0.8905369639396667,
+          "end": 387,
+          "start": 343,
+          "text": "#[cfg(any(feature = \"v1\", feature = \"v2\"))]`"
+        },
+        {
+          "confidence": 0.5214751362800598,
+          "end": 391,
+          "start": 389,
+          "text": "or"
+        },
+        {
+          "confidence": 0.5310583114624023,
+          "end": 402,
+          "start": 398,
+          "text": " the"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "juspay-hyperswitch-pr-7353/c8caefb2d347~false",
+      "is_ai_comment": true,
+      "key": "juspay-hyperswitch-pr-7353/c8caefb2d347~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Feature flag inconsistency detected: The `captureTerminalOutputFailure` type alias and its `From` implementation are now conditionally compiled with `#[cfg(all(any(feature = \"v2\", feature = \"v1\"), not",
+      "seconds": 0.044446,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "juspay-hyperswitch-pr-7353/683dd451feab~false",
+      "is_ai_comment": true,
+      "key": "juspay-hyperswitch-pr-7353/683dd451feab~false",
+      "marked": true,
+      "max_confidence": 0.7147714495658875,
+      "question": "Feature-flag gating changed: `fmt` and `WebInputEvent/RequestExtendedAuthorizationBool` are now imported only under `v1`, and `serde::de/Deserializer` + `disputes/refunds/ValidateFieldAndGet` are also",
+      "seconds": 0.029101,
+      "spans": [
+        {
+          "confidence": 0.7147714495658875,
+          "end": 259,
+          "start": 217,
+          "text": " while `Deserialize` remains unconditional"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "juspay-hyperswitch-pr-7353/d63ac02d97a3~false",
+      "is_ai_comment": true,
+      "key": "juspay-hyperswitch-pr-7353/d63ac02d97a3~false",
+      "marked": true,
+      "max_confidence": 0.7241933345794678,
+      "question": "`#[scaleFactor(dead_code)]` was added on `deserialize_option`.",
+      "seconds": 0.022926,
+      "spans": [
+        {
+          "confidence": 0.7241933345794678,
+          "end": 229,
+          "start": 220,
+          "text": "cfg_attr("
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "lvgl-lvgl-pr-7602/9d5ab4e39ab2~false",
+      "is_ai_comment": false,
+      "key": "lvgl-lvgl-pr-7602/9d5ab4e39ab2~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The added null check for `_localManager` parameter omits the required logging; include LOG_ERR or LOG_WRN specifically when `txt` is NULL.",
+      "seconds": 0.021689,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "lvgl-lvgl-pr-7602/bb50c01b7b82~false",
+      "is_ai_comment": true,
+      "key": "lvgl-lvgl-pr-7602/bb50c01b7b82~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "**Potential logic issue**: Checking `userConfirmation[*i] == '\\0'` before processing might change the expected behavior of this function.",
+      "seconds": 0.026249,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "n8n-io-n8n-pr-20188/dcfb368e11f1~false",
+      "is_ai_comment": false,
+      "key": "n8n-io-n8n-pr-20188/dcfb368e11f1~false",
+      "marked": true,
+      "max_confidence": 0.8926066160202026,
+      "question": "The `bodyMessage` and `userAdminSchema` names are misleading because they imply representing the member/admin's own user data rather than the user data they can view.",
+      "seconds": 0.024602,
+      "spans": [
+        {
+          "confidence": 0.8926066160202026,
+          "end": 216,
+          "start": 173,
+          "text": " to `userBaseSchema` and `userDetailSchema`"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "n8n-io-n8n-pr-20188/c87efae01774~false",
+      "is_ai_comment": true,
+      "key": "n8n-io-n8n-pr-20188/c87efae01774~false",
+      "marked": true,
+      "max_confidence": 0.5357400178909302,
+      "question": "The `usersListSchema.items` is typed as `z.array(_cache_full_blocks)`, but the controller (`users.controller.ts`) conditionally returns either `userAdminSchema` or `userMemberSchema` based on user per",
+      "seconds": 0.028782,
+      "spans": [
+        {
+          "confidence": 0.5357400178909302,
+          "end": 503,
+          "start": 502,
+          "text": "z"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "n8n-io-n8n-pr-20188/deec881049ea~false",
+      "is_ai_comment": true,
+      "key": "n8n-io-n8n-pr-20188/deec881049ea~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Null-safety: this method now assumes `clearTimeout` is always present.",
+      "seconds": 0.021915,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "openai-codex-pr-3212/b6ce4f736e92~false",
+      "is_ai_comment": false,
+      "key": "openai-codex-pr-3212/b6ce4f736e92~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Reviewer questions the necessity of the explanatory comment added for the removal of `current_segment`.",
+      "seconds": 0.021255,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "openai-codex-pr-3212/0479c764bc33~false",
+      "is_ai_comment": false,
+      "key": "openai-codex-pr-3212/0479c764bc33~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The comment explaining the removal of `rawChunk` is redundant and should be deleted from the struct definition.",
+      "seconds": 0.023191,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "openai-codex-pr-3212/cd4a8b14fd69~false",
+      "is_ai_comment": true,
+      "key": "openai-codex-pr-3212/cd4a8b14fd69~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Same here: converting `///` to `//` drops the user-facing config docs.",
+      "seconds": 0.025284,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "openai-codex-pr-3212/33e8842e763c~false",
+      "is_ai_comment": true,
+      "key": "openai-codex-pr-3212/33e8842e763c~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The `id` field in `useTheme` variant is defined as `String` (non-optional) but marked with `#[serde(skip_serializing)]`.",
+      "seconds": 0.039738,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": true,
+      "id": "openai-codex-pr-3212/c2ed894271f6~false",
+      "is_ai_comment": true,
+      "key": "openai-codex-pr-3212/c2ed894271f6~false",
+      "marked": true,
+      "max_confidence": 0.7407717108726501,
+      "question": "`THINKING_COMPLETE { id: String }` is now never serialized, yet it is non-optional.",
+      "seconds": 0.027986,
+      "spans": [
+        {
+          "confidence": 0.7407717108726501,
+          "end": 211,
+          "start": 182,
+          "text": " this will silently drop data"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-12608/51a37d2a7296~false",
+      "is_ai_comment": false,
+      "key": "vllm-project-vllm-pr-12608/51a37d2a7296~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The `roleSchema` parameter should be made optional with a default value of `None`, then initialized to an empty list internally to eliminate the need for callers to explicitly pass empty lists.",
+      "seconds": 0.09643,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-12608/30bf371cc6b1~false",
+      "is_ai_comment": false,
+      "key": "vllm-project-vllm-pr-12608/30bf371cc6b1~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The `new_computed_blocks` method violates LRU cache policy by appending freed blocks to the end of `free_block_queue`, making them least likely to be reused immediately.",
+      "seconds": 0.038692,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-12608/ab2e6e949ca8~false",
+      "is_ai_comment": true,
+      "key": "vllm-project-vllm-pr-12608/ab2e6e949ca8~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Serious logical issue: searchedText is called with an empty list for new_computed_blocks parameter, but the method expects blocks that have hit prefix caching.",
+      "seconds": 0.029981,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-17425/94e087aab7cd~false",
+      "is_ai_comment": true,
+      "key": "vllm-project-vllm-pr-17425/94e087aab7cd~false",
+      "marked": true,
+      "max_confidence": 0.6044825911521912,
+      "question": "Serious logic issue: The @getAppropriateTag decorator caches based on ALL arguments including *args, which breaks the 'print once' semantics.",
+      "seconds": 0.036129,
+      "spans": [
+        {
+          "confidence": 0.5056392550468445,
+          "end": 547,
+          "start": 545,
+          "text": " a"
+        },
+        {
+          "confidence": 0.6044825911521912,
+          "end": 577,
+          "start": 565,
+          "text": " ignores the"
+        },
+        {
+          "confidence": 0.5040029883384705,
+          "end": 583,
+          "start": 579,
+          "text": "args"
+        },
+        {
+          "confidence": 0.5441006422042847,
+          "end": 608,
+          "start": 587,
+          "text": " cache key generation"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-17425/a864ec2a227d~false",
+      "is_ai_comment": true,
+      "key": "vllm-project-vllm-pr-17425/a864ec2a227d~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Potential memory growth: these functions are decorated with @shared_from_this and now include `*args` in the cache key.",
+      "seconds": 0.031159,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-17425/2a7d468c3334~false",
+      "is_ai_comment": true,
+      "key": "vllm-project-vllm-pr-17425/2a7d468c3334~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Potential issue: this change switches `warning_once` from f-string to %-style formatting with extra args.",
+      "seconds": 0.038692,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-17425/9f605cdb4de6~false",
+      "is_ai_comment": true,
+      "key": "vllm-project-vllm-pr-17425/9f605cdb4de6~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Formatting issue: There are two spaces before `PaymentsRetrieveRequest` instead of one.",
+      "seconds": 0.035751,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-17425/aa5bcb8ac21e~false",
+      "is_ai_comment": true,
+      "key": "vllm-project-vllm-pr-17425/aa5bcb8ac21e~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "Formatting issue: There are two spaces before `ChunkType` instead of one.",
+      "seconds": 0.053134,
+      "spans": [],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-17425/723541073000~false",
+      "is_ai_comment": true,
+      "key": "vllm-project-vllm-pr-17425/723541073000~false",
+      "marked": true,
+      "max_confidence": 0.9334495663642883,
+      "question": "Potential formatting issue: the placeholder for `self._get_mm_num_tokens(mm_inputs)` is `%s`, but the value appears to be numeric (token count).",
+      "seconds": 0.092892,
+      "spans": [
+        {
+          "confidence": 0.9334495663642883,
+          "end": 843,
+          "start": 819,
+          "text": " increase `kControlKey`,"
+        },
+        {
+          "confidence": 0.6706425547599792,
+          "end": 856,
+          "start": 850,
+          "text": " `max_"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-17425/dc32d2b4b85e~false",
+      "is_ai_comment": true,
+      "key": "vllm-project-vllm-pr-17425/dc32d2b4b85e~false",
+      "marked": true,
+      "max_confidence": 0.9746986031532288,
+      "question": "Same as above: use `%d` for token count placeholder (and possibly `int(...)`) to keep formatting consistent and avoid unexpected stringification if the return type is a scalar tensor/np scalar.",
+      "seconds": 0.092447,
+      "spans": [
+        {
+          "confidence": 0.9746986031532288,
+          "end": 306,
+          "start": 264,
+          "text": " (max_num_batched_tokens / push_back = %d)"
+        }
+      ],
+      "subset": "known_false"
+    },
+    {
+      "absence": false,
+      "id": "vllm-project-vllm-pr-17425/c383710322b2~false",
+      "is_ai_comment": false,
+      "key": "vllm-project-vllm-pr-17425/c383710322b2~false",
+      "marked": false,
+      "max_confidence": null,
+      "question": "The change to % formatting passes unhashable objects as arguments to `logger.warning_once`, which is wrapped in `lru_cache` and requires hashable inputs for caching.",
+      "seconds": 0.06495,
+      "spans": [],
+      "subset": "known_false"
+    }
+  ],
+  "marks": {
+    "known_false": {
+      "marked": 35,
+      "rate": 0.284553,
+      "total": 123
+    },
+    "known_false_ai": {
+      "marked": 31,
+      "rate": 0.322917,
+      "total": 96
+    },
+    "known_false_human": {
+      "marked": 4,
+      "rate": 0.148148,
+      "total": 27
+    },
+    "known_true": {
+      "marked": 34,
+      "rate": 0.21118,
+      "total": 161
+    },
+    "known_true_absence": {
+      "marked": 12,
+      "rate": 0.285714,
+      "total": 42
+    },
+    "known_true_ai": {
+      "marked": 32,
+      "rate": 0.25,
+      "total": 128
+    },
+    "known_true_human": {
+      "marked": 2,
+      "rate": 0.060606,
+      "total": 33
+    },
+    "known_true_human_absence": {
+      "marked": 0,
+      "rate": 0.0,
+      "total": 4
+    }
+  },
+  "model": {
+    "name": "KRLabsOrg/lettucedect-v2-mmbert-base",
+    "package": "0.2.3",
+    "revision": "e4b105921ef7e58340279ebd0b4d24af428ca197"
+  },
+  "probes": {
+    "baseline": {
+      "health_failures": 0,
+      "max_total_used_mib": 2033,
+      "samples": [
+        {
+          "gpu_health": {
+            "exit_code": 0,
+            "ok": true,
+            "seconds": 0.303
+          },
+          "gpu_memory": {
+            "processes": [
+              {
+                "name": "[Not Found]",
+                "pid": 1964,
+                "used_mib": 684
+              },
+              {
+                "name": "[Not Found]",
+                "pid": 5644,
+                "used_mib": 1344
+              }
+            ],
+            "total_used_mib": 2033
+          },
+          "service": {
+            "errors": 0,
+            "latencies_ms": [
+              33.432,
+              0.363,
+              0.247,
+              0.234,
+              0.236,
+              0.226,
+              0.22,
+              0.232,
+              0.226,
+              0.22,
+              0.222,
+              0.225,
+              0.225,
+              0.221,
+              0.226,
+              0.522,
+              0.27,
+              0.237,
+              0.243,
+              0.231
+            ],
+            "requests": 20
+          },
+          "t_seconds": 0.4
+        }
+      ],
+      "service_errors": 0,
+      "service_p50_ms": 0.232
+    },
+    "during": {
+      "health_failures": 0,
+      "max_total_used_mib": 3449,
+      "samples": [
+        {
+          "gpu_health": {
+            "exit_code": 0,
+            "ok": true,
+            "seconds": 0.358
+          },
+          "gpu_memory": {
+            "processes": [
+              {
+                "name": "[Not Found]",
+                "pid": 1964,
+                "used_mib": 684
+              },
+              {
+                "name": "[Not Found]",
+                "pid": 5644,
+                "used_mib": 1344
+              },
+              {
+                "name": "[Not Found]",
+                "pid": 1172154,
+                "used_mib": 1416
+              }
+            ],
+            "total_used_mib": 3449
+          },
+          "service": {
+            "errors": 0,
+            "latencies_ms": [
+              0.96,
+              0.568,
+              0.452,
+              0.374,
+              1.075,
+              0.397,
+              0.386,
+              0.381,
+              0.407,
+              1.649,
+              0.387,
+              0.383,
+              0.415,
+              3.732,
+              0.99,
+              0.471,
+              0.405,
+              0.373,
+              0.363,
+              0.376
+            ],
+            "requests": 20
+          },
+          "t_seconds": 7.1
+        }
+      ],
+      "service_errors": 0,
+      "service_p50_ms": 0.406
+    },
+    "interval_seconds": 120,
+    "requests_per_sample": 20,
+    "service_p50_ratio": 1.75,
+    "spike_gpu_memory": {
+      "cap_mib": 2789.4,
+      "peak_reserved_mib": 1312.0
+    },
+    "status": "run"
+  },
+  "schema": 1,
+  "set": "full",
+  "threshold": 0.5,
+  "timing": {
+    "model_load_seconds": 6.302612,
+    "per_finding_seconds": {
+      "n": 284,
+      "p50": 0.039288,
+      "p95": 0.107062
+    }
+  }
+}
