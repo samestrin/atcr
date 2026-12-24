@@ -2093,6 +2093,24 @@ func (s configSchema) unknownKeys(n *yaml.Node, prefix string) []string {
 	return out
 }
 
+// topLevelKind names the kind of a parsed document's top-level node when it is
+// not a mapping, and returns "" for a mapping or an empty document.
+func topLevelKind(doc *yaml.Node) string {
+	if len(doc.Content) == 0 {
+		return ""
+	}
+	switch doc.Content[0].Kind {
+	case yaml.MappingNode:
+		return ""
+	case yaml.SequenceNode:
+		return "sequence"
+	case yaml.ScalarNode:
+		return "scalar"
+	default:
+		return "alias"
+	}
+}
+
 // configBlockErrors checks every YAML fence on a page that is an atcr config
 // block: one whose top-level keys include an atcr config key. Other YAML on the
 // page (a GitHub workflow, an ignore.yaml, a LiteLLM config) has none and is
@@ -2105,10 +2123,19 @@ func configBlockErrors(path, md string, s configSchema) []string {
 		}
 		var probe map[string]any
 		var doc yaml.Node
-		if err := yaml.Unmarshal([]byte(f.body), &doc); err != nil || yaml.Unmarshal([]byte(f.body), &probe) != nil {
+		msg := ""
+		if err := yaml.Unmarshal([]byte(f.body), &doc); err != nil {
+			msg = fmt.Sprintf("does not parse as YAML: %v", err)
+		} else if kind := topLevelKind(&doc); kind != "" {
+			msg = "is not a mapping: its top level is a " + kind
+		} else if err := yaml.Unmarshal([]byte(f.body), &probe); err != nil {
+			msg = fmt.Sprintf("does not parse as YAML: %v", err)
+		}
+		if msg != "" {
 			for _, ln := range strings.Split(f.body, "\n") {
-				if k, _, ok := strings.Cut(ln, ":"); ok && s.top[k] {
-					errs = append(errs, fmt.Sprintf("%s:%d: atcr config block does not parse as YAML: %v", path, f.line, err))
+				// A top-level sequence item names its key after "- ".
+				if k, _, ok := strings.Cut(strings.TrimPrefix(ln, "- "), ":"); ok && s.top[k] {
+					errs = append(errs, fmt.Sprintf("%s:%d: atcr config block %s", path, f.line, msg))
 					break
 				}
 			}
@@ -2359,22 +2386,28 @@ func locateFence(md, anchor string) (mdFence, error) {
 }
 
 // exampleScript turns a fence into the script that runs it. A console fence
-// keeps only its `$ ` prompt lines and their continuations; the rest is output.
+// keeps only its `$ ` prompt lines (indented or not) and their continuations;
+// the rest is output. A console fence with no prompt line is an error: it
+// would run as an empty script and pass.
 func exampleScript(f mdFence) (string, error) {
 	if f.lang != "console" {
 		return f.body, nil
 	}
 	var out []string
-	cont := false
+	cont, prompts := false, 0
 	for _, ln := range strings.Split(f.body, "\n") {
-		switch {
-		case strings.HasPrefix(ln, "$ "):
-			ln = strings.TrimPrefix(ln, "$ ")
+		switch trimmed := strings.TrimLeft(ln, " \t"); {
+		case strings.HasPrefix(trimmed, "$ "):
+			ln = strings.TrimPrefix(trimmed, "$ ")
+			prompts++
 		case !cont:
 			continue
 		}
 		out = append(out, ln)
 		cont = strings.HasSuffix(ln, "\\")
+	}
+	if prompts == 0 {
+		return "", fmt.Errorf("console fence at line %d has no `$ ` command line", f.line)
 	}
 	return strings.Join(out, "\n"), nil
 }
