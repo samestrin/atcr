@@ -17,7 +17,7 @@ import (
 // whole under --full; the four debt AXI renderers end with help[] next steps,
 // and a capped debt filter leads them with the --max 0 rerun.
 
-const debtPreviewSuffix = "... (truncated: true, full size: 1200 chars; --full prints it whole)"
+const debtPreviewSuffix = "... (truncated: true, full size: 1200 runes; --full prints it whole)"
 
 // longDebtStore is a store of one open quick-win whose problem and fix are each
 // 1200 runes long.

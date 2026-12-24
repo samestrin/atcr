@@ -1,0 +1,1 @@
+- A cut AXI cell's hint now reads `full size: N runes` instead of `full size: N chars`, naming the unit its number counts (runes of the sanitized text, not bytes). (epic 185)

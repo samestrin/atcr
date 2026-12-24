@@ -197,7 +197,7 @@ func axiRow(f reconcile.JSONFinding, cols axiColumns, full bool) []toon.Field {
 // fits is not cut).
 //
 // A cut cell says so in place (Exception 3, axi.md principle 3): after the
-// ellipsis comes "(truncated: true, full size: N chars; --full prints it
+// ellipsis comes "(truncated: true, full size: N runes; --full prints it
 // whole)", N counting the runes of the sanitized text, so an agent knows how
 // much it did not see and how to get it. full is that route: the cell is
 // sanitized but never cut. The debt renderers share this helper so every AXI
@@ -208,7 +208,7 @@ func AXICell(s string, full bool) string {
 	if full || n <= maxTextLen {
 		return s
 	}
-	return truncate(s, maxTextLen) + fmt.Sprintf(" (truncated: true, full size: %d chars; --full prints it whole)", n)
+	return truncate(s, maxTextLen) + fmt.Sprintf(" (truncated: true, full size: %d runes; --full prints it whole)", n)
 }
 
 // singleRowAXI builds a one-row standard TOON array named name. header is the

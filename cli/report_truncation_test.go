@@ -30,7 +30,7 @@ func TestReportCmd_AXICutCellCarriesSizeAndFullRestoresIt(t *testing.T) {
 
 	code, out, _ := execCmdSplit(t, "report", "--format", "axi", "r")
 	require.Equal(t, 0, code)
-	assert.Contains(t, out, strings.Repeat("p", 497)+"... (truncated: true, full size: 1200 chars; --full prints it whole)")
+	assert.Contains(t, out, strings.Repeat("p", 497)+"... (truncated: true, full size: 1200 runes; --full prints it whole)")
 	assert.NotContains(t, out, strings.Repeat("p", 498))
 
 	code, out, _ = execCmdSplit(t, "report", "--format", "axi", "--full", "r")
