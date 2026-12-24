@@ -1,0 +1,1 @@
+- The README and `docs/providers.md` now say the quickstart merge block is printed only when an existing registry is missing a roster agent — a complete registry is left untouched with nothing to merge — and the AXI error-document example in the README and `docs/agentic-consumption.md` names the command that produces it (`atcr status --bogus`). (epic 182)
