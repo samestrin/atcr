@@ -2093,6 +2093,24 @@ func (s configSchema) unknownKeys(n *yaml.Node, prefix string) []string {
 	return out
 }
 
+// topLevelKind names the kind of a parsed document's top-level node when it is
+// not a mapping, and returns "" for a mapping or an empty document.
+func topLevelKind(doc *yaml.Node) string {
+	if len(doc.Content) == 0 {
+		return ""
+	}
+	switch doc.Content[0].Kind {
+	case yaml.MappingNode:
+		return ""
+	case yaml.SequenceNode:
+		return "sequence"
+	case yaml.ScalarNode:
+		return "scalar"
+	default:
+		return "alias"
+	}
+}
+
 // configBlockErrors checks every YAML fence on a page that is an atcr config
 // block: one whose top-level keys include an atcr config key. Other YAML on the
 // page (a GitHub workflow, an ignore.yaml, a LiteLLM config) has none and is
@@ -2105,10 +2123,19 @@ func configBlockErrors(path, md string, s configSchema) []string {
 		}
 		var probe map[string]any
 		var doc yaml.Node
-		if err := yaml.Unmarshal([]byte(f.body), &doc); err != nil || yaml.Unmarshal([]byte(f.body), &probe) != nil {
+		msg := ""
+		if err := yaml.Unmarshal([]byte(f.body), &doc); err != nil {
+			msg = fmt.Sprintf("does not parse as YAML: %v", err)
+		} else if kind := topLevelKind(&doc); kind != "" {
+			msg = "is not a mapping: its top level is a " + kind
+		} else if err := yaml.Unmarshal([]byte(f.body), &probe); err != nil {
+			msg = fmt.Sprintf("does not parse as YAML: %v", err)
+		}
+		if msg != "" {
 			for _, ln := range strings.Split(f.body, "\n") {
-				if k, _, ok := strings.Cut(ln, ":"); ok && s.top[k] {
-					errs = append(errs, fmt.Sprintf("%s:%d: atcr config block does not parse as YAML: %v", path, f.line, err))
+				// A top-level sequence item names its key after "- ".
+				if k, _, ok := strings.Cut(strings.TrimPrefix(ln, "- "), ":"); ok && s.top[k] {
+					errs = append(errs, fmt.Sprintf("%s:%d: atcr config block %s", path, f.line, msg))
 					break
 				}
 			}
@@ -2153,6 +2180,27 @@ func TestConfigBlockErrorsCatchesAFakeKey(t *testing.T) {
 		`docs/x.md:1: config block names key "providers.<name>.no_such_key", which no atcr config file has`,
 		`docs/x.md:1: config block names key "bogus_top", which no atcr config file has`,
 	}, configBlockErrors("docs/x.md", md, s))
+}
+
+// TestConfigBlockErrorsNamesTheRealCause pins the message for a config block
+// that parses as a YAML node but not as a config map: a top-level sequence or
+// scalar says it is not a mapping, and a duplicate key keeps the probe's own
+// error. Each once read "does not parse as YAML: <nil>".
+func TestConfigBlockErrorsNamesTheRealCause(t *testing.T) {
+	s := loadConfigSchema()
+	md := "```yaml\n- fail_on: high\n- providers: {}\n```\n\n" +
+		"```yaml\nfail_on:high\n```\n\n" +
+		"```yaml\nfail_on: low\nfail_on: high\n```\n\n" +
+		"```yaml\n- name: build\n  run: make\n```\n"
+	errs := configBlockErrors("docs/x.md", md, s)
+	require.Equal(t, []string{
+		"docs/x.md:1: atcr config block is not a mapping: its top level is a sequence",
+		"docs/x.md:6: atcr config block is not a mapping: its top level is a scalar",
+	}, errs[:2])
+	require.Len(t, errs, 3)
+	require.Contains(t, errs[2], `docs/x.md:10: atcr config block does not parse as YAML: `)
+	require.Contains(t, errs[2], `mapping key "fail_on" already defined at line 1`)
+	require.NotContains(t, strings.Join(errs, "\n"), "<nil>")
 }
 
 // --- Documented examples (epic 111 T6) --------------------------------------
@@ -2338,24 +2386,30 @@ func locateFence(md, anchor string) (mdFence, error) {
 }
 
 // exampleScript turns a fence into the script that runs it. A console fence
-// keeps only its `$ ` prompt lines and their continuations; the rest is output.
-func exampleScript(f mdFence) string {
+// keeps only its `$ ` prompt lines (indented or not) and their continuations;
+// the rest is output. A console fence with no prompt line is an error: it
+// would run as an empty script and pass.
+func exampleScript(f mdFence) (string, error) {
 	if f.lang != "console" {
-		return f.body
+		return f.body, nil
 	}
 	var out []string
-	cont := false
+	cont, prompts := false, 0
 	for _, ln := range strings.Split(f.body, "\n") {
-		switch {
-		case strings.HasPrefix(ln, "$ "):
-			ln = strings.TrimPrefix(ln, "$ ")
+		switch trimmed := strings.TrimLeft(ln, " \t"); {
+		case strings.HasPrefix(trimmed, "$ "):
+			ln = strings.TrimPrefix(trimmed, "$ ")
+			prompts++
 		case !cont:
 			continue
 		}
 		out = append(out, ln)
 		cont = strings.HasSuffix(ln, "\\")
 	}
-	return strings.Join(out, "\n")
+	if prompts == 0 {
+		return "", fmt.Errorf("console fence at line %d has no `$ ` command line", f.line)
+	}
+	return strings.Join(out, "\n"), nil
 }
 
 // unfilledPlaceholder matches a `<placeholder>` left in a script after
@@ -2631,7 +2685,9 @@ func TestDocsHermeticExamplesRun(t *testing.T) {
 			if line == 0 {
 				line = f.line
 			}
-			scripts = append(scripts, exampleScript(f))
+			script, err := exampleScript(f)
+			require.NoError(t, err, "%s", ex.page)
+			scripts = append(scripts, script)
 		}
 		// page:line names the subtest: a bare name keeps shell metacharacters
 		// out of the t.TempDir paths an example's commands are handed.
@@ -2705,9 +2761,35 @@ func TestLocateFenceRequiresExactlyOne(t *testing.T) {
 // prompt lines (with continuations) and never its printed output.
 func TestExampleScriptKeepsOnlyConsolePrompts(t *testing.T) {
 	f := mdFence{lang: "console", body: "$ atcr debt add --severity HIGH \\\n    --file a.go:1\nAdded HIGH item 1234.\n$ atcr debt list\nID  SEVERITY"}
-	require.Equal(t, "atcr debt add --severity HIGH \\\n    --file a.go:1\natcr debt list", exampleScript(f))
+	script, err := exampleScript(f)
+	require.NoError(t, err)
+	require.Equal(t, "atcr debt add --severity HIGH \\\n    --file a.go:1\natcr debt list", script)
 	f.lang = "bash"
-	require.Equal(t, f.body, exampleScript(f))
+	script, err = exampleScript(f)
+	require.NoError(t, err)
+	require.Equal(t, f.body, script)
+}
+
+// TestExampleScriptRunsAnIndentedPrompt pins that a console fence whose
+// prompts are indented past its own fence (a list item's body) still runs
+// them, which a column-0 match once dropped silently.
+func TestExampleScriptRunsAnIndentedPrompt(t *testing.T) {
+	md := "- List the debt:\n\n```console\n  $ atcr debt list \\\n      --severity HIGH\n  ID  SEVERITY\n```\n"
+	f, err := locateFence(md, "atcr debt list")
+	require.NoError(t, err)
+	script, err := exampleScript(f)
+	require.NoError(t, err)
+	require.Equal(t, "atcr debt list \\\n      --severity HIGH", script)
+}
+
+// TestExampleScriptFailsAFenceWithNoCommand pins that a console fence whose
+// script holds no command line fails instead of running as an empty script
+// that passes.
+func TestExampleScriptFailsAFenceWithNoCommand(t *testing.T) {
+	for _, body := range []string{"ID  SEVERITY\n1234  HIGH", "$atcr debt list", ""} {
+		_, err := exampleScript(mdFence{lang: "console", body: body, line: 7})
+		require.ErrorContains(t, err, "console fence at line 7 has no `$ ` command line", "%q", body)
+	}
 }
 
 // TestRunDocExampleFailsABrokenExample is the deliberate break for the
