@@ -790,6 +790,29 @@ func nonLoopbackIPv4(t *testing.T) string {
 	return ""
 }
 
+// freeLoopbackTCPUDPPort returns a 127.0.0.1 port that was free for both TCP
+// and UDP a moment ago. freeLoopbackPort only checks TCP, so a host UDP
+// socket already on its port would make the UDP subtest's own bind fail. It
+// binds TCP on an ephemeral port, then UDP on the same number, and retries a
+// bounded number of times when the UDP half is taken.
+func freeLoopbackTCPUDPPort(t *testing.T) int {
+	t.Helper()
+	const attempts = 20
+	for range attempts {
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		require.NoError(t, err)
+		port := ln.Addr().(*net.TCPAddr).Port
+		udp, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.ParseIP("127.0.0.1"), Port: port})
+		require.NoError(t, ln.Close())
+		if err == nil {
+			require.NoError(t, udp.Close())
+			return port
+		}
+	}
+	skipOrFail(t, "no 127.0.0.1 port free for both TCP and UDP in %d attempts", attempts)
+	return 0
+}
+
 func TestIntegration_OSLevelDarwin_LoopbackGrantIsPortAndAddressScoped(t *testing.T) {
 	// Epic 100 T4b. RunSpec.LoopbackPorts opens one TCP port on the HOST's
 	// loopback (sandbox-exec has no network namespace). This proves both
@@ -809,7 +832,8 @@ func TestIntegration_OSLevelDarwin_LoopbackGrantIsPortAndAddressScoped(t *testin
 	// is unreachable anyway.
 	b := darwinIntegrationBackend(t)
 	const probeMissingCode = 97
-	port := freeLoopbackPort(t)
+	// Free for UDP too: the UDP subtest binds the granted port itself.
+	port := freeLoopbackTCPUDPPort(t)
 	p := fmt.Sprint(port)
 
 	run := func(t *testing.T, script string) RunResult {
