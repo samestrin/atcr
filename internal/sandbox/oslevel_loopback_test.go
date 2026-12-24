@@ -985,3 +985,75 @@ func TestCheckLoopbackPortsFree_DocumentsTheCheckThenBindRace(t *testing.T) {
 		assert.Contains(t, doc, want)
 	}
 }
+
+func TestCheckLoopbackPortsFree_AbsentIPv6LoopbackIsFree(t *testing.T) {
+	// A host with IPv6 disabled, or without ::1 on lo, answers a dial to ::1
+	// with EADDRNOTAVAIL or EAFNOSUPPORT rather than a refusal. Nothing can
+	// listen on an address the host does not have, so the port is free there.
+	// IPv4 loopback always exists, so the same errnos at 127.0.0.1 mean the
+	// connect itself went wrong and still fail closed, as does a timeout at
+	// either address.
+	for _, tc := range []struct {
+		name  string
+		host  string
+		errno syscall.Errno // zero: the probe times out
+		free  bool
+	}{
+		{"EADDRNOTAVAIL at ::1", "::1", syscall.EADDRNOTAVAIL, true},
+		{"EAFNOSUPPORT at ::1", "::1", syscall.EAFNOSUPPORT, true},
+		{"EADDRNOTAVAIL at 127.0.0.1", "127.0.0.1", syscall.EADDRNOTAVAIL, false},
+		{"EAFNOSUPPORT at 127.0.0.1", "127.0.0.1", syscall.EAFNOSUPPORT, false},
+		{"timeout at ::1", "::1", 0, false},
+		{"timeout at 127.0.0.1", "127.0.0.1", 0, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			origIfaces, origDial := netInterfaces, loopbackDial
+			t.Cleanup(func() { netInterfaces, loopbackDial = origIfaces, origDial })
+			netInterfaces = func() ([]net.Interface, error) { return nil, nil } // 127.0.0.1 and ::1 only
+			var dialed []string
+			cause := os.ErrDeadlineExceeded
+			loopbackDial = timeoutOnlyAt(tc.host)
+			if tc.errno != 0 {
+				cause = tc.errno
+				loopbackDial = errnoDial(tc.host, tc.errno, &dialed)
+			}
+
+			err := checkLoopbackPortsFree(context.Background(), []int{3000, 3001})
+			if tc.free {
+				require.NoError(t, err, "no IPv6 loopback means nothing listens at ::1")
+				assert.Equal(t, []string{"[::1]:3000", "[::1]:3001"}, dialed, "::1 is still probed for every port")
+				return
+			}
+			require.Error(t, err, "the port's state at %s is unknown and must not read as free", tc.host)
+			assert.True(t, errors.Is(err, ErrOSLevelLoopbackCheckUnavailable), "got %v", err)
+			assert.False(t, errors.Is(err, ErrOSLevelLoopbackPortHeld), "no port was found held: %v", err)
+			assert.ErrorIs(t, err, cause)
+			assert.Contains(t, err.Error(), "port 3000 on "+tc.host, "the refusal must name the probe that failed")
+		})
+	}
+}
+
+func TestCheckLoopbackPortsFree_AbsentIPv6LoopbackStillProbesIPv4(t *testing.T) {
+	// The ::1 exemption covers ::1 alone: a listener at 127.0.0.1 is still
+	// found on a host with no IPv6 loopback.
+	origIfaces, origDial := netInterfaces, loopbackDial
+	t.Cleanup(func() { netInterfaces, loopbackDial = origIfaces, origDial })
+	netInterfaces = func() ([]net.Interface, error) { return nil, nil }
+	loopbackDial = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		host, port, _ := net.SplitHostPort(addr)
+		switch {
+		case host == "::1":
+			return nil, &net.OpError{Op: "dial", Net: network, Err: os.NewSyscallError("connect", syscall.EADDRNOTAVAIL)}
+		case port == "3001":
+			c1, c2 := net.Pipe()
+			_ = c2.Close()
+			return c1, nil
+		}
+		return nil, &net.OpError{Op: "dial", Net: network, Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}
+	}
+
+	err := checkLoopbackPortsFree(context.Background(), []int{3000, 3001})
+	require.Error(t, err)
+	assert.ErrorIs(t, err, ErrOSLevelLoopbackPortHeld)
+	assert.Contains(t, err.Error(), "port 3001 on 127.0.0.1")
+}

@@ -1,0 +1,1 @@
+- On macOS, a run with loopback ports is no longer refused with "could not check whether the requested loopback ports are free" on a host with IPv6 disabled or no `::1`: a dial to `::1` that fails with `EADDRNOTAVAIL` or `EAFNOSUPPORT` now counts as nothing listening there. Every other probe error, and these errors at `127.0.0.1`, still refuse the run. (epic 183)

@@ -501,7 +501,8 @@ const loopbackProbeConcurrency = 16
 // addresses failed with anything but a refused connect (a timeout from a
 // firewall dropping the connect, or an error such as EMFILE, EACCES or
 // ENETUNREACH; zone-suffixed link-local addresses and Tailscale tunnel
-// addresses excepted), or the run's context ended mid-check. The message
+// addresses excepted, and an absent IPv6 loopback at ::1, EADDRNOTAVAIL or
+// EAFNOSUPPORT, reads as free), or the run's context ended mid-check. The message
 // names the port, address and address class, and the error wraps the cause.
 // The run is refused, as for a held port, because an unfinished check cannot
 // say the grant reaches nothing of the host's; the sentinel is separate so the
@@ -568,9 +569,11 @@ func classifyLoopbackHost(ifc net.Interface, ip net.IP) loopbackHost {
 // addresses: 127.0.0.1 and ::1, plus every interface address. It returns
 // ErrOSLevelLoopbackCheckUnavailable when it cannot finish: the addresses
 // cannot be listed, ctx ends, or a probe fails with anything but a refused
-// connect (ECONNREFUSED, the one answer that says the port is free) at any
-// address but a zone-suffixed IPv6 link-local one or a point-to-point
-// interface address inside 100.64.0.0/10 or fd7a:115c:a1e0::/48 (Tailscale).
+// connect (ECONNREFUSED, which says the port is free) at any address but a
+// zone-suffixed IPv6 link-local one or a point-to-point interface address
+// inside 100.64.0.0/10 or fd7a:115c:a1e0::/48 (Tailscale). At ::1 alone,
+// EADDRNOTAVAIL or EAFNOSUPPORT also counts as free: the host has no IPv6
+// loopback, so nothing listens there; any other error at ::1 fails closed.
 // For each port, 127.0.0.1 and ::1 are probed first, then the interface
 // addresses concurrently, at most loopbackProbeConcurrency at once; each probe
 // is bounded by loopbackDialTimeout and by ctx, and the results are read in
@@ -679,6 +682,8 @@ func checkLoopbackPortsFree(ctx context.Context, ports []int) error {
 // judgeLoopbackProbe reads one probe of ports[i] at h, whose dial returned
 // dialErr (nil when something accepted the connect). It returns the error
 // that ends the check, or nil when the port is free there or h has gone dead.
+// A refused connect (ECONNREFUSED) is free at any address; at ::1, so is
+// EADDRNOTAVAIL or EAFNOSUPPORT, which say the host has no IPv6 loopback.
 func judgeLoopbackProbe(ctx context.Context, ports []int, i int, h loopbackHost, dialErr error, dead map[string]bool) error {
 	p := ports[i]
 	if dialErr == nil {
@@ -691,6 +696,13 @@ func judgeLoopbackProbe(ctx context.Context, ports []int, i int, h loopbackHost,
 	}
 	if errors.Is(dialErr, syscall.ECONNREFUSED) {
 		// The one answer that says nothing listens: the port is free here.
+		return nil
+	}
+	if h.addr == "::1" && (errors.Is(dialErr, syscall.EADDRNOTAVAIL) || errors.Is(dialErr, syscall.EAFNOSUPPORT)) {
+		// A host with IPv6 disabled, or without ::1 on lo, has no IPv6
+		// loopback for anything to listen on, so the grant reaches nothing
+		// there. At 127.0.0.1 the same errnos still fail closed: IPv4 loopback
+		// always exists, so they mean the connect itself went wrong.
 		return nil
 	}
 	// Anything else leaves the port's state unknown. The probe's own bound
