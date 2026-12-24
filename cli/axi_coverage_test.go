@@ -24,7 +24,9 @@ import (
 // axiExceptions are the written exceptions (epic 165.2, "Written exceptions"):
 // commands that stay text or a non-TOON protocol, each with its reason. It is
 // the final list (epic 165.2.1 T5): the TOON coverage exceptions table in
-// docs/axi-audit.md names the same commands (TestAXICoverage_AuditTableMatchesExceptions).
+// docs/axi-audit.md names the same commands (TestAXICoverage_AuditTableMatchesExceptions),
+// and so do the Written exceptions lists in the README and
+// docs/agentic-consumption.md (TestAXICoverage_ProseListsMatchExceptions).
 // The catalog entry's exception text is epic 165.1.1 T6's.
 var axiExceptions = map[string]string{
 	"atcr serve":   "1: MCP JSON-RPC over stdio; the protocol is the output",
@@ -121,20 +123,15 @@ func TestAXICoverage_CoveredCommandLeavesItsList(t *testing.T) {
 
 // auditTableExceptionErrors checks the TOON coverage exceptions table of
 // docs/axi-audit.md against exceptions (axiExceptions, or a test's own) both
-// ways. Each row's first cell names one or more `atcr ...` invocations. One
-// that resolves to a command with no AXI mode must be an exception, and every
-// exception must be a row. One that resolves to a command with an AXI mode is
-// accepted only as a qualified path (a flag after it, such as `--format md`, or
-// a cell that says "interactive path"); bare, it would claim a TOON command
-// stays text. cobra's own completion and help are not in the tree and are
-// accepted as they are.
+// ways. Each row's first cell names one or more `atcr ...` invocations, which
+// exceptionCellCommands resolves; a cell that says "interactive path" may name
+// a command with an AXI mode bare.
 func auditTableExceptionErrors(audit string, exceptions map[string]string) []string {
 	section, ok := markdownSection(audit, regexp.MustCompile(`^TOON coverage exceptions`))
 	if !ok {
 		return []string{"docs/axi-audit.md has no `## TOON coverage exceptions` section"}
 	}
-	root := NewRootCmd()
-	cmds := canonicalCommands()
+	root, cmds := NewRootCmd(), canonicalCommands()
 	listed := map[string]bool{}
 	var errs []string
 	rows := 0
@@ -145,48 +142,108 @@ func auditTableExceptionErrors(audit string, exceptions map[string]string) []str
 		}
 		rows++
 		cell := cells[1]
-		for _, tokens := range atcrInvocations(cell, cmds) {
-			if tokens[0] == "completion" || tokens[0] == "help" {
-				continue
-			}
-			cur, path, flagged := root, []string{"atcr"}, false
-			for _, tok := range tokens {
-				if strings.HasPrefix(tok, "-") {
-					flagged = true
-					break
-				}
-				next, _, err := cur.Find([]string{tok})
-				if err != nil || next == cur {
-					errs = append(errs, fmt.Sprintf("the audit table names `atcr %s` but %q is not a real command", strings.Join(tokens, " "), tok))
-					break
-				}
-				cur, path = next, append(path, tok)
-			}
-			key := strings.Join(path, " ")
-			switch {
-			case key == "atcr":
-			case !hasAXIMode(cur):
-				listed[key] = true
-			case !flagged && !strings.Contains(cell, "interactive path"):
-				errs = append(errs, fmt.Sprintf("the audit table names `%s` as an exception, but it has an AXI mode; qualify the path or delete the row", key))
-			}
-		}
+		errs = append(errs, exceptionCellCommands("the audit table", cell, strings.Contains(cell, "interactive path"), root, cmds, listed)...)
 	}
 	if rows == 0 {
 		errs = append(errs, "the audit's TOON coverage exceptions table has no rows")
 	}
+	return append(errs, exceptionListMismatches("the audit table", listed, exceptions)...)
+}
+
+// exceptionCellCommands resolves every `atcr ...` invocation in text against
+// root, recording each command with no AXI mode in listed and returning one
+// message per problem, prefixed by where. A command with an AXI mode is
+// accepted only as a qualified path: a flag after it (such as `--format md`)
+// or qualified (the text marks it an interactive path); bare, it would claim a
+// TOON command stays text. cobra's own completion and help are not in the tree
+// and are accepted as they are.
+func exceptionCellCommands(where, text string, qualified bool, root *cobra.Command, cmds, listed map[string]bool) []string {
+	var errs []string
+	for _, tokens := range atcrInvocations(text, cmds) {
+		if tokens[0] == "completion" || tokens[0] == "help" {
+			continue
+		}
+		cur, path, flagged := root, []string{"atcr"}, false
+		for _, tok := range tokens {
+			if strings.HasPrefix(tok, "-") {
+				flagged = true
+				break
+			}
+			next, _, err := cur.Find([]string{tok})
+			if err != nil || next == cur {
+				errs = append(errs, fmt.Sprintf("%s names `atcr %s` but %q is not a real command", where, strings.Join(tokens, " "), tok))
+				break
+			}
+			cur, path = next, append(path, tok)
+		}
+		key := strings.Join(path, " ")
+		switch {
+		case key == "atcr":
+		case !hasAXIMode(cur):
+			listed[key] = true
+		case !flagged && !qualified:
+			errs = append(errs, fmt.Sprintf("%s names `%s` as an exception, but it has an AXI mode; qualify the path or delete the row", where, key))
+		}
+	}
+	return errs
+}
+
+// exceptionListMismatches compares the commands a page lists (listed) with
+// exceptions in both directions, sorted for stable output.
+func exceptionListMismatches(where string, listed map[string]bool, exceptions map[string]string) []string {
+	var errs []string
 	for p := range listed {
 		if _, ok := exceptions[p]; !ok {
-			errs = append(errs, fmt.Sprintf("the audit table names `%s`, which has no AXI mode and is not in axiExceptions", p))
+			errs = append(errs, fmt.Sprintf("%s names `%s`, which has no AXI mode and is not in axiExceptions", where, p))
 		}
 	}
 	for p := range exceptions {
 		if !listed[p] {
-			errs = append(errs, fmt.Sprintf("axiExceptions lists `%s` but the audit table omits it", p))
+			errs = append(errs, fmt.Sprintf("axiExceptions lists `%s` but %s omits it", p, where))
 		}
 	}
 	sort.Strings(errs)
 	return errs
+}
+
+// proseExceptionErrors checks a page's `Written exceptions` bullet list (the
+// README's and docs/agentic-consumption.md's, named by page) against
+// exceptions both ways, as auditTableExceptionErrors does for the audit table.
+// A bullet's commands are in its lead, the text before " — "; a lead that
+// names none (a label such as "Document-producing output") puts them in the
+// text after it, read without its parentheticals, which record commands that
+// left the list. A lead that says "interactive" may name an AXI command bare.
+func proseExceptionErrors(page, md string, exceptions map[string]string) []string {
+	where := page + "'s Written exceptions list"
+	section, ok := markdownSection(md, regexp.MustCompile(`^Written exceptions$`))
+	if !ok {
+		return []string{page + " has no `Written exceptions` section"}
+	}
+	var bullets []string
+	for _, ln := range strings.Split(section, "\n") {
+		switch {
+		case strings.HasPrefix(ln, "- "):
+			bullets = append(bullets, strings.TrimPrefix(ln, "- "))
+		case len(bullets) > 0 && strings.HasPrefix(ln, "  "):
+			bullets[len(bullets)-1] += " " + strings.TrimSpace(ln)
+		}
+	}
+	if len(bullets) == 0 {
+		return []string{where + " has no bullets"}
+	}
+	root, cmds := NewRootCmd(), canonicalCommands()
+	paren := regexp.MustCompile(`\([^)]*\)`)
+	listed := map[string]bool{}
+	var errs []string
+	for _, b := range bullets {
+		lead, rest, _ := strings.Cut(b, " — ")
+		text := lead
+		if len(atcrInvocations(lead, cmds)) == 0 {
+			text = paren.ReplaceAllString(rest, "")
+		}
+		errs = append(errs, exceptionCellCommands(where, text, strings.Contains(lead, "interactive"), root, cmds, listed)...)
+	}
+	return append(errs, exceptionListMismatches(where, listed, exceptions)...)
 }
 
 // TestAXICoverage_AuditTableMatchesExceptions is the done-when of epic 165.2.1
@@ -226,6 +283,55 @@ func TestAXICoverage_AuditTableValidation(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			assert.Contains(t, strings.Join(auditTableExceptionErrors(tc.audit, exc), "\n"), tc.want)
+		})
+	}
+}
+
+// TestAXICoverage_ProseListsMatchExceptions is epic 182 T2: the Written
+// exceptions lists in the README and docs/agentic-consumption.md name the same
+// commands as axiExceptions, so an exception added or retired on one page (or
+// in the code) cannot leave the other behind.
+func TestAXICoverage_ProseListsMatchExceptions(t *testing.T) {
+	for _, page := range []string{"README.md", filepath.Join("docs", "agentic-consumption.md")} {
+		b, err := os.ReadFile(filepath.Join(repoRootDir(t), page))
+		if err != nil {
+			t.Fatalf("read %s: %v", page, err)
+		}
+		assert.Empty(t, proseExceptionErrors(page, string(b), axiExceptions), page)
+	}
+}
+
+// TestAXICoverage_ProseListValidation is the both-ways test for the prose list
+// guard: a list matching its exceptions passes, including a labelled bullet
+// whose parenthetical names commands that left the list; a missing bullet, an
+// extra command with no AXI mode, a bare AXI command, an unknown command, an
+// empty list and a missing section each fail.
+func TestAXICoverage_ProseListValidation(t *testing.T) {
+	const head = "### Written exceptions\n\nThese commands have no TOON rendering.\n\n"
+	exc := map[string]string{"atcr serve": "protocol", "atcr range": "json", "atcr config": "group"}
+	good := head +
+		"- `atcr completion` — cobra's generator.\n" +
+		"- `atcr quickstart` interactive path — the wizard prompts on a\n  terminal; `ATCR_FORMAT=axi` never prompts.\n" +
+		"- `atcr serve` — MCP JSON-RPC over stdio.\n" +
+		"- `atcr range` — the JSON the `skills/atcr` pre-flight reads.\n" +
+		"- Document-producing output — `atcr report --format md`: the document\n  is the product. (`atcr benchmark run` left this list.)\n" +
+		"- Group commands — `atcr config` prints cobra help.\n" +
+		"\n### Next section\n\n- `atcr webhook` — not part of the list.\n"
+	assert.Empty(t, proseExceptionErrors("page", good, exc))
+
+	for _, tc := range []struct {
+		name, md, want string
+	}{
+		{"missing bullet", strings.Replace(good, "- `atcr range` — the JSON the `skills/atcr` pre-flight reads.\n", "", 1), "axiExceptions lists `atcr range` but page's Written exceptions list omits it"},
+		{"missing group", strings.Replace(good, "`atcr config` prints", "the groups print", 1), "axiExceptions lists `atcr config` but page's Written exceptions list omits it"},
+		{"extra command", strings.Replace(good, "\n### Next", "- `atcr webhook` — a daemon.\n\n### Next", 1), "page's Written exceptions list names `atcr webhook`, which has no AXI mode and is not in axiExceptions"},
+		{"bare AXI command", head + "- `atcr doctor` — text.\n", "page's Written exceptions list names `atcr doctor` as an exception, but it has an AXI mode"},
+		{"unknown command", head + "- `atcr frobnicate` — x.\n", "not a real command"},
+		{"empty list", head, "has no bullets"},
+		{"no section", "# atcr\n", "page has no `Written exceptions` section"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Contains(t, strings.Join(proseExceptionErrors("page", tc.md, exc), "\n"), tc.want)
 		})
 	}
 }
