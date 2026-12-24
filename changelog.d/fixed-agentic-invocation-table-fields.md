@@ -1,0 +1,1 @@
+- The Invocation table in `docs/agentic-consumption.md` now lists the `remote` key `atcr debt lock` prints and names the `atcr benchmark fit` row fields, and a docs-audit test checks each row's listed fields against the keys its renderer emits, so a renamed key or a new row without a guard decision fails CI. (epic 182)

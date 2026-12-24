@@ -63,14 +63,14 @@ Every command whose output is a result has an AXI rendering:
 | `atcr audit-report` | default on the agent path; no `--axi` flag | `{ok, pr, count, items[...]}`: one row per review run for the PR |
 | `atcr benchmark verify` | default on the agent path; no `--axi` flag | `{ok, suite, suite_version, cases, valid, reproducibility_hash}`; a repo-state-v1 suite reports explicitly that the hash is not defined |
 | `atcr benchmark run` | JSON run-result on stdout in every mode | with `--output` or `--out`, a receipt `{ok, output, suite, suite_version, cases, reviewers, case_failures}`; a tripped strict gate keeps it with `ok: false` |
-| `atcr benchmark fit` | default on the agent path; no `--axi` flag | `{ok, count, items[...]}`: one row per persona/model with `persona`, `model`, `verdict` and `reasons`; `--fields` adds `findings_per_replicate`, `tokens_out_per_replicate` and the call-health counters |
+| `atcr benchmark fit` | default on the agent path; no `--axi` flag | `{ok, count, items[persona,model,verdict,reasons]}`: one row per persona/model; `--fields` adds `findings_per_replicate`, `tokens_out_per_replicate` and the call-health counters |
 | `atcr benchmark export` | public-submission JSON on stdout in every mode | with `--output`, a receipt `{ok, output, suite, suite_version, submission_schema, reviewers}` |
 | `atcr config set` | default on the agent path; no `--axi` flag | `{ok, key, value}`: the value is redacted when it looks like a secret |
 | `atcr config reset-install-id` | default on the agent path; no `--axi` flag | `{ok, reset: install_id}` |
 | `atcr debt add` | default on the agent path; no `--axi` flag | `{ok, id, severity, store}` plus `superseded` when a later record wins the fold |
 | `atcr debt list` | default on the agent path; no `--axi` flag | `{ok, store, count, items[id,severity,file,status]}` |
 | `atcr debt resolve` | default on the agent path; no `--axi` flag | `{ok, store, count, items[id,severity,file,line]}` for the worklist; `{ok, id, status, changed}` for a resolution |
-| `atcr debt lock`, `atcr debt unlock` | default on the agent path; no `--axi` flag | `{ok, count, items[id,holder]}` |
+| `atcr debt lock`, `atcr debt unlock` | default on the agent path; no `--axi` flag | `{ok, remote, count, items[id,holder]}`: `remote` names the remote that holds the lock; an unlock prints no `remote` |
 | `atcr debt locks` | default on the agent path; no `--axi` flag | `{ok, older_than, count, items[id,holder,status,flags]}` (`--fields` selects columns) |
 | `atcr debt import` | default on the agent path; no `--axi` flag | `{ok, read, imported, merged, rejected, written, count, items[line,outcome,detail]}`: the rows merged or rejected; `--dry-run` prints `dry_run` and `would_write` instead of `written` |
 | `atcr debt sync-outcomes` | default on the agent path; no `--axi` flag | `{ok, appended, already, skipped, count, items[result,detail]}`; `--report` prints `{ok, gate_met, personas_at_floor, personas_needed, min_outcomes, count, items[persona,outcomes,resolved,wontfix]}` (`--fields` selects columns) |

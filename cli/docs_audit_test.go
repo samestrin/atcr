@@ -3860,3 +3860,387 @@ func TestNegatedExitStatusReadsChecker(t *testing.T) {
 	noRead := "if ! atcr debt dashboard --output docs/debt-report.md --check; then\n  echo \"stale\"\n  exit 1\nfi\n"
 	require.Empty(t, negatedExitStatusReads(noRead))
 }
+
+// invocationRow is one physical row of the Invocation table in
+// docs/agentic-consumption.md: its first cell verbatim, which keys the
+// manifest, and its stdout payload cell, which lists the fields.
+type invocationRow struct{ command, payload string }
+
+// invocationGuard is one manifest entry. A guarded row has a probe that renders
+// the row's command from a file-backed or inline fixture and returns the
+// decoded TOON document; an unguarded row has the reason no probe covers it.
+type invocationGuard struct {
+	probe  func(t *testing.T) map[string]any
+	reason string
+}
+
+// axiProbe runs one command on the agent path in an isolated HOME and working
+// directory and returns its decoded TOON document. Resolve fixture paths
+// before calling it: isolate moves the working directory.
+func axiProbe(t *testing.T, args ...string) map[string]any {
+	t.Helper()
+	isolate(t)
+	clearOutputModeEnv(t)
+	code, stdout, stderr := mainPiped(t, args...)
+	require.Equal(t, 0, code, "stderr: %s", stderr)
+	return decodeAXI(t, stdout)
+}
+
+// unguardedNoFixture is the reason for a row whose renderer no file-backed or
+// inline fixture drives yet.
+const unguardedNoFixture = "no renderer fixture drives this command yet"
+
+// invocationFieldGuards is the manifest for every physical row of the
+// Invocation table. TestDocsAudit_InvocationTableFieldsMatchRenderers fails on
+// a row with no entry, an entry with no row, an unguarded entry with no reason,
+// and a guarded row whose listed fields differ from the keys its renderer
+// emits.
+var invocationFieldGuards = map[string]invocationGuard{
+	"`atcr` (no subcommand)":      {reason: "the home row reads the executable path and the live review state"},
+	"`atcr review`":               {reason: "needs a live review run against configured agents"},
+	"`atcr review --resume <id>`": {reason: "needs an interrupted review run to resume"},
+	"`atcr report`":               {reason: "the findings array is pinned by the report --format axi tests and the Default fields table"},
+	"`atcr reconcile`":            {reason: "needs a review run directory; " + unguardedNoFixture},
+	"`atcr verify`":               {reason: "needs a reconciled review and live verifier calls"},
+	"`atcr status`":               {reason: "the cell names the ReviewStatus fields, not a key list"},
+	"`atcr debate`":               {reason: "needs a reconciled review and live debate calls"},
+	"`atcr diff-smell`":           {reason: "needs a staged git diff; " + unguardedNoFixture},
+	"`atcr debt clean`": {probe: func(t *testing.T) map[string]any {
+		return axiProbe(t, "debt", "clean", "--dir", debtCleanStore(t))
+	}},
+	"`atcr debt filter`": {probe: func(t *testing.T) map[string]any {
+		return axiProbe(t, "debt", "filter", "--dir", debtFilterStore(t))
+	}},
+	"`atcr debt group`": {probe: func(t *testing.T) map[string]any {
+		return axiProbe(t, "debt", "group", "--dir", debtGroupStore(t))
+	}},
+	"`atcr debt validate`": {probe: func(t *testing.T) map[string]any {
+		dir, root := debtValidateStore(t)
+		return axiProbe(t, "debt", "validate", "--dir", dir, "--root", root)
+	}},
+	"`atcr audit-report`": {reason: "needs stored review runs for a PR; " + unguardedNoFixture},
+	"`atcr benchmark verify`": {probe: func(t *testing.T) map[string]any {
+		return axiProbe(t, "benchmark", "verify", "--suite-path", writeValidSuite(t))
+	}},
+	"`atcr benchmark run`": {reason: "stdout is the JSON run result; only the --output receipt is TOON, and it needs a stubbed run"},
+	"`atcr benchmark fit`": {probe: func(t *testing.T) map[string]any {
+		return axiProbe(t, "benchmark", "fit", "--in", absPath(t, filepath.Join("testdata", "benchmark_fit", "t1-json-mode.json")))
+	}},
+	"`atcr benchmark export`":        {reason: "stdout is the submission JSON; only the --output receipt is TOON"},
+	"`atcr config set`":              {reason: "writes the user config; " + unguardedNoFixture},
+	"`atcr config reset-install-id`": {reason: "rewrites the install id; " + unguardedNoFixture},
+	"`atcr debt add`":                {reason: "a store mutation receipt; " + unguardedNoFixture},
+	"`atcr debt list`": {probe: func(t *testing.T) map[string]any {
+		return axiProbe(t, "debt", "list", "--store", writeLocalDebt(t))
+	}},
+	"`atcr debt resolve`": {probe: func(t *testing.T) map[string]any {
+		return axiProbe(t, "debt", "resolve", "--store", writeLocalDebt(t))
+	}},
+	"`atcr debt lock`, `atcr debt unlock`": {probe: func(t *testing.T) map[string]any {
+		isolate(t)
+		_, stores := itemLockClones(t, 1)
+		return axiProbe(t, "debt", "lock", debtSampleRecords()[0].ID, "--store", stores[0], "--holder", "alice")
+	}},
+	"`atcr debt locks`": {probe: func(t *testing.T) map[string]any {
+		isolate(t)
+		clearOutputModeEnv(t)
+		_, stores := itemLockClones(t, 1)
+		code, _, stderr := mainPiped(t, "debt", "lock", debtSampleRecords()[0].ID, "--store", stores[0], "--holder", "alice")
+		require.Equal(t, 0, code, "stderr: %s", stderr)
+		return axiProbe(t, "debt", "locks", "--store", stores[0])
+	}},
+	"`atcr debt import`":                        {reason: "a store mutation receipt; " + unguardedNoFixture},
+	"`atcr debt sync-outcomes`":                 {reason: "needs review outcomes to sync; " + unguardedNoFixture},
+	"`atcr debt compact`":                       {reason: "a store mutation receipt; " + unguardedNoFixture},
+	"`atcr debt convert`":                       {reason: "a store mutation receipt; " + unguardedNoFixture},
+	"`atcr debt backfill-justifications`":       {reason: "the cell names the human line's counters, not a key list"},
+	"`atcr debt recluster`":                     {reason: "a store mutation receipt; " + unguardedNoFixture},
+	"`atcr debt report`, `atcr debt dashboard`": {reason: "stdout is the Markdown or JSON document; only the --output receipt is TOON"},
+	"`atcr doctor`":                             {reason: "probes the live provider endpoints"},
+	"`atcr github`":                             {reason: "posts a check run to the GitHub API"},
+	"`atcr history`":                            {reason: "needs a populated telemetry store; " + unguardedNoFixture},
+	"`atcr ignore`":                             {reason: "writes a rule file; " + unguardedNoFixture},
+	"`atcr init`":                               {reason: "writes the repo's .atcr files; " + unguardedNoFixture},
+	"`atcr leaderboard`":                        {reason: "needs a populated telemetry store; " + unguardedNoFixture},
+	"`atcr leaderboard export`":                 {reason: "stdout is the submission JSON; only the --output receipt is TOON"},
+	"`atcr models`":                             {reason: "reads the bundled persona registry; " + unguardedNoFixture},
+	"`atcr models check`":                       {reason: "reads the live model list"},
+	"`atcr models refresh`":                     {reason: "fetches the live model list"},
+	"`atcr personas list`":                      {reason: "reads the installed personas; " + unguardedNoFixture},
+	"`atcr personas search`":                    {reason: "queries the community persona registry"},
+	"`atcr personas install`":                   {reason: "fetches from the community persona registry"},
+	"`atcr personas remove`":                    {reason: "removes an installed persona; " + unguardedNoFixture},
+	"`atcr personas test`":                      {reason: "runs a persona's fixture cases against a live model"},
+	"`atcr personas submit`":                    {reason: "opens a pull request on the community registry"},
+	"`atcr personas upgrade`":                   {reason: "queries the community persona registry"},
+	"`atcr quality-report`":                     {reason: "needs a populated telemetry store; " + unguardedNoFixture},
+	"`atcr quickstart`":                         {reason: "writes the repo's .atcr files; " + unguardedNoFixture},
+	"`atcr scorecard`":                          {reason: "needs a stored review run; " + unguardedNoFixture},
+	"`atcr setup`":                              {reason: "writes the harness hook and skill files; " + unguardedNoFixture},
+	"`atcr skill`":                              {reason: "writes the harness skill destinations; " + unguardedNoFixture},
+	"`atcr skill export`":                       {reason: "writes the exported skill tree; " + unguardedNoFixture},
+	"`atcr trust`":                              {reason: "reads the trust store; " + unguardedNoFixture},
+}
+
+// invocationTableRows returns every physical row of the Invocation table: the
+// first table under `## Invocation` whose header starts `| Command | AXI
+// output |`.
+func invocationTableRows(md string) []invocationRow {
+	section, _ := markdownSection(md, regexp.MustCompile(`^Invocation$`))
+	var rows []invocationRow
+	inTable := false
+	for _, ln := range strings.Split(section, "\n") {
+		ln = strings.TrimSpace(ln)
+		if !inTable {
+			inTable = strings.HasPrefix(ln, "| Command | AXI output |")
+			continue
+		}
+		if !strings.HasPrefix(ln, "|") {
+			break
+		}
+		cells := strings.Split(strings.Trim(ln, "|"), "|")
+		cmd := strings.TrimSpace(cells[0])
+		if strings.HasPrefix(cmd, "---") {
+			continue
+		}
+		payload := ""
+		if len(cells) > 2 {
+			payload = strings.TrimSpace(strings.Join(cells[2:], "|"))
+		}
+		rows = append(rows, invocationRow{cmd, payload})
+	}
+	return rows
+}
+
+// payloadFields reads the first {...} list of a payload cell: each top-level
+// key, mapped to the row fields a key written name[a,b] lists (nil for a plain
+// key, and {"..."} for an elided list). ok is false when the cell has none.
+func payloadFields(cell string) (fields map[string][]string, ok bool) {
+	start := strings.Index(cell, "{")
+	end := strings.Index(cell, "}")
+	if start < 0 || end < start {
+		return nil, false
+	}
+	inner := cell[start+1 : end]
+	var parts []string
+	depth, last := 0, 0
+	for i, c := range inner {
+		switch c {
+		case '[':
+			depth++
+		case ']':
+			depth--
+		case ',':
+			if depth == 0 {
+				parts = append(parts, inner[last:i])
+				last = i + 1
+			}
+		}
+	}
+	parts = append(parts, inner[last:])
+	fields = map[string][]string{}
+	for _, p := range parts {
+		name, list, hasList := strings.Cut(strings.TrimSpace(p), "[")
+		if name == "" {
+			continue
+		}
+		fields[name] = nil
+		if !hasList {
+			continue
+		}
+		for _, f := range strings.Split(strings.TrimSuffix(list, "]"), ",") {
+			fields[name] = append(fields[name], strings.TrimSpace(f))
+		}
+		slices.Sort(fields[name])
+	}
+	return fields, len(fields) > 0
+}
+
+// invocationGuardErrors checks rows against manifest both ways and, for each
+// guarded row, compares the fields its payload cell lists with the keys its
+// probe's document carries. help[] is on every agent-path document and is not
+// listed per row, so it is not compared.
+func invocationGuardErrors(t *testing.T, rows []invocationRow, manifest map[string]invocationGuard) []string {
+	if len(rows) == 0 {
+		return []string{"the Invocation table has no rows"}
+	}
+	var errs []string
+	seen := map[string]bool{}
+	for _, row := range rows {
+		seen[row.command] = true
+		g, ok := manifest[row.command]
+		switch {
+		case !ok:
+			errs = append(errs, fmt.Sprintf("row %s has no entry in invocationFieldGuards; add it guarded by a probe or unguarded with a reason", row.command))
+			continue
+		case g.probe != nil && g.reason != "":
+			errs = append(errs, fmt.Sprintf("row %s is both guarded and unguarded", row.command))
+			continue
+		case g.probe == nil:
+			if strings.TrimSpace(g.reason) == "" {
+				errs = append(errs, fmt.Sprintf("row %s is unguarded with an empty reason", row.command))
+			}
+			continue
+		}
+		errs = append(errs, invocationRowFieldErrors(t, row, g.probe)...)
+	}
+	for key := range manifest {
+		if !seen[key] {
+			errs = append(errs, fmt.Sprintf("invocationFieldGuards entry %s names no row of the Invocation table", key))
+		}
+	}
+	slices.Sort(errs)
+	return errs
+}
+
+// invocationRowFieldErrors runs one guarded row's probe in its own subtest, so
+// the working directory isolate moves comes back before the next probe reads
+// its fixture, and compares the document's keys with the row's listed fields.
+func invocationRowFieldErrors(t *testing.T, row invocationRow, probe func(*testing.T) map[string]any) []string {
+	listed, ok := payloadFields(row.payload)
+	if !ok {
+		return []string{fmt.Sprintf("row %s lists no {...} fields to compare", row.command)}
+	}
+	var doc map[string]any
+	t.Run(row.command, func(t *testing.T) { doc = probe(t) })
+	emitted := make([]string, 0, len(doc))
+	for k := range doc {
+		if k != "help" {
+			emitted = append(emitted, k)
+		}
+	}
+	if len(emitted) == 0 {
+		return []string{fmt.Sprintf("row %s: the guarded probe emitted no keys", row.command)}
+	}
+	slices.Sort(emitted)
+	keys := make([]string, 0, len(listed))
+	for k := range listed {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	var errs []string
+	if !slices.Equal(keys, emitted) {
+		errs = append(errs, fmt.Sprintf("row %s lists keys [%s]; the renderer emits [%s]", row.command, strings.Join(keys, ","), strings.Join(emitted, ",")))
+	}
+	for _, name := range keys {
+		want := listed[name]
+		if want == nil {
+			continue
+		}
+		if slices.Equal(want, []string{"..."}) {
+			errs = append(errs, fmt.Sprintf("row %s lists %s[...]; a guarded row names its row fields", row.command, name))
+			continue
+		}
+		list, _ := doc[name].([]any)
+		got := map[string]bool{}
+		for _, r := range list {
+			if m, ok := r.(map[string]any); ok {
+				for k := range m {
+					got[k] = true
+				}
+			}
+		}
+		if len(got) == 0 {
+			errs = append(errs, fmt.Sprintf("row %s: the renderer's %s has no rows to compare with %s[%s]", row.command, name, name, strings.Join(want, ",")))
+			continue
+		}
+		have := make([]string, 0, len(got))
+		for k := range got {
+			have = append(have, k)
+		}
+		slices.Sort(have)
+		if !slices.Equal(want, have) {
+			errs = append(errs, fmt.Sprintf("row %s lists %s[%s]; the renderer's %s rows carry [%s]", row.command, name, strings.Join(want, ","), name, strings.Join(have, ",")))
+		}
+	}
+	return errs
+}
+
+// TestDocsAudit_InvocationTableFieldsMatchRenderers guards each row's field
+// list in docs/agentic-consumption.md against the keys the renderer emits.
+func TestDocsAudit_InvocationTableFieldsMatchRenderers(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join(repoRootDir(t), "docs", "agentic-consumption.md"))
+	require.NoError(t, err)
+	rows := invocationTableRows(string(b))
+	require.NotEmpty(t, rows, "the Invocation table parsed to no rows")
+	for _, e := range invocationGuardErrors(t, rows, invocationFieldGuards) {
+		t.Error(e)
+	}
+}
+
+// TestInvocationGuardErrorsChecker pins the guard both ways: a table matching
+// its manifest and its renderers passes, and a changed renderer key, a new row
+// with no entry, a stale entry, an empty table, an empty reason, a probe that
+// emits nothing, and an elided or missing field list each fail.
+func TestInvocationGuardErrorsChecker(t *testing.T) {
+	const head = "## Invocation\n\nIntro.\n\n| Command | AXI output | stdout payload |\n|---|---|---|\n"
+	doc := func(m map[string]any) func(*testing.T) map[string]any {
+		return func(*testing.T) map[string]any { return m }
+	}
+	locks := map[string]any{"ok": true, "count": 1, "help": []any{"x"},
+		"items": []any{map[string]any{"id": "a", "holder": "h"}}}
+	good := head +
+		"| `atcr debt locks` | default | `{ok, count, items[id,holder]}` (`--fields` selects columns) |\n" +
+		"| `atcr doctor` | default | `{ok, count, items[name,status]}` |\n" +
+		"\n### Next\n\n| Surface | Other |\n|---|---|\n| `atcr x` | y |\n"
+	manifest := func() map[string]invocationGuard {
+		return map[string]invocationGuard{
+			"`atcr debt locks`": {probe: doc(locks)},
+			"`atcr doctor`":     {reason: "live endpoints"},
+		}
+	}
+	rows := invocationTableRows(good)
+	require.Equal(t, []invocationRow{
+		{"`atcr debt locks`", "`{ok, count, items[id,holder]}` (`--fields` selects columns)"},
+		{"`atcr doctor`", "`{ok, count, items[name,status]}`"},
+	}, rows, "only the Invocation table's rows; a later table is not read")
+	require.Empty(t, invocationGuardErrors(t, rows, manifest()))
+
+	for _, tc := range []struct {
+		name, md string
+		edit     func(map[string]invocationGuard)
+		want     string
+	}{
+		{"changed renderer key", good, func(m map[string]invocationGuard) {
+			m["`atcr debt locks`"] = invocationGuard{probe: doc(map[string]any{"ok": true, "count": 1,
+				"items": []any{map[string]any{"id": "a", "owner": "h"}}})}
+		}, "`atcr debt locks` lists items[holder,id]; the renderer's items rows carry [id,owner]"},
+		{"changed top-level key", good, func(m map[string]invocationGuard) {
+			m["`atcr debt locks`"] = invocationGuard{probe: doc(map[string]any{"ok": true, "total": 1,
+				"items": []any{map[string]any{"id": "a", "holder": "h"}}})}
+		}, "`atcr debt locks` lists keys [count,items,ok]; the renderer emits [items,ok,total]"},
+		{"new row with no entry", strings.Replace(good, "| `atcr doctor`", "| `atcr trust` | default | `{ok}` |\n| `atcr doctor`", 1), nil,
+			"row `atcr trust` has no entry in invocationFieldGuards"},
+		{"stale entry", good, func(m map[string]invocationGuard) { m["`atcr gone`"] = invocationGuard{reason: "x"} },
+			"invocationFieldGuards entry `atcr gone` names no row of the Invocation table"},
+		{"empty reason", good, func(m map[string]invocationGuard) { m["`atcr doctor`"] = invocationGuard{reason: "  "} },
+			"row `atcr doctor` is unguarded with an empty reason"},
+		{"guarded and unguarded", good, func(m map[string]invocationGuard) {
+			m["`atcr debt locks`"] = invocationGuard{probe: doc(locks), reason: "x"}
+		}, "row `atcr debt locks` is both guarded and unguarded"},
+		{"probe emits no keys", good, func(m map[string]invocationGuard) {
+			m["`atcr debt locks`"] = invocationGuard{probe: doc(map[string]any{})}
+		}, "row `atcr debt locks`: the guarded probe emitted no keys"},
+		{"probe emits only help", good, func(m map[string]invocationGuard) {
+			m["`atcr debt locks`"] = invocationGuard{probe: doc(map[string]any{"help": []any{"x"}})}
+		}, "row `atcr debt locks`: the guarded probe emitted no keys"},
+		{"listed rows but none rendered", good, func(m map[string]invocationGuard) {
+			m["`atcr debt locks`"] = invocationGuard{probe: doc(map[string]any{"ok": true, "count": 0, "items": []any{}})}
+		}, "`atcr debt locks`: the renderer's items has no rows to compare with items[holder,id]"},
+		{"elided field list", strings.Replace(good, "items[id,holder]", "items[...]", 1), nil,
+			"`atcr debt locks` lists items[...]; a guarded row names its row fields"},
+		{"no field list", strings.Replace(good, "`{ok, count, items[id,holder]}`", "the locks", 1), nil,
+			"`atcr debt locks` lists no {...} fields to compare"},
+		{"empty table", head, nil, "the Invocation table has no rows"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := manifest()
+			if tc.edit != nil {
+				tc.edit(m)
+			}
+			errs := invocationGuardErrors(t, invocationTableRows(tc.md), m)
+			require.NotEmpty(t, errs)
+			require.Contains(t, strings.Join(errs, "\n"), tc.want)
+		})
+	}
+}
