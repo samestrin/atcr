@@ -63,3 +63,13 @@ func TestEndpoint_ProjectOverlayProvider(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, Endpoint{Provider: "new", Model: "m2", BaseURL: "https://new.example/v1", APIKeyEnv: "NEW_KEY"}, got)
 }
+
+// A nil *Registry behaves like a registry with no providers: the caller gets
+// the same unknown-provider error, not a nil-pointer panic.
+func TestEndpoint_NilRegistryIsUnknown(t *testing.T) {
+	var reg *Registry
+	got, err := reg.Endpoint(AgentConfig{Provider: "openai", Model: "m"})
+	require.Error(t, err)
+	assert.Equal(t, `references unknown provider "openai"`, err.Error())
+	assert.Equal(t, Endpoint{}, got)
+}
