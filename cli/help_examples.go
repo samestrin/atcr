@@ -77,7 +77,7 @@ var helpExamples = map[string][]helpExample{
 	},
 	"atcr debt add": {
 		{"atcr debt add", "prompt for each field (on a terminal)"},
-		{`atcr debt add --severity HIGH --category bug --file x.go:12 --problem "nil map" --fix "make it"`, "no prompts"},
+		{`atcr debt add --severity HIGH --file x.go:12 --problem "nil map" --fix init`, "the prompts prefill these flags (on a terminal)"},
 	},
 	"atcr debt backfill-justifications": {
 		{"atcr debt backfill-justifications --dry-run", "what would change; writes nothing"},
@@ -333,8 +333,15 @@ func applyHelpExamples(root *cobra.Command) {
 	walk(root)
 }
 
+// helpExampleAlignWidth is the longest invocation whose notes still align as a
+// `#` comment after it; past it the aligned notes run over 80 columns, so each
+// note goes on its own line instead.
+const helpExampleAlignWidth = 60
+
 // formatHelpExamples renders the examples as cobra expects them: indented two
-// spaces, each note aligned as a `#` comment after the longest invocation.
+// spaces, each note aligned as a `#` comment after the longest invocation, or,
+// when that invocation is over helpExampleAlignWidth, on its own line indented
+// under its invocation.
 func formatHelpExamples(examples []helpExample) string {
 	width := 0
 	for _, e := range examples {
@@ -342,6 +349,10 @@ func formatHelpExamples(examples []helpExample) string {
 	}
 	lines := make([]string, len(examples))
 	for i, e := range examples {
+		if width > helpExampleAlignWidth {
+			lines[i] = "  " + e.cmd + "\n    # " + e.note
+			continue
+		}
 		lines[i] = "  " + e.cmd + strings.Repeat(" ", width-len(e.cmd)) + "  # " + e.note
 	}
 	return strings.Join(lines, "\n")

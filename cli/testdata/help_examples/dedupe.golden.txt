@@ -1,0 +1,4 @@
+  atcr dedupe --streams a/td-stream.txt,b/td-stream.txt
+    # merge two reviewer streams
+  atcr dedupe --streams a/td-stream.txt,b/td-stream.txt --tolerance 5
+    # a wider line window

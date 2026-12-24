@@ -2,6 +2,9 @@ package cli
 
 import (
 	"bytes"
+	"flag"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
@@ -32,11 +35,13 @@ func commandsMissingHelpExamples(root *cobra.Command) []string {
 	return bad
 }
 
-// exampleLines returns the non-blank lines of a cobra Example block.
+// exampleLines returns the invocation lines of a cobra Example block: the
+// non-blank lines, less the `#` note lines formatHelpExamples puts under a long
+// invocation.
 func exampleLines(example string) []string {
 	var lines []string
 	for _, l := range strings.Split(example, "\n") {
-		if strings.TrimSpace(l) != "" {
+		if t := strings.TrimSpace(l); t != "" && !strings.HasPrefix(t, "#") {
 			lines = append(lines, l)
 		}
 	}
@@ -165,10 +170,87 @@ func splitExampleArgs(t *testing.T, line string) []string {
 	return args
 }
 
+// TestHelpExamples_WalkCountsInvocationsNotNotes proves a wrapped block's note
+// lines do not count as examples: two invocations with a note under each are two.
+func TestHelpExamples_WalkCountsInvocationsNotNotes(t *testing.T) {
+	assert.Len(t, exampleLines("  atcr a\n    # one\n  atcr b\n    # two"), 2)
+}
+
 func TestFormatHelpExamples_AlignsNotes(t *testing.T) {
 	got := formatHelpExamples([]helpExample{
 		{"atcr status", "latest"},
 		{"atcr status --axi", "for an agent"},
 	})
 	assert.Equal(t, "  atcr status        # latest\n  atcr status --axi  # for an agent", got)
+}
+
+func TestFormatHelpExamples_WrapsOverSixty(t *testing.T) {
+	long := "atcr " + strings.Repeat("x", 56) // 61 characters
+	got := formatHelpExamples([]helpExample{
+		{"atcr status", "latest"},
+		{long, "for an agent"},
+	})
+	assert.Equal(t, "  atcr status\n    # latest\n  "+long+"\n    # for an agent", got)
+}
+
+func TestFormatHelpExamples_AlignsAtSixty(t *testing.T) {
+	sixty := "atcr " + strings.Repeat("x", 55)
+	got := formatHelpExamples([]helpExample{{sixty, "n"}, {"atcr", "m"}})
+	assert.Equal(t, "  "+sixty+"  # n\n  atcr"+strings.Repeat(" ", 56)+"  # m", got)
+}
+
+// updateHelpExamplesGolden rewrites cli/testdata/help_examples/*.golden.txt
+// from the current --help output.
+var updateHelpExamplesGolden = flag.Bool("update-help-examples-golden", false, "rewrite cli/testdata/help_examples/*.golden.txt")
+
+// helpExamplesBlock runs `<args> --help` against a fresh tree and returns its
+// Examples block, without the heading.
+func helpExamplesBlock(t *testing.T, args ...string) string {
+	t.Helper()
+	root := NewRootCmd()
+	var out bytes.Buffer
+	root.SetOut(&out)
+	root.SetErr(&out)
+	root.SetArgs(append(args, "--help"))
+	require.NoError(t, root.Execute())
+	_, examples, found := strings.Cut(out.String(), "Examples:\n")
+	require.True(t, found, "%v --help has no Examples section:\n%s", args, out.String())
+	examples, _, _ = strings.Cut(examples, "\n\n")
+	return examples
+}
+
+// TestHelpExamples_Golden pins the rendered Examples block of the six commands
+// whose longest invocation is over 60 characters (each note on its own line)
+// and of `leaderboard export`, whose longest is exactly 60 (aligned notes).
+func TestHelpExamples_Golden(t *testing.T) {
+	for _, args := range [][]string{
+		{"benchmark", "run"},
+		{"debt", "add"},
+		{"debt", "recluster"},
+		{"debt", "resolve"},
+		{"dedupe"},
+		{"ignore"},
+		{"leaderboard", "export"},
+	} {
+		name := strings.Join(args, "_")
+		t.Run(name, func(t *testing.T) {
+			got := helpExamplesBlock(t, args...) + "\n"
+			path := filepath.Join("testdata", "help_examples", name+".golden.txt")
+			if *updateHelpExamplesGolden {
+				require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+				require.NoError(t, os.WriteFile(path, []byte(got), 0o644))
+			}
+			want, err := os.ReadFile(path)
+			require.NoError(t, err, "run with -update-help-examples-golden to create it")
+			assert.Equal(t, string(want), got)
+		})
+	}
+}
+
+// TestHelpExamples_DebtAddFitsEighty is the required case: no line of the
+// Examples block of `atcr debt add --help` is over 80 columns.
+func TestHelpExamples_DebtAddFitsEighty(t *testing.T) {
+	for _, l := range strings.Split(helpExamplesBlock(t, "debt", "add"), "\n") {
+		assert.LessOrEqual(t, len(l), 80, "debt add --help example line over 80 columns: %q", l)
+	}
 }

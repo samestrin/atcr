@@ -1,0 +1,4 @@
+  atcr ignore <finding-id> --reason "intended behaviour"
+    # suppress a finding
+  atcr ignore <finding-id> --review <id> --reason "test fixture"
+    # from a given review
