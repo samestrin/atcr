@@ -183,6 +183,12 @@ jobs:
         # which disables Go's test cache. Coverage is only consumed by the
         # post-merge upload, so PRs get -race WITHOUT it and stay cached.
         #
+        # -v runs on pull_request too: without it a skipped test is invisible
+        # (the package still reports a green `ok`, indistinguishable from a
+        # pass), so PR logs could not show WHICH tests skipped. Unlike
+        # -coverprofile it does not disable the test cache — a cached run
+        # replays its verbose output — so PRs stay cached. (epic 182 T5)
+        #
         # -timeout 10m is Go's default, set explicitly as the per-package hang
         # guard. It was 40m while internal/astgroup took 699s to 1085s under
         # -race (2026-10-23, runs 39885742585 to 39962071942); sharing one
@@ -205,7 +211,7 @@ jobs:
           echo "packages under test:"
           echo "$pkgs"
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            GO_TEST_FLAGS="-race -timeout 10m" .github/scripts/go-test-split.sh $pkgs
+            GO_TEST_FLAGS="-v -race -timeout 10m" .github/scripts/go-test-split.sh $pkgs
           else
             GO_TEST_FLAGS="-v -race -timeout 10m" COVER_OUT=coverage-${{ matrix.name }}.out .github/scripts/go-test-split.sh $pkgs
           fi
