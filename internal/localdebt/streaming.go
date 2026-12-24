@@ -220,16 +220,16 @@ func decodeSummary(line []byte, shard string, w io.Writer) (Summary, bool) {
 	}
 	return Summary{
 		ID:         s.ID,
-		Status:     s.Status,
-		Severity:   strings.TrimSpace(s.Severity), // as decodeRecord trims it
+		Status:     strings.TrimSpace(s.Status),
+		Severity:   strings.TrimSpace(s.Severity), // as decodeRecord trims these
 		Timestamp:  s.Timestamp,
 		HasFile:    s.File != "",
 		File:       s.File,
 		Line:       s.Line,
-		Category:   s.Category,
+		Category:   strings.TrimSpace(s.Category),
 		EstMinutes: s.EstMinutes,
-		Origin:     s.Origin,
-		Confidence: s.Confidence,
+		Origin:     strings.TrimSpace(s.Origin),
+		Confidence: strings.TrimSpace(s.Confidence),
 
 		ReconcilerFeedbackKind: s.ReconcilerFeedback.Kind,
 	}, true
