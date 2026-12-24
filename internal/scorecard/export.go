@@ -396,8 +396,18 @@ func (c ScrubCache) Scrub(s string) string {
 // ScrubCache{}) for no sharing; behaviour is identical either way, since the cache only
 // ever returns what scrubField would have.
 func ExportSelectedCached(filtered []Record, exportedAt time.Time, cache ScrubCache) ([]byte, error) {
+	_, data, err := ExportSelectedEnvelope(filtered, exportedAt, cache)
+	return data, err
+}
+
+// ExportSelectedEnvelope is ExportSelectedCached that also returns the envelope the
+// bytes encode, so a caller that reports on the export (the --output receipt in
+// cli/leaderboard.go) reads its fields from memory instead of re-parsing the
+// document it just wrote. The reviewer count is len(env.Reviewers), not the length
+// of the input: records group by (persona, model), so many records make one row.
+func ExportSelectedEnvelope(filtered []Record, exportedAt time.Time, cache ScrubCache) (ExportEnvelope, []byte, error) {
 	if len(filtered) == 0 {
-		return nil, ErrNoExportRecords
+		return ExportEnvelope{}, nil, ErrNoExportRecords
 	}
 
 	// The era pass is structural HERE, not the caller's contract: an embedder
@@ -413,7 +423,7 @@ func ExportSelectedCached(filtered []Record, exportedAt time.Time, cache ScrubCa
 		// Non-empty in, empty out: every record was above the current definition.
 		// Reporting the filter error here would tell an embedder to widen a window
 		// this function does not even apply.
-		return nil, ErrNoCurrentEraRecords
+		return ExportEnvelope{}, nil, ErrNoCurrentEraRecords
 	}
 	filtered = kept
 
@@ -453,7 +463,7 @@ func ExportSelectedCached(filtered []Record, exportedAt time.Time, cache ScrubCa
 	// non-reviewer records is empty of anything publishable, and must read as the
 	// ordinary no-records error rather than an envelope with zero rows.
 	if len(order) == 0 {
-		return nil, ErrNoExportRecords
+		return ExportEnvelope{}, nil, ErrNoExportRecords
 	}
 
 	rows := make([]PublicRecord, 0, len(order))
@@ -474,7 +484,11 @@ func ExportSelectedCached(filtered []Record, exportedAt time.Time, cache ScrubCa
 		SubmittedAt:      exportedAt.UTC().Format(time.RFC3339),
 		Reviewers:        rows,
 	}
-	return json.MarshalIndent(env, "", "  ")
+	data, err := json.MarshalIndent(env, "", "  ")
+	if err != nil {
+		return ExportEnvelope{}, nil, err
+	}
+	return env, data, nil
 }
 
 // avgPerRun returns total/runs as a float, or 0.0 when runs == 0.

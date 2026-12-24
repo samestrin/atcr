@@ -1244,3 +1244,29 @@ func TestScrubCache_ComputesOncePerDistinctValue(t *testing.T) {
 	require.NotEqual(t, dirty, ScrubPublicString(dirty), "fixture invariant: the scrub must rewrite this")
 	assert.Equal(t, ScrubPublicString(dirty), nilCache.Scrub(dirty))
 }
+
+// ExportSelectedEnvelope's envelope is the one its bytes encode, and its row count
+// is the number of (persona, model) groups, not the number of records: three records
+// for two reviewers publish two rows, which is what the --output receipt reports.
+func TestExportSelectedEnvelope_ReturnsTheEnvelopeItEncoded(t *testing.T) {
+	recs := []Record{
+		{SchemaVersion: 1, RecordType: RecordTypeReviewer, RunID: "r1",
+			Reviewer: "greta", Model: "claude-sonnet", FindingsRaised: 3, FindingsCorroborated: 2},
+		{SchemaVersion: 1, RecordType: RecordTypeReviewer, RunID: "r2",
+			Reviewer: "greta", Model: "claude-sonnet", FindingsRaised: 1, FindingsCorroborated: 1},
+		{SchemaVersion: 1, RecordType: RecordTypeReviewer, RunID: "r3",
+			Reviewer: "dax", Model: "claude-sonnet", FindingsRaised: 5, FindingsCorroborated: 4},
+	}
+
+	env, data, err := ExportSelectedEnvelope(recs, fixedExportNow, ScrubCache{})
+	require.NoError(t, err)
+	viaWrapper, err := ExportSelectedCached(recs, fixedExportNow, ScrubCache{})
+	require.NoError(t, err)
+	assert.Equal(t, string(viaWrapper), string(data), "the wrapper returns the same bytes")
+
+	encoded, err := json.MarshalIndent(env, "", "  ")
+	require.NoError(t, err)
+	assert.Equal(t, string(data), string(encoded), "the envelope is the value the bytes encode")
+	assert.Equal(t, SubmissionSchema, env.SubmissionSchema)
+	assert.Len(t, env.Reviewers, 2, "records group by (persona, model)")
+}

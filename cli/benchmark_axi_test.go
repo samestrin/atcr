@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"os"
@@ -10,11 +11,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	toon "github.com/toon-format/toon-go"
 
 	"github.com/samestrin/atcr/internal/benchmark"
 	"github.com/samestrin/atcr/internal/fanout"
+	"github.com/samestrin/atcr/internal/scorecard"
 )
 
 // Epic 165.2.1 T2: the benchmark commands and the public exports on the agent
@@ -350,4 +354,56 @@ func TestLeaderboardAXI_ExportEmptyStoreIsTheErrorDocument(t *testing.T) {
 	assert.Empty(t, stderr)
 	doc := errorDoc(t, stdout, 1)
 	assert.Regexp(t, regexp.MustCompile(`no scorecard data yet`), doc["message"])
+}
+
+// receiptFromValues calls writeExportReceipt directly on a bare command in AXI
+// mode, with the --in/--output flags the command run set so the help line matches.
+func receiptFromValues(t *testing.T, key suggestionKey, flags map[string]string, output string, schema, reviewers int, identity ...toon.Field) string {
+	t.Helper()
+	cmd := &cobra.Command{Use: "export"}
+	for name, v := range flags {
+		cmd.Flags().String(name, "", "")
+		require.NoError(t, cmd.Flags().Set(name, v))
+	}
+	cmd.SetContext(newAXIContext(context.Background(), true))
+	var buf bytes.Buffer
+	cmd.SetOut(&buf)
+	require.NoError(t, writeExportReceipt(cmd, key, output, schema, reviewers, identity...))
+	return buf.String()
+}
+
+// The receipt is built from the value that was encoded, never by re-parsing the
+// written file: with a document at --output that is not JSON at all, the receipt
+// writer still prints the receipt the real export printed for the same fixture.
+func TestExportReceipt_DoesNotReparseTheWrittenDocument(t *testing.T) {
+	t.Run("benchmark", func(t *testing.T) {
+		in := writeRunResult(t)
+		isolate(t)
+		clearOutputModeEnv(t)
+		dest := filepath.Join(t.TempDir(), "submission.json")
+		code, want, stderr := mainPiped(t, "benchmark", "export", "--in", in, "--output", dest)
+		require.Equal(t, 0, code, "stderr: %s", stderr)
+
+		require.NoError(t, os.WriteFile(dest, []byte("not json {"), 0o600))
+		got := receiptFromValues(t, suggestBenchmarkExport,
+			map[string]string{"in": in, "output": dest}, dest, 2, 1,
+			toon.Field{Key: "suite", Value: "mini"},
+			toon.Field{Key: "suite_version", Value: "1.2.0"})
+		assert.Equal(t, want, got)
+	})
+	t.Run("leaderboard", func(t *testing.T) {
+		isolate(t)
+		clearOutputModeEnv(t)
+		storeLeaderboardRec(t, 1, "bruce", "claude-sonnet-4-6")
+		storeLeaderboardRec(t, 2, "diana", "gpt-4o")
+		pinLeaderboardExportClock(t, time.Now().UTC().Truncate(time.Second))
+		dest := filepath.Join(t.TempDir(), "submission.json")
+		code, want, stderr := mainPiped(t, "leaderboard", "export", "--output", dest)
+		require.Equal(t, 0, code, "stderr: %s", stderr)
+
+		require.NoError(t, os.WriteFile(dest, []byte("not json {"), 0o600))
+		got := receiptFromValues(t, suggestLeaderboardExport,
+			map[string]string{"output": dest}, dest, scorecard.SubmissionSchema, 2)
+		assert.Equal(t, want, got)
+	})
 }
