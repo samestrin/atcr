@@ -570,7 +570,9 @@ In AXI mode a failed invocation writes exactly one `error: true` TOON document t
 stdout, and the error is not written to stderr: the `atcr: <message>` line is
 replaced by the document, so a redirect of stdout still yields one parseable
 document. stderr may still carry diagnostics and logs emitted before the
-failure; stdout is never both the payload and the document:
+failure; stdout is never both the payload and the document. This is the
+document `atcr status` writes for the unknown
+flag `--bogus`:
 
 ```text
 error: true

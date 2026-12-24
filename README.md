@@ -69,7 +69,7 @@ Prefer to wire a provider by hand? `atcr init` scaffolds the project config, the
 
 `atcr quickstart` sets up Synthetic because it is a flat-rate subscription endpoint that reaches a working panel in one command. If you outgrow it, the recommended order is:
 
-1. **Synthetic — the default (`atcr quickstart`).** Flat-rate subscription, one-command setup; run this first. At setup, quickstart reads Synthetic's live `/models` list and writes the newest GLM, Kimi and DeepSeek ids into the generated registry; when the lookup cannot run — including `--offline` — it writes the bundled ids instead and says so on stderr. An existing registry is never rewritten: quickstart prints the generated block for you to merge unless you pass `--force` (see [docs/providers.md](docs/providers.md#synthetic--the-quickstart-default)).
+1. **Synthetic — the default (`atcr quickstart`).** Flat-rate subscription, one-command setup; run this first. At setup, quickstart reads Synthetic's live `/models` list and writes the newest GLM, Kimi and DeepSeek ids into the generated registry; when the lookup cannot run — including `--offline` — it writes the bundled ids instead and says so on stderr. An existing registry is never rewritten: quickstart prints the generated block for you to merge only when that registry does not yet define every agent listed in `.atcr/config.yaml` — a registry that already defines them all is left untouched with nothing to merge — and only `--force` replaces one (see [docs/providers.md](docs/providers.md#synthetic--the-quickstart-default)).
 2. **DashScope (Alibaba) — secondary flat-rate subscription option.** A flat-rate subscription alternative to switch to after trying Synthetic. There is no `atcr quickstart` wiring for it this release — see [docs/personas-install.md](docs/personas-install.md) for the manual registry snippet.
 3. **Chutes → Featherless — explore, not default.** More models, but slower inference, tighter context windows, and concurrency limits. Try Chutes first, then Featherless: explore, not default.
 4. **LiteLLM — Advanced.** An OpenAI-compatible proxy for aggregating several providers behind one endpoint. Keep it Advanced; it is not a first-run recommendation.
@@ -312,7 +312,7 @@ A command here has no TOON rendering and none is planned. Each exception has a r
 
 ### Errors in AXI mode
 
-A failed command in AXI mode writes one `error: true` TOON document on stdout and drops the `atcr: <message>` line from stderr (stderr may still carry diagnostics it emitted before the failure, such as progress or a warning):
+A failed command in AXI mode writes one `error: true` TOON document on stdout and drops the `atcr: <message>` line from stderr (stderr may still carry diagnostics it emitted before the failure, such as progress or a warning). This is the document `atcr status` writes for the unknown flag `--bogus`:
 
 ```text
 error: true
