@@ -16,8 +16,12 @@ type Endpoint struct {
 // resolution `atcr review` (primary and fallback agents) and `atcr doctor`
 // share, so the two cannot disagree about where an agent's calls go. An
 // unknown provider is an error that reads "references unknown provider %q";
-// each caller prefixes the agent it was resolving.
+// each caller prefixes the agent it was resolving. A nil *Registry behaves
+// like one with no providers: every provider is unknown, not a panic.
 func (r *Registry) Endpoint(ac AgentConfig) (Endpoint, error) {
+	if r == nil {
+		return Endpoint{}, fmt.Errorf("references unknown provider %q", ac.Provider)
+	}
 	prov, ok := r.Providers[ac.Provider]
 	if !ok {
 		return Endpoint{}, fmt.Errorf("references unknown provider %q", ac.Provider)
