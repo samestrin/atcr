@@ -1,0 +1,1 @@
+- `atcr debt recluster`, `debt resolve <id>`, `debt sync-outcomes` and `debt lock` now finish an interrupted conversion before they read the store, and say on stderr when it cannot be finished, as the read views do; `atcr debt compact` help now says it exits with the error and rewrites nothing in that case (epic 184)
