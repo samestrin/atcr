@@ -140,7 +140,8 @@ func runDebtFilter(cmd *cobra.Command, _ []string) error {
 	}
 	// One summary read feeds the count and the selection, so a writer landing
 	// mid-command cannot make summary.matched disagree with what was selected.
-	// The selected ids are then hydrated by a second read (collectDebtIDRecords),
+	// The selected ids are then hydrated by a second read (hydrateDebtIDs, whose
+	// walkDebtIDRecords skips the conversion finish this first read did),
 	// so a concurrent compaction can still leave items shorter than matched.
 	dir, err := debtStoreDir(cmd)
 	if err != nil {

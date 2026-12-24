@@ -38,7 +38,14 @@ func storeBytes(t *testing.T, dir string) map[string]string {
 // conversion-finish error and rewrites nothing, dry run or not, and its help
 // says so.
 func TestDebtCompact_UnfinishableConversionErrorsAndRewritesNothing(t *testing.T) {
-	for _, args := range [][]string{{"compact"}, {"compact", "--dry-run"}} {
+	for _, tc := range []struct {
+		args          []string
+		conversionErr string
+	}{
+		{[]string{"compact"}, "finishing an interrupted localdebt conversion"},
+		{[]string{"compact", "--dry-run"}, "an interrupted conversion is pending"},
+	} {
+		args, conversionErr := tc.args, tc.conversionErr
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			dir := unfinishableConversion(t)
 			// A superseded record, so a compaction would have something to drop.
@@ -47,11 +54,15 @@ func TestDebtCompact_UnfinishableConversionErrorsAndRewritesNothing(t *testing.T
 			resolved.Timestamp = "2026-12-01T00:00:00Z"
 			resolved.ResolvedAt = resolved.Timestamp
 			require.NoError(t, localdebt.Append(dir, resolved))
+			// Stale temp debris a real Compact sweeps: a run that fails on the
+			// conversion must not sweep it either.
+			require.NoError(t, os.WriteFile(filepath.Join(dir, ".2026-12.jsonl.tmp-123"), []byte("debris"), 0o600))
 			before := storeBytes(t, dir)
 
 			_, _, err := runDebtSplit(t, append(args, "--store", dir)...)
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), "compact: ")
+			assert.Contains(t, err.Error(), conversionErr)
 			assert.Equal(t, before, storeBytes(t, dir), "the store is byte-identical")
 		})
 	}

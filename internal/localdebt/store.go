@@ -1923,10 +1923,12 @@ func Compact(dir string, opts ReadOpts) (CompactResult, error) {
 	}
 	err := withRootedStore(dir, "compact", func(s *rootedStore) error {
 		result.StoreFound = storeFound
-		sweepStaleTemps(s)
+		// The conversion is finished before the sweep: one that cannot be finished
+		// fails the run, and a failed run rewrites nothing, debris included.
 		if err := finishPendingConversionIn(s); err != nil {
 			return err
 		}
+		sweepStaleTemps(s)
 		read, err := readAllPreserving(s, opts)
 		if err != nil {
 			return err
