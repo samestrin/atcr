@@ -255,11 +255,9 @@ func TestWriter_FullCapsEachField(t *testing.T) {
 // TestWriter_CapAppliesAfterRedaction: cutting first could leave half a secret
 // that no longer has a shape the redactor knows.
 func TestWriter_CapAppliesAfterRedaction(t *testing.T) {
-	dir := t.TempDir()
-	mi := planted(dir)
+	mi := planted(t.TempDir())
 	mi.Prompt = strings.Repeat("a", 256<<10-5) + " " + secret
-	write(t, ModeFull, mi)
-	assert.NotContains(t, readFile(t, dir), "sk-")
+	assert.NotContains(t, write(t, ModeFull, mi).Prompt, "sk-")
 }
 
 func TestWriter_CutKeepsWholeRunes(t *testing.T) {
