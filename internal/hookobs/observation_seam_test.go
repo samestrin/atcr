@@ -190,6 +190,34 @@ func TestPromptDigest_CanonicalForm(t *testing.T) {
 	assert.Equal(t, hex.EncodeToString(want[:]), promptDigest("base", messages))
 }
 
+// --- PromptBytes -----------------------------------------------------------
+
+// TestWrap_RecordsPromptBytes: the size is taken from the raw messages, so a
+// visual call, whose parts Messages does not carry, does not read as empty.
+func TestWrap_RecordsPromptBytes(t *testing.T) {
+	image := "data:image/png;base64,AAAA"
+
+	got := observeChat(t, Call{}, "base", toolHistory())
+	assert.Equal(t, len("base")+len("find bugs")+len(`{"path":"a.go"}`)+len("package a"), got.PromptBytes)
+
+	got = observeChat(t, Call{}, "", visualMessages(image))
+	assert.Equal(t, len("describe the page")+len(image), got.PromptBytes)
+}
+
+// TestWrap_PromptBytesOnSingleShot: a call with no history is its prompt alone,
+// also when it failed.
+func TestWrap_PromptBytesOnSingleShot(t *testing.T) {
+	for _, status := range []int{http.StatusOK, http.StatusBadRequest} {
+		inv := testInvocation(t, chatServer(t, status, okCompletion))
+		obs := &recordingObserver{}
+		ctx := observedCtx(obs, &bytes.Buffer{})
+
+		_, _ = Wrap(ctx, llmclient.New()).CompleteWithMeta(ctx, inv)
+		require.Len(t, obs.calls(), 1)
+		assert.Equal(t, len(inv.Prompt), obs.calls()[0].PromptBytes, "status %d", status)
+	}
+}
+
 // --- MessagesOffset --------------------------------------------------------
 
 // TestWithCall_MessagesOffsetIsInnermostWins: each tool-loop turn stamps its
