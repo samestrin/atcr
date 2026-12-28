@@ -296,7 +296,7 @@ func newWebhookReviewer(base context.Context, root string) webhook.Reviewer {
 		_ = reconcile.WriteReviewerRoles(prep.Dir, registry.ReviewerRoles(cfg.Registry.Agents, cfg.PersonaDirs))
 		secrets, _ := prep.SecretValues()
 		ctx = correlateAndRedact(ctx, prep.ID, dir, secrets...)
-		ctx = hookobs.WithCall(ctx, hookobs.Call{RunID: prep.ID, Stage: "review"})
+		ctx = hookobs.WithCall(ctx, hookobs.Call{RunID: prep.ID, ReviewDir: prep.Dir, Stage: "review"})
 		if err := preflightAPIKeys(prep.Slots); err != nil {
 			return nil, err
 		}
