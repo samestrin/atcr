@@ -211,7 +211,7 @@ func openLog(path string) (io.WriteCloser, bool, error) {
 	if info, err := os.Lstat(path); err == nil && !info.Mode().IsRegular() {
 		return nil, false, fmt.Errorf("%s is not a regular file", path)
 	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR|os.O_APPEND, 0o600)
+	f, err := openAppend(path)
 	if err != nil {
 		return nil, false, err
 	}
@@ -227,6 +227,13 @@ func openLog(path string) (io.WriteCloser, bool, error) {
 		return nil, false, errors.Join(err, f.Close())
 	}
 	return f, last[0] != '\n', nil
+}
+
+// openAppend is openLog's open, without its check of what is at path. The file
+// is opened again for every record, so it refuses a link by itself: one could
+// be swapped in after the check.
+func openAppend(path string) (*os.File, error) {
+	return os.OpenFile(path, os.O_CREATE|os.O_RDWR|os.O_APPEND|openNoFollow, 0o600)
 }
 
 // metaRecord fills everything but the bodies. Only the error and the endpoint
