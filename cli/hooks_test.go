@@ -3,10 +3,12 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -16,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/samestrin/atcr/internal/calllog"
 	"github.com/samestrin/atcr/internal/fanout"
 	"github.com/samestrin/atcr/internal/hookobs"
 	"github.com/samestrin/atcr/internal/llmclient"
@@ -63,7 +66,7 @@ func TestHooks_ExportedSurfaceHasNoInternalTypes(t *testing.T) {
 
 	internalPkgs := map[string]bool{
 		"llmclient": true, "fanout": true, "telemetry": true, "log": true,
-		"report": true, "circuitbreaker": true, "hookobs": true,
+		"report": true, "circuitbreaker": true, "hookobs": true, "calllog": true,
 	}
 
 	var offenders []string
@@ -358,23 +361,188 @@ func TestNewCompleter_InstallsDecoratorWhenHookRegistered(t *testing.T) {
 	assert.False(t, isBare, "newCompleter must install the observing decorator when a hook is registered")
 }
 
-// TestNewCompleter_NoHookYieldsBareClient is the AC 01-03 half of the same
-// guarantee, asserted at the production seam rather than on a helper.
+// TestNewCompleter_NoHookYieldsBareClient: a context that never went through
+// withHooks carries no observer, so the client is not wrapped.
 func TestNewCompleter_NoHookYieldsBareClient(t *testing.T) {
 	c := newCompleter(context.Background())
 
 	_, isClient := c.(*llmclient.Client)
-	assert.True(t, isClient, "the default path must hand the engine the same *llmclient.Client as before")
+	assert.True(t, isClient, "without withHooks the engine must get the *llmclient.Client itself")
 }
 
-// TestNewCompleter_ZeroHooksYieldsBareClient covers MainWithHooks(..., Hooks{}).
-func TestNewCompleter_ZeroHooksYieldsBareClient(t *testing.T) {
-	ctx := withHooks(context.Background(), Hooks{}, &bytes.Buffer{})
+// --- the call log beside the wrapper's observer ----------------------------
 
+// reviewCall makes one model call as an agent of the review in dir.
+func reviewCall(t *testing.T, ctx context.Context, c fanout.Completer, baseURL, dir, model string) {
+	t.Helper()
+	maxTokens := 4096
+	out, err := c.Complete(hookobs.WithCall(ctx, hookobs.Call{ReviewDir: dir}), llmclient.Invocation{
+		BaseURL:   baseURL,
+		APIKeyEnv: "ATCR_HOOKS_TEST_KEY",
+		Model:     model,
+		MaxTokens: &maxTokens,
+	})
+	require.NoError(t, err)
+	require.Equal(t, "HIGH: a finding", out, "observing a call must not change its result")
+}
+
+// readCallLog returns the records in dir's call log.
+func readCallLog(t *testing.T, dir string) []calllog.Record {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join(dir, calllog.FileName))
+	require.NoError(t, err)
+	var recs []calllog.Record
+	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+		var rec calllog.Record
+		require.NoError(t, json.Unmarshal([]byte(line), &rec))
+		recs = append(recs, rec)
+	}
+	return recs
+}
+
+// observerFunc adapts a function to ModelInvocationObserver.
+type observerFunc func(context.Context, ModelInvocation)
+
+func (f observerFunc) OnModelInvocation(ctx context.Context, mi ModelInvocation) { f(ctx, mi) }
+
+// TestWithHooks_CallLogWithoutWrapper: the stock binary registers no hook, and
+// its calls are still logged.
+func TestWithHooks_CallLogWithoutWrapper(t *testing.T) {
+	srv := chatServer(t, http.StatusOK, okCompletion)
+	t.Setenv("ATCR_HOOKS_TEST_KEY", "sk-test-not-a-real-key")
+	dir := t.TempDir()
+	var stderr bytes.Buffer
+	ctx := withHooks(context.Background(), Hooks{}, &stderr)
+
+	reviewCall(t, ctx, newCompleter(ctx), srv.URL, dir, "test/model-a")
+
+	recs := readCallLog(t, dir)
+	require.Len(t, recs, 1)
+	assert.Equal(t, "test/model-a", recs[0].Model)
+	assert.Equal(t, 11, recs[0].PromptTokens)
+	assert.Empty(t, stderr.String())
+}
+
+// TestWithHooks_WrapperFirstThenCallLog: both see the call exactly once, the
+// wrapper's observer before the log has written anything.
+func TestWithHooks_WrapperFirstThenCallLog(t *testing.T) {
+	srv := chatServer(t, http.StatusOK, okCompletion)
+	t.Setenv("ATCR_HOOKS_TEST_KEY", "sk-test-not-a-real-key")
+	dir := t.TempDir()
+	var got []ModelInvocation
+	obs := observerFunc(func(_ context.Context, mi ModelInvocation) {
+		got = append(got, mi)
+		assert.NoFileExists(t, filepath.Join(dir, calllog.FileName), "the wrapper's observer must run first")
+	})
+	ctx := withHooks(context.Background(), Hooks{ModelInvocation: obs}, &bytes.Buffer{})
+
+	reviewCall(t, ctx, newCompleter(ctx), srv.URL, dir, "test/model-a")
+
+	recs := readCallLog(t, dir)
+	require.Len(t, got, 1)
+	require.Len(t, recs, 1)
+	assert.Equal(t, got[0].Seq, recs[0].Seq, "both must describe the same call")
+}
+
+// TestWithHooks_CallLogFailureLeavesWrapperAlone: a log that cannot be written
+// warns once, and the wrapper still gets every call.
+func TestWithHooks_CallLogFailureLeavesWrapperAlone(t *testing.T) {
+	srv := chatServer(t, http.StatusOK, okCompletion)
+	t.Setenv("ATCR_HOOKS_TEST_KEY", "sk-test-not-a-real-key")
+	dir := t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(dir, calllog.FileName), 0o700))
+	obs := &recordingObserver{}
+	var stderr bytes.Buffer
+	ctx := withHooks(context.Background(), Hooks{ModelInvocation: obs}, &stderr)
 	c := newCompleter(ctx)
 
-	_, isClient := c.(*llmclient.Client)
-	assert.True(t, isClient, "a zero Hooks must not install a wrapper")
+	reviewCall(t, ctx, c, srv.URL, dir, "test/model-a")
+	reviewCall(t, ctx, c, srv.URL, dir, "test/model-b")
+
+	require.Len(t, obs.got, 2)
+	assert.Equal(t, "test/model-b", obs.got[1].Model)
+	assert.Equal(t, 1, strings.Count(stderr.String(), "call log off"), stderr.String())
+}
+
+// TestWithHooks_WrapperPanicStillLogs: the seam reports the wrapper's panic as
+// it always did, and the call is logged all the same.
+func TestWithHooks_WrapperPanicStillLogs(t *testing.T) {
+	srv := chatServer(t, http.StatusOK, okCompletion)
+	t.Setenv("ATCR_HOOKS_TEST_KEY", "sk-test-not-a-real-key")
+	dir := t.TempDir()
+	obs := observerFunc(func(context.Context, ModelInvocation) { panic("wrapper broke") })
+	var stderr bytes.Buffer
+	ctx := withHooks(context.Background(), Hooks{ModelInvocation: obs}, &stderr)
+
+	reviewCall(t, ctx, newCompleter(ctx), srv.URL, dir, "test/model-a")
+
+	assert.Len(t, readCallLog(t, dir), 1)
+	assert.Equal(t, "atcr: audit hook panicked, continuing without it: wrapper broke\n", stderr.String())
+}
+
+// TestWithHooks_WrapperCannotEditTheRecord: the wrapper owns what it is given,
+// so writing through its pointers must not reach the log's copy.
+func TestWithHooks_WrapperCannotEditTheRecord(t *testing.T) {
+	srv := chatServer(t, http.StatusOK, okCompletion)
+	t.Setenv("ATCR_HOOKS_TEST_KEY", "sk-test-not-a-real-key")
+	dir := t.TempDir()
+	obs := observerFunc(func(_ context.Context, mi ModelInvocation) { *mi.MaxTokens = -1 })
+	ctx := withHooks(context.Background(), Hooks{ModelInvocation: obs}, &bytes.Buffer{})
+
+	reviewCall(t, ctx, newCompleter(ctx), srv.URL, dir, "test/model-a")
+
+	recs := readCallLog(t, dir)
+	require.Len(t, recs, 1)
+	require.NotNil(t, recs[0].MaxTokens)
+	assert.Equal(t, 4096, *recs[0].MaxTokens)
+}
+
+// TestMain_ServeSharesOneCallLog runs the stock `atcr serve` up to the engine.
+// The engine reviews with the completer serve hands it, and verify and debate
+// build their own from the context. Both must reach one process-wide writer:
+// each review gets its own file, and a folder that cannot be written is
+// reported once, not once per completer.
+func TestMain_ServeSharesOneCallLog(t *testing.T) {
+	srv := chatServer(t, http.StatusOK, okCompletion)
+	t.Setenv("ATCR_HOOKS_TEST_KEY", "sk-test-not-a-real-key")
+	t.Setenv("ATCR_TELEMETRY", "0")
+
+	r, w, err := os.Pipe()
+	require.NoError(t, err)
+	oldStdin, oldArgs, oldServe := os.Stdin, os.Args, serveFn
+	t.Cleanup(func() {
+		os.Stdin, os.Args, serveFn = oldStdin, oldArgs, oldServe
+		_ = r.Close()
+		_ = w.Close()
+	})
+	os.Stdin, os.Args = r, []string{"atcr", "serve"}
+
+	dirA, dirB, broken := t.TempDir(), t.TempDir(), t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(broken, calllog.FileName), 0o700))
+	served := false
+	serveFn = func(ctx context.Context, _ string, review fanout.Completer, _ *slog.Logger) error {
+		served = true
+		verify := newCompleter(ctx)
+		reviewCall(t, ctx, review, srv.URL, dirA, "test/review-a")
+		reviewCall(t, ctx, review, srv.URL, dirB, "test/review-b")
+		reviewCall(t, ctx, verify, srv.URL, dirA, "test/verify-a")
+		reviewCall(t, ctx, review, srv.URL, broken, "test/review-c")
+		reviewCall(t, ctx, verify, srv.URL, broken, "test/verify-c")
+		return nil
+	}
+
+	var stdout, stderr bytes.Buffer
+	require.Equal(t, 0, Main(context.Background(), &stdout, &stderr), stderr.String())
+
+	require.True(t, served)
+	assert.Empty(t, stdout.String(), "stdout belongs to the MCP protocol")
+	a, b := readCallLog(t, dirA), readCallLog(t, dirB)
+	require.Len(t, a, 2)
+	assert.Equal(t, "test/review-a", a[0].Model)
+	assert.Equal(t, "test/verify-a", a[1].Model)
+	require.Len(t, b, 1)
+	assert.Equal(t, "test/review-b", b[0].Model)
+	assert.Equal(t, 1, strings.Count(stderr.String(), "call log off"), stderr.String())
 }
 
 // TestNewCompleter_SatisfiesCompleterFamily guards the subtlest failure mode:
