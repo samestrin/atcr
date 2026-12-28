@@ -181,7 +181,7 @@ func runVerify(ctx context.Context, reviewDir string, reg *registry.Registry, op
 	// unlabelled. RunID is outermost-wins, so a review that chained into
 	// --verify keeps its own id and this basename applies only to a standalone
 	// `atcr verify`.
-	ctx = hookobs.WithCall(ctx, hookobs.Call{Stage: "verify", RunID: filepath.Base(reviewDir)})
+	ctx = hookobs.WithCall(ctx, hookobs.Call{Stage: "verify", RunID: filepath.Base(reviewDir), ReviewDir: reviewDir})
 
 	findings, err := reconcile.ReadReconciledFindings(reviewDir)
 	if err != nil {
