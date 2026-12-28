@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/samestrin/atcr/internal/hookobs"
 	"github.com/samestrin/atcr/internal/llmclient"
 	"github.com/samestrin/atcr/internal/log"
 	"github.com/samestrin/atcr/internal/payload"
@@ -82,6 +83,17 @@ func (l *toolLoop) markSent(inv llmclient.Invocation, sent int) {
 	if p := loopGuardPolicy(inv); p == secretGuardWarn || p == secretGuardBlock {
 		l.guarded = sent
 	}
+}
+
+// chat sends the whole history as the loop's next model call, with the count of
+// leading messages the previous call already sent on the call's context, so an
+// observer can keep only what this call added. That count is not l.guarded,
+// which stays put under redact and off. Only this call's context carries it: ctx
+// is the loop's own, which the tool dispatches between calls share.
+func (l *toolLoop) chat(ctx context.Context, inv llmclient.Invocation, defs []llmclient.ToolDef) (*llmclient.ChatResponse, error) {
+	ctx = hookobs.WithCall(ctx, hookobs.Call{MessagesOffset: l.sent})
+	l.sent = len(l.messages)
+	return l.cc.Chat(ctx, inv, l.messages, defs)
 }
 
 // loopGuardPolicy is inv's secret_guard policy as llmclient's guardMessages
@@ -205,6 +217,9 @@ type toolLoop struct {
 	// guarded is the count of leading messages already scanned under the
 	// agent's secret_guard policy (chatInvocation, markSent).
 	guarded int
+	// sent is the count of leading messages the previous model call carried,
+	// zero before the first (chat).
+	sent int
 	// scans is the run's scan cache: the caller's when Agent.Invocation carried
 	// one, else a new one under redact and nil under any other policy (markSent).
 	scans *llmclient.ScanCache
@@ -285,7 +300,7 @@ func (l *toolLoop) run(ctx context.Context) Result {
 		}
 
 		inv, sent := l.chatInvocation(), len(l.messages)
-		resp, err := l.cc.Chat(ctx, inv, l.messages, l.toolDefs)
+		resp, err := l.chat(ctx, inv, l.toolDefs)
 		if err != nil {
 			// A Chat error ends the loop. A deadline/cancel records the timeout
 			// budget; any other provider error is a plain failure. Partial
@@ -482,7 +497,7 @@ func (l *toolLoop) requestFinalAnswer(ctx context.Context) Result {
 		return l.finalize(classifyStatus(err), err)
 	}
 	l.appendUser(finalAnswerMessage)
-	resp, err := l.cc.Chat(ctx, l.chatInvocation(), l.messages, nil)
+	resp, err := l.chat(ctx, l.chatInvocation(), nil)
 	if err != nil {
 		// Count the final-answer call's wire attempt(s) even on error (Epic 4.11),
 		// mirroring the per-turn path above.
