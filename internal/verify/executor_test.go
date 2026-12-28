@@ -1261,6 +1261,7 @@ func TestRunVerify_StampsAutofixStage(t *testing.T) {
 
 	assert.Equal(t, "autofix", seen.Stage,
 		"fix-generation calls must be distinguishable from skeptic calls in an audit record")
+	assert.Equal(t, dir, seen.ReviewDir, "fix-generation calls belong to the folder verify was given")
 }
 
 // ctxRecordingExecutor records the audit identity on the ctx of the first
