@@ -1,0 +1,1 @@
+- `cli.ModelInvocation`, the record a binary embedding `atcr` through `cli.MainWithHooks` gets for each model call, has a new field `PromptBytes`: the size of the text that `PromptSHA256` covers, including the text and images of a visual call. (epic 186)
