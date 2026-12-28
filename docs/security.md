@@ -235,11 +235,12 @@ in.
 
 ### What a registered observer receives
 
-Per model invocation: the run id, reviewer persona, and pipeline stage; the model
-and provider identity; the exact prompt and response; the full message history
-and requested tool calls on multi-turn (tool-enabled) turns; provider-reported
-token counts, estimated cost, and sampling parameters; HTTP attempt count,
-timing, and any error.
+Per model invocation: the run id, review folder (when known), reviewer persona,
+and pipeline stage; the model and provider identity; the exact prompt and
+response, and a SHA-256 digest of the prompt and messages; the full message
+history and requested tool calls on multi-turn (tool-enabled) turns;
+provider-reported token counts, estimated cost, and sampling parameters; HTTP
+attempt count, timing, and any error.
 
 **The payload is not limited to the diff under review.** For tool-enabled agents
 the message history contains `role:"tool"` results, which are the raw output of

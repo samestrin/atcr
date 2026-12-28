@@ -74,6 +74,10 @@ type ModelInvocation struct {
 	// reports the inner stage for those calls while keeping the review's RunID,
 	// so one run's records stay correlated across stages.
 	Stage string
+	// ReviewDir is the folder the review's artifacts are written to. It is the
+	// operator's path under --output-dir, where it diverges from RunID. Empty
+	// when the invoking layer named no folder.
+	ReviewDir string
 	// Model is the provider-qualified model identifier as configured, e.g.
 	// "anthropic/claude-sonnet-4.5".
 	Model string
@@ -124,6 +128,17 @@ type ModelInvocation struct {
 	// most sensitive content in it. Redact accordingly, and do not treat this
 	// field as a byte-faithful replay source.
 	Messages []ModelMessage
+	// MessagesOffset is how many leading Messages an earlier call of the same
+	// tool loop already sent, so Messages[MessagesOffset:] is what this turn
+	// added. Messages itself is always whole. Zero means the whole history is
+	// new, or that the loop reported no offset.
+	MessagesOffset int
+	// PromptSHA256 is a hex SHA-256 over Prompt and the messages as given to
+	// the client, including multimodal parts that Messages does not carry.
+	// Equal values mean the same prompt was sent again. Replayed reasoning is
+	// not covered, and it is not a hash of the wire body. It holds no text, but
+	// it can confirm a guess at the prompt.
+	PromptSHA256 string
 	// Response is the assistant's content for this call. It is empty when the
 	// provider returned only tool calls (an assistant turn with content:null),
 	// and when the invocation failed before producing content.
@@ -406,10 +421,13 @@ func (a observerAdapter) OnModelInvocation(ctx context.Context, in hookobs.Invoc
 		RunID:            in.RunID,
 		AgentName:        in.AgentName,
 		Stage:            in.Stage,
+		ReviewDir:        in.ReviewDir,
 		Model:            in.Model,
 		Provider:         in.Provider,
 		BaseURL:          in.BaseURL,
 		Prompt:           in.Prompt,
+		MessagesOffset:   in.MessagesOffset,
+		PromptSHA256:     in.PromptSHA256,
 		Response:         in.Response,
 		ResponseFormat:   in.ResponseFormat,
 		Thinking:         in.Thinking,

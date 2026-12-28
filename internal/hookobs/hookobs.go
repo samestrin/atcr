@@ -27,6 +27,9 @@ package hookobs
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/url"
@@ -71,6 +74,10 @@ type Invocation struct {
 	RunID     string
 	AgentName string
 	Stage     string
+	// ReviewDir is the folder the review's artifacts are written to, empty for
+	// a call made outside a review. It is not derivable from RunID: the two
+	// diverge under --output-dir.
+	ReviewDir string
 
 	// CodeContext is the per-file payload this invocation was sent, split by
 	// the canonical payload parser. It is nil when the call carried no
@@ -83,7 +90,17 @@ type Invocation struct {
 	BaseURL  string
 	Prompt   string
 	Messages []Message
-	Response string
+	// MessagesOffset is how many leading Messages an earlier call of the same
+	// tool loop already sent, so Messages[MessagesOffset:] is what this turn
+	// added. Messages itself is always whole. It is always within the bounds of
+	// Messages, and zero when the whole history is new.
+	MessagesOffset int
+	// PromptSHA256 is the hex digest of the request's Prompt and raw messages
+	// (see promptDigest). It is set on every call, including a visual one whose
+	// content is multimodal parts that Messages does not carry, so equal
+	// digests mean the same prompt was sent again.
+	PromptSHA256 string
+	Response     string
 	// ResponseFormat is the declared JSON output mode the request carried
 	// ("json_object" when the agent declared response_format, empty otherwise).
 	// A provider 400 caused by the declaration is otherwise indistinguishable
@@ -220,6 +237,11 @@ type Call struct {
 	RunID     string
 	AgentName string
 	Stage     string
+	// ReviewDir is the folder the review's artifacts are written to.
+	ReviewDir string
+	// MessagesOffset is how many leading messages of the next Chat call were
+	// already sent by an earlier turn. Only a tool loop sets it.
+	MessagesOffset int
 	// CodeContext is the per-file payload the unit of work was built over. Only
 	// the fan-out engine sets it, at the same chokepoint as AgentName, because
 	// only it knows which slice of the diff this agent received.
@@ -228,7 +250,7 @@ type Call struct {
 
 type callKey struct{}
 
-// WithCall merges c into any Call already on ctx. The three fields merge with
+// WithCall merges c into any Call already on ctx. The fields merge with
 // deliberately different rules, because they answer different questions:
 //
 //   - RunID is OUTERMOST-WINS: once set it is never overwritten. The outermost
@@ -239,12 +261,17 @@ type callKey struct{}
 //     two ids — the exact correlation failure this field exists to prevent.
 //     An inner layer's RunID still applies when there is no outer one, which is
 //     the standalone `atcr verify` / `atcr debate` case.
+//   - ReviewDir is OUTERMOST-WINS, like RunID: one review's records belong in
+//     one folder, whichever stage made the call.
 //   - Stage is INNERMOST-WINS: inner layers legitimately refine it, so a
 //     review that chains into --verify reports "verify" for those calls.
 //   - AgentName is INNERMOST-WINS: only the fan-out engine sets it.
 //   - CodeContext is INNERMOST-WINS, for the same reason as AgentName: only the
 //     fan-out engine sets it, and a chunked agent's slice of the diff is more
 //     specific than anything an outer layer could supply.
+//   - MessagesOffset is INNERMOST-WINS: each tool-loop turn stamps its own. Zero
+//     reads as unset, so a turn that restarts the history must stamp a context
+//     that never carried an offset.
 //
 // An empty field never overwrites a set one, so a layer contributing nothing
 // cannot erase what an earlier layer knew.
@@ -256,6 +283,9 @@ func WithCall(ctx context.Context, c Call) context.Context {
 	if merged.RunID == "" {
 		merged.RunID = c.RunID
 	}
+	if merged.ReviewDir == "" {
+		merged.ReviewDir = c.ReviewDir
+	}
 	if c.AgentName != "" {
 		merged.AgentName = c.AgentName
 	}
@@ -264,6 +294,9 @@ func WithCall(ctx context.Context, c Call) context.Context {
 	}
 	if len(c.CodeContext) > 0 {
 		merged.CodeContext = c.CodeContext
+	}
+	if c.MessagesOffset != 0 {
+		merged.MessagesOffset = c.MessagesOffset
 	}
 	return context.WithValue(ctx, callKey{}, merged)
 }
@@ -535,8 +568,10 @@ type observingClient struct {
 var _ Client = (*observingClient)(nil)
 
 // base seeds the observation with everything known before the call is made, so
-// a failure path still reports full request identity.
-func (o *observingClient) base(ctx context.Context, inv llmclient.Invocation, start time.Time) Invocation {
+// a failure path still reports full request identity. messages is the raw
+// history of a Chat call, nil on the single-shot paths; it is taken here because
+// the digest needs members that flattening drops.
+func (o *observingClient) base(ctx context.Context, inv llmclient.Invocation, messages []llmclient.Message, start time.Time) Invocation {
 	endpoint := scrubUserinfo(inv.BaseURL)
 	provider := circuitbreaker.ProviderFromContext(ctx)
 	if provider == "" {
@@ -561,15 +596,24 @@ func (o *observingClient) base(ctx context.Context, inv llmclient.Invocation, st
 	if !registry.ThinkingEnabled(inv.Thinking, inv.ThinkingLevel) {
 		preserve = ""
 	}
+	// Out of bounds, an offset would make a consumer slice past Messages.
+	offset := c.MessagesOffset
+	if offset < 0 || offset > len(messages) {
+		offset = 0
+	}
 	return Invocation{
 		RunID:            c.RunID,
 		AgentName:        c.AgentName,
 		Stage:            c.Stage,
+		ReviewDir:        c.ReviewDir,
 		CodeContext:      c.CodeContext,
 		Model:            inv.Model,
 		Provider:         provider,
 		BaseURL:          endpoint,
 		Prompt:           inv.Prompt,
+		Messages:         flattenMessages(messages),
+		MessagesOffset:   offset,
+		PromptSHA256:     promptDigest(inv.Prompt, messages),
 		ResponseFormat:   inv.ResponseFormat,
 		Thinking:         inv.Thinking,
 		ThinkingLevel:    inv.ThinkingLevel,
@@ -664,7 +708,7 @@ func (o *observingClient) finish(ctx context.Context, mi Invocation, start time.
 // Complete observes the plain single-shot path.
 func (o *observingClient) Complete(ctx context.Context, inv llmclient.Invocation) (string, error) {
 	start := time.Now()
-	mi := o.base(ctx, inv, start)
+	mi := o.base(ctx, inv, nil, start)
 
 	// Routed through CompleteWithUsage rather than Complete so Attempts is
 	// populated here too — the inner Complete delegates to it anyway and
@@ -683,7 +727,7 @@ func (o *observingClient) Complete(ctx context.Context, inv llmclient.Invocation
 func (o *observingClient) CompleteWithUsage(ctx context.Context, inv llmclient.Invocation) (
 	string, llmclient.UsageData, []llmclient.CallRecord, error) {
 	start := time.Now()
-	mi := o.base(ctx, inv, start)
+	mi := o.base(ctx, inv, nil, start)
 
 	content, usage, records, err := o.inner.CompleteWithUsage(ctx, inv)
 
@@ -700,7 +744,7 @@ func (o *observingClient) CompleteWithUsage(ctx context.Context, inv llmclient.I
 func (o *observingClient) CompleteWithMeta(ctx context.Context, inv llmclient.Invocation) (
 	llmclient.Completion, error) {
 	start := time.Now()
-	mi := o.base(ctx, inv, start)
+	mi := o.base(ctx, inv, nil, start)
 
 	comp, err := o.inner.CompleteWithMeta(ctx, inv)
 
@@ -721,8 +765,7 @@ func (o *observingClient) CompleteWithMeta(ctx context.Context, inv llmclient.In
 func (o *observingClient) Chat(ctx context.Context, inv llmclient.Invocation,
 	messages []llmclient.Message, toolDefs []llmclient.ToolDef) (*llmclient.ChatResponse, error) {
 	start := time.Now()
-	mi := o.base(ctx, inv, start)
-	mi.Messages = flattenMessages(messages)
+	mi := o.base(ctx, inv, messages, start)
 
 	resp, err := o.inner.Chat(ctx, inv, messages, toolDefs)
 
@@ -741,6 +784,73 @@ func (o *observingClient) Chat(ctx context.Context, inv llmclient.Invocation,
 	}
 	o.finish(ctx, mi, start, err)
 	return resp, err
+}
+
+// promptDigestVersion is hashed with every digest. Raise it when the canonical
+// form below changes, so digests of two forms never compare equal.
+const promptDigestVersion = 1
+
+// digestInput and the types under it are the canonical form promptDigest
+// hashes. They are declared here rather than reusing the llmclient wire types,
+// so a change to the wire encoding cannot silently change every digest.
+type digestInput struct {
+	Version  int             `json:"v"`
+	Prompt   string          `json:"prompt"`
+	Messages []digestMessage `json:"messages,omitempty"`
+}
+
+type digestMessage struct {
+	Role       string           `json:"role"`
+	Content    *string          `json:"content"`
+	ToolCallID string           `json:"tool_call_id,omitempty"`
+	ToolCalls  []digestToolCall `json:"tool_calls,omitempty"`
+	Parts      []digestPart     `json:"parts,omitempty"`
+}
+
+type digestToolCall struct {
+	ID        string `json:"id"`
+	Type      string `json:"type"`
+	Name      string `json:"name"`
+	Arguments string `json:"arguments"`
+}
+
+type digestPart struct {
+	Type     string `json:"type"`
+	Text     string `json:"text,omitempty"`
+	ImageURL string `json:"image_url,omitempty"`
+}
+
+// promptDigest is the hex SHA-256 of the canonical JSON of prompt and messages.
+// It reads the raw messages because flattening drops the multimodal parts. Tool
+// call arguments are normalised as in flattenToolCalls, so the provider's
+// encoding does not count. Replayed reasoning members are left out: they are the
+// provider's own output, not part of what was asked.
+func promptDigest(prompt string, messages []llmclient.Message) string {
+	in := digestInput{Version: promptDigestVersion, Prompt: prompt}
+	for _, m := range messages {
+		dm := digestMessage{Role: m.Role, Content: m.Content, ToolCallID: m.ToolCallID}
+		for _, c := range m.ToolCalls {
+			dm.ToolCalls = append(dm.ToolCalls, digestToolCall{
+				ID: c.ID, Type: c.Type, Name: c.Function.Name, Arguments: string(llmclient.ToolCallArguments(c)),
+			})
+		}
+		for _, p := range m.Parts {
+			dp := digestPart{Type: p.Type, Text: p.Text}
+			if p.ImageURL != nil {
+				dp.ImageURL = p.ImageURL.URL
+			}
+			dm.Parts = append(dm.Parts, dp)
+		}
+		in.Messages = append(in.Messages, dm)
+	}
+	b, err := json.Marshal(in)
+	if err != nil {
+		// Unreachable for strings and ints. Empty rather than the hash of
+		// nothing, which would make unrelated prompts look like duplicates.
+		return ""
+	}
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
 }
 
 // flattenMessages converts the wire message history into the pointer-free
