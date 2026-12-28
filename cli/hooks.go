@@ -5,6 +5,7 @@ import (
 	"io"
 	"time"
 
+	"github.com/samestrin/atcr/internal/calllog"
 	"github.com/samestrin/atcr/internal/fanout"
 	"github.com/samestrin/atcr/internal/hookobs"
 	"github.com/samestrin/atcr/internal/llmclient"
@@ -444,12 +445,13 @@ func (a observerAdapter) OnModelInvocation(ctx context.Context, in hookobs.Invoc
 		PromptTokens:     in.PromptTokens,
 		CompletionTokens: in.CompletionTokens,
 		CostUSD:          in.CostUSD,
-		Temperature:      in.Temperature,
-		MaxTokens:        in.MaxTokens,
-		Attempts:         in.Attempts,
-		StartedAt:        in.StartedAt,
-		Duration:         in.Duration,
-		Err:              in.Err,
+		// Copied, not shared: the call log reads the same invocation next.
+		Temperature: copyPtr(in.Temperature),
+		MaxTokens:   copyPtr(in.MaxTokens),
+		Attempts:    in.Attempts,
+		StartedAt:   in.StartedAt,
+		Duration:    in.Duration,
+		Err:         in.Err,
 	}
 	mi.CodeContext = adaptCodeRefs(in.CodeContext)
 	mi.ResponseToolCalls = adaptToolCalls(in.ResponseToolCalls)
@@ -465,6 +467,31 @@ func (a observerAdapter) OnModelInvocation(ctx context.Context, in hookobs.Invoc
 		}
 	}
 	a.observer.OnModelInvocation(ctx, mi)
+}
+
+// copyPtr returns a pointer to a copy of what p points to, nil for nil.
+func copyPtr[T any](p *T) *T {
+	if p == nil {
+		return nil
+	}
+	v := *p
+	return &v
+}
+
+// callLogTee reports each model call to the wrapper's observer, then to the
+// call log.
+type callLogTee struct {
+	wrapper hookobs.Observer // nil when no hook is registered
+	log     *calllog.Writer
+}
+
+func (t callLogTee) OnModelInvocation(ctx context.Context, in hookobs.Invocation) {
+	// Deferred so that a call whose wrapper panics is logged too. The panic is
+	// not recovered here: hookobs reports it, as it does without the log.
+	defer t.log.OnModelInvocation(ctx, in)
+	if t.wrapper != nil {
+		t.wrapper.OnModelInvocation(ctx, in)
+	}
 }
 
 // adaptCodeRefs converts the internal code-ref shape into the exported one.
@@ -548,20 +575,22 @@ func adaptToolCalls(calls []hookobs.ToolCall) []ModelToolCall {
 }
 
 // withHooks attaches hooks to ctx so every client-construction site can find
-// them. Unexported: registration is via MainWithHooks, not by hand-building a
-// context, which keeps the public surface to one entry point. A zero Hooks
-// attaches a nil model observer, which hookobs.Wrap treats as no observation,
-// and no review observer at all.
+// them. Unexported: registration is via Main and MainWithHooks, not by
+// hand-building a context, which keeps the public surface to those two.
+//
+// The model observer is always attached, because the call log is part of it.
+// withHooks runs once per process, so every review of an `atcr serve` shares
+// one writer, which routes each record to its own review folder.
 //
 // The review observer is attached only when one is set: wrapping a nil
 // ReviewComplete in the adapter would give hookobs a non-nil interface, and
 // ReviewComplete would then call through to a nil observer.
 func withHooks(ctx context.Context, hooks Hooks, stderr io.Writer) context.Context {
-	if hooks.ModelInvocation == nil {
-		ctx = hookobs.NewContext(ctx, nil, stderr)
-	} else {
-		ctx = hookobs.NewContext(ctx, observerAdapter{observer: hooks.ModelInvocation}, stderr)
+	tee := callLogTee{log: calllog.New(calllog.ModeMeta, stderr)}
+	if hooks.ModelInvocation != nil {
+		tee.wrapper = observerAdapter{observer: hooks.ModelInvocation}
 	}
+	ctx = hookobs.NewContext(ctx, tee, stderr)
 	if hooks.ReviewComplete != nil {
 		ctx = hookobs.WithReviewObserver(ctx, reviewObserverAdapter{observer: hooks.ReviewComplete}, stderr)
 	}
@@ -615,13 +644,12 @@ func ShutdownSignal(ctx context.Context) <-chan struct{} {
 // MainWithHooks is Main with caller-supplied observers. It runs the identical
 // lifecycle — signal handling, telemetry drain, exit-code mapping — because it
 // IS the same code path: both entry points delegate to runMain, neither wraps
-// the other. Main attaches no hooks context at all; MainWithHooks attaches one
-// and is otherwise identical.
+// the other, and Main passes a zero Hooks. With a zero Hooks the behaviour is
+// therefore identical to Main.
 //
-// With a zero Hooks the behaviour is byte-for-byte identical to Main: no
-// decorator is installed, so the fan-out engine receives the same
-// *llmclient.Client it always has and every capability type-assertion it makes
-// resolves exactly as before.
+// Either way each model call that belongs to a review is also recorded in the
+// local call log (internal/calllog). A registered observer is called first, and
+// the log cannot change what it receives.
 //
 // Coverage: the observer fires for `atcr review` — including its --verify,
 // --debate, and --auto-fix stages — plus `atcr review --resume`, `atcr verify`,
@@ -651,7 +679,7 @@ func MainWithHooks(ctx context.Context, stdout, stderr io.Writer, hooks Hooks) i
 }
 
 // newCompleter builds the completer the fan-out engine drives, wrapping it in
-// the observing decorator when a hook is registered. Every cli call site that
+// the observing decorator that withHooks set up. Every cli call site that
 // hands a completer to internal/fanout must go through here — a bare
 // llmclient.New() at such a site is an invisible audit gap, which
 // TestHooks_ModelClientsAreObserved guards against.
