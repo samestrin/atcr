@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -1439,6 +1440,85 @@ func TestCollectDebtIDRecords_RetainsRawRecordsForWantedIDsOnly(t *testing.T) {
 	retained, err = collectDebtIDRecords(dir, nil, localdebt.ReadOpts{})
 	require.NoError(t, err)
 	assert.Empty(t, retained, "no wanted ids is a no-op, not a full scan")
+}
+
+// An empty selection still finishes a pending conversion and fills opts.Result, as
+// `debt list` does on any store (row 85980e8c41df3e1b).
+func TestCollectDebtIDRecords_EmptySelectionFinishesAConversion(t *testing.T) {
+	t.Run("finishable", func(t *testing.T) {
+		dir := writeLocalDebt(t)
+		staging := filepath.Join(dir, ".convert")
+		require.NoError(t, os.MkdirAll(staging, 0o700))
+		// A committed plan whose shards are all removed already: only its staging is left.
+		require.NoError(t, os.WriteFile(filepath.Join(staging, "COMMIT"), []byte("[]"), 0o600))
+		res := localdebt.ReadResult{ConversionUnfinished: true}
+		recs, err := collectDebtIDRecords(dir, nil, localdebt.ReadOpts{Writer: io.Discard, Result: &res})
+		require.NoError(t, err)
+		assert.Empty(t, recs)
+		assert.False(t, res.ConversionUnfinished, "Result is filled, not left as the caller set it")
+		assert.NoDirExists(t, staging, "the pending conversion is finished")
+	})
+	t.Run("unfinishable", func(t *testing.T) {
+		var res localdebt.ReadResult
+		var w strings.Builder
+		recs, err := collectDebtIDRecords(unfinishableConversion(t), nil, localdebt.ReadOpts{Writer: &w, Result: &res})
+		require.NoError(t, err)
+		assert.Empty(t, recs)
+		assert.True(t, res.ConversionUnfinished)
+		assert.Equal(t, 1, strings.Count(w.String(), unfinishedConversionNote))
+	})
+}
+
+// With no Writer the helper skips its own unfinished-conversion note rather than
+// writing it to the process stderr; the finish step's own line still goes there
+// (row 5cf182d083a2c74a).
+func TestCollectDebtIDRecords_NilWriterSkipsTheNote(t *testing.T) {
+	dir := unfinishableConversion(t)
+	f, err := os.Create(filepath.Join(t.TempDir(), "stderr"))
+	require.NoError(t, err)
+	oldStderr := os.Stderr
+	os.Stderr = f
+	t.Cleanup(func() {
+		os.Stderr = oldStderr
+		_ = f.Close()
+	})
+
+	var res localdebt.ReadResult
+	recs, err := collectDebtIDRecords(dir, []string{debtSampleRecords()[0].ID}, localdebt.ReadOpts{Result: &res})
+	os.Stderr = oldStderr
+	require.NoError(t, err)
+	assert.NotEmpty(t, recs, "the store is still read")
+	assert.True(t, res.ConversionUnfinished, "a caller with no Writer still learns it from Result")
+
+	got, err := os.ReadFile(f.Name())
+	require.NoError(t, err)
+	assert.NotContains(t, string(got), unfinishedConversionNote)
+	assert.Contains(t, string(got), "an interrupted conversion could not be finished", "the finish step's own line is unchanged")
+}
+
+// A conversion-finish error leaves collectDebtIDRecords with no absolute path, and
+// keeps the advice on what to do about it (row 2476f30492226663).
+func TestCollectDebtIDRecords_RedactsTheFinishError(t *testing.T) {
+	t.Run("journal that cannot be checked", func(t *testing.T) {
+		dir := writeLocalDebt(t)
+		// A symlink loop fails the check with no chmod, so this runs as root too.
+		if err := os.Symlink(".convert", filepath.Join(dir, ".convert")); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+		for _, ids := range [][]string{nil, {debtSampleRecords()[0].ID}} {
+			_, err := collectDebtIDRecords(dir, ids, localdebt.ReadOpts{Writer: io.Discard})
+			require.Error(t, err)
+			assert.NotContains(t, err.Error(), dir)
+			assert.Contains(t, err.Error(), "abandons the interrupted conversion")
+		}
+	})
+	t.Run("path not yet reduced", func(t *testing.T) {
+		shard := filepath.Join(t.TempDir(), "2026-07.jsonl")
+		err := redactFinishErr(fmt.Errorf("finishing: %w", &os.PathError{Op: "open", Path: shard, Err: os.ErrPermission}))
+		require.ErrorIs(t, err, os.ErrPermission)
+		assert.NotContains(t, err.Error(), filepath.Dir(shard))
+		assert.Contains(t, err.Error(), "2026-07.jsonl")
+	})
 }
 
 // The wontfix guard accepts ANY non-empty Justification as the recorded rationale

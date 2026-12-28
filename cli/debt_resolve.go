@@ -2,9 +2,11 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"text/tabwriter"
@@ -469,27 +471,32 @@ func hydrateOpenDebt(dir string, ids []string, opts localdebt.ReadOpts) ([]local
 // regression against the store package's SECURITY contract.
 //
 // Like ReadAll, it first finishes a committed conversion (EST-13224), filling
-// opts.Result when set, and writes noteConversionUnfinished to opts.Writer when
-// the conversion stays unfinished. hydrateDebtIDs, whose pass 1 already did both,
-// walks the files through walkDebtIDRecords instead, so the note is said once.
+// opts.Result when set, even for an empty ids. It writes noteConversionUnfinished
+// to opts.Writer when the conversion stays unfinished; a nil Writer skips the note.
+// hydrateDebtIDs, whose pass 1 already did both, walks the files through
+// walkDebtIDRecords instead, so the note is said once.
 func collectDebtIDRecords(dir string, ids []string, opts localdebt.ReadOpts) ([]localdebt.Record, error) {
-	if len(ids) == 0 {
-		return nil, nil
-	}
 	if opts.Result == nil {
 		opts.Result = &localdebt.ReadResult{}
 	}
 	if err := localdebt.FinishPendingConversionForRead(dir, opts); err != nil {
-		return nil, err
+		return nil, redactFinishErr(err)
 	}
-	if opts.Result.ConversionUnfinished {
-		w := opts.Writer
-		if w == nil {
-			w = os.Stderr
-		}
-		noteConversionUnfinished(w)
+	if opts.Result.ConversionUnfinished && opts.Writer != nil {
+		noteConversionUnfinished(opts.Writer)
 	}
 	return walkDebtIDRecords(dir, ids, opts)
+}
+
+// redactFinishErr is localdebt.RedactPathErr for a conversion-finish error.
+// RedactPathErr keeps only the path error, so an error whose path is already a base
+// name is returned as it is: its wrapping carries the advice on removing .convert.
+func redactFinishErr(err error) error {
+	var pe *os.PathError
+	if errors.As(err, &pe) && pe.Path == filepath.Base(pe.Path) {
+		return err
+	}
+	return localdebt.RedactPathErr(err)
 }
 
 // walkDebtIDRecords is collectDebtIDRecords's shard walk without the conversion
