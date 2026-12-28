@@ -225,13 +225,19 @@ It is worth understanding as a data-egress surface, because that is what it is.
 
 ### It is opt-in and off by default
 
-Nothing is observed unless a caller deliberately builds against the `cli`
-package, calls `MainWithHooks` instead of `Main`, and registers an observer. The
-stock `atcr` binary calls `Main`, registers nothing, and installs no observer —
-its behaviour, exit codes, signal handling, and telemetry drain are byte-for-byte
-what they were before the seam existed. There is no flag, environment variable,
-or config key that can turn observation on for a binary that did not compile it
-in.
+No outside code observes anything unless a caller deliberately builds against the
+`cli` package, calls `MainWithHooks` instead of `Main`, and registers an
+observer. There is no flag, environment variable, or config key that can register
+one for a binary that did not compile it in.
+
+The stock `atcr` binary calls `Main`, which registers no observer of its own but
+does use the seam for one thing: a local call log. It writes one line per model
+call to `calls.jsonl` in the review's folder, readable only by the file's owner.
+A line holds names, file paths, sizes, token counts, timing, any error and a
+digest of the prompt, but no prompt, response or code text. The log has no network
+code, and a failure to write it never changes the run. A call with no review
+folder is not logged. An embedding binary gets the same log; its own observer is
+called first.
 
 ### What a registered observer receives
 
@@ -257,10 +263,11 @@ invocation time and never logged.
 
 ### Where the boundary of responsibility sits
 
-The core applies no masking, redaction, or truncation, deliberately — a generic
-review tool cannot know which values a given deployment considers secret. Any
-consumer that persists, forwards, or logs these fields owns redacting them, the
-access controls of wherever they land, and the retention obligations that follow.
+For a registered observer the core applies no masking, redaction, or truncation,
+deliberately — a generic review tool cannot know which values a given deployment
+considers secret. Any consumer that persists, forwards, or logs these fields owns
+redacting them, the access controls of wherever they land, and the retention
+obligations that follow.
 
 A consumer hook cannot alter the run it observes: sampling parameters are
 snapshotted rather than aliased, and a panicking observer is recovered at the
