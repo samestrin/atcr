@@ -3023,7 +3023,7 @@ var axiCitationPins = map[string]string{
 	"cli/debt_filter.go:342-346":              "func addDebtFullFlag(cmd *cobra.Command) {",
 	"cli/debt_group.go:326-352":               "func renderDebtGroupAXI(w io.Writer, doc debtGroupDoc, cols debtGroupColumns, full bool, help []string) error {",
 	"cli/debt_report.go:96-97":                "case check:",
-	"cli/debt_resolve.go:215-226":             "// The retired flags fail with guidance, not a bare pflag \"unknown fla",
+	"cli/debt_resolve.go:217-228":             "// The retired flags fail with guidance, not a bare pflag \"unknown fla",
 	"cli/debt_validate.go:288-310":            "func renderDebtValidateAXI(w io.Writer, doc debtValidateDoc, fields report.Fields, help []string) error {",
 	"cli/help_examples.go:23":                 "var helpExamples = map[string][]helpExample{",
 	"cli/help_examples.go:323":                "func applyHelpExamples(root *cobra.Command) {",
