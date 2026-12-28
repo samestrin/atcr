@@ -27,7 +27,7 @@ import (
 )
 
 const (
-	secret   = "sk-planted0123456789"
+	secret   = "sk-planted-secret"
 	codeLine = "func plantedCodeLine() int { return 42 }"
 )
 
