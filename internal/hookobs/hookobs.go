@@ -100,7 +100,10 @@ type Invocation struct {
 	// content is multimodal parts that Messages does not carry, so equal
 	// digests mean the same prompt was sent again.
 	PromptSHA256 string
-	Response     string
+	// PromptBytes is the size of the text PromptSHA256 covers (see promptBytes).
+	// Like the digest it counts multimodal parts, so a visual call is not zero.
+	PromptBytes int
+	Response    string
 	// ResponseFormat is the declared JSON output mode the request carried
 	// ("json_object" when the agent declared response_format, empty otherwise).
 	// A provider 400 caused by the declaration is otherwise indistinguishable
@@ -614,6 +617,7 @@ func (o *observingClient) base(ctx context.Context, inv llmclient.Invocation, me
 		Messages:         flattenMessages(messages),
 		MessagesOffset:   offset,
 		PromptSHA256:     promptDigest(inv.Prompt, messages),
+		PromptBytes:      promptBytes(inv.Prompt, messages),
 		ResponseFormat:   inv.ResponseFormat,
 		Thinking:         inv.Thinking,
 		ThinkingLevel:    inv.ThinkingLevel,
@@ -851,6 +855,29 @@ func promptDigest(prompt string, messages []llmclient.Message) string {
 	}
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])
+}
+
+// promptBytes is the size in bytes of prompt and the content of messages: text,
+// tool call arguments and multimodal parts (an image counts as its URL or data
+// URI). Roles, ids and JSON framing are not counted, and neither is replayed
+// reasoning, as in promptDigest.
+func promptBytes(prompt string, messages []llmclient.Message) int {
+	n := len(prompt)
+	for _, m := range messages {
+		if m.Content != nil {
+			n += len(*m.Content)
+		}
+		for _, c := range m.ToolCalls {
+			n += len(llmclient.ToolCallArguments(c))
+		}
+		for _, p := range m.Parts {
+			n += len(p.Text)
+			if p.ImageURL != nil {
+				n += len(p.ImageURL.URL)
+			}
+		}
+	}
+	return n
 }
 
 // flattenMessages converts the wire message history into the pointer-free

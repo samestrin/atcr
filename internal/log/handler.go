@@ -106,3 +106,25 @@ func WithRedactor(logger *slog.Logger, r *Redactor) *slog.Logger {
 	}
 	return slog.New(&redactingHandler{base: logger.Handler(), r: r})
 }
+
+// ContextRedactor returns the scrub that log lines on ctx get, for text that is
+// written somewhere other than the log. It applies every redactor stacked on the
+// context's logger, in the order a log line meets them. A context whose logger
+// has none gets NewRedactor(""), so the token-shape scrub always runs.
+func ContextRedactor(ctx context.Context) func(string) string {
+	var chain []*Redactor
+	h, ok := FromContext(ctx).Handler().(*redactingHandler)
+	for ok {
+		chain = append(chain, h.r)
+		h, ok = h.base.(*redactingHandler)
+	}
+	if len(chain) == 0 {
+		chain = []*Redactor{NewRedactor("")}
+	}
+	return func(s string) string {
+		for _, r := range chain {
+			s = r.Redact(s)
+		}
+		return s
+	}
+}

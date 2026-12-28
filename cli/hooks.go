@@ -139,6 +139,10 @@ type ModelInvocation struct {
 	// not covered, and it is not a hash of the wire body. It holds no text, but
 	// it can confirm a guess at the prompt.
 	PromptSHA256 string
+	// PromptBytes is the size in bytes of the text PromptSHA256 covers: Prompt,
+	// message content, tool call arguments and multimodal parts, with an image
+	// counted as its URL or data URI. It is not the size of the wire body.
+	PromptBytes int
 	// Response is the assistant's content for this call. It is empty when the
 	// provider returned only tool calls (an assistant turn with content:null),
 	// and when the invocation failed before producing content.
@@ -428,6 +432,7 @@ func (a observerAdapter) OnModelInvocation(ctx context.Context, in hookobs.Invoc
 		Prompt:           in.Prompt,
 		MessagesOffset:   in.MessagesOffset,
 		PromptSHA256:     in.PromptSHA256,
+		PromptBytes:      in.PromptBytes,
 		Response:         in.Response,
 		ResponseFormat:   in.ResponseFormat,
 		Thinking:         in.Thinking,
