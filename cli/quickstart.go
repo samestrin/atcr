@@ -190,7 +190,15 @@ func localRegistryYAML(preset string) string {
 	b.WriteString("    base_url: http://localhost:11434/v1\n")
 	b.WriteString("    api_key_env: OLLAMA_API_KEY\n")
 	b.WriteString("agents:\n")
-	for _, a := range localPresets[preset] {
+	b.WriteString(localAgentsYAML(localPresets[preset]))
+	return b.String()
+}
+
+// localAgentsYAML is the body of the registry's `agents:` map, one entry per
+// agent. The thinking fields and response_format are written only when set.
+func localAgentsYAML(agents []localAgent) string {
+	var b strings.Builder
+	for _, a := range agents {
 		fmt.Fprintf(&b, "  %s:\n", a.name)
 		fmt.Fprintf(&b, "    persona: %s\n", a.name)
 		b.WriteString("    provider: local\n")
