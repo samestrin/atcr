@@ -5,6 +5,8 @@ import (
 	"io"
 	"time"
 
+	"github.com/spf13/cobra"
+
 	"github.com/samestrin/atcr/internal/calllog"
 	"github.com/samestrin/atcr/internal/fanout"
 	"github.com/samestrin/atcr/internal/hookobs"
@@ -574,6 +576,20 @@ func adaptToolCalls(calls []hookobs.ToolCall) []ModelToolCall {
 	return out
 }
 
+// callLogKey is the context key for the process's call log, which withHooks sets
+// and executeRoot reads.
+type callLogKey struct{}
+
+// executeRoot runs the command, then reports the size of each full call log it
+// wrote. Only then is a log at its final size, and runMain prints the command's
+// error after this, so the error stays the last line on stderr.
+func executeRoot(ctx context.Context, root *cobra.Command) (*cobra.Command, error) {
+	cmd, err := root.ExecuteContextC(ctx)
+	w, _ := ctx.Value(callLogKey{}).(*calllog.Writer)
+	w.ReportSizes() // nil-safe: runMain can be called without withHooks
+	return cmd, err
+}
+
 // withHooks attaches hooks to ctx so every client-construction site can find
 // them. Unexported: registration is via Main and MainWithHooks, not by
 // hand-building a context, which keeps the public surface to those two.
@@ -587,6 +603,7 @@ func adaptToolCalls(calls []hookobs.ToolCall) []ModelToolCall {
 // ReviewComplete would then call through to a nil observer.
 func withHooks(ctx context.Context, hooks Hooks, stderr io.Writer) context.Context {
 	tee := callLogTee{log: calllog.New(calllog.ModeMeta, stderr)}
+	ctx = context.WithValue(ctx, callLogKey{}, tee.log)
 	if hooks.ModelInvocation != nil {
 		tee.wrapper = observerAdapter{observer: hooks.ModelInvocation}
 	}

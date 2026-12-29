@@ -147,7 +147,7 @@ func runMain(ctx context.Context, stdout, stderr io.Writer) int {
 	out := &payloadWriter{w: stdout}
 	root.SetOut(out)
 	root.SetErr(stderr)
-	cmd, err := root.ExecuteContextC(ctx)
+	cmd, err := executeRoot(ctx, root)
 	// Best-effort drain before exit: the passive ping and the quality signal
 	// share this one process client (injected into every subcommand's context
 	// by the root PersistentPreRunE), and their sends are fire-and-forget
