@@ -494,3 +494,95 @@ func TestWriter_FailureWithNoStderr(t *testing.T) {
 		New(ModeMeta, nil).OnModelInvocation(context.Background(), planted(filepath.Join(t.TempDir(), "gone")))
 	})
 }
+
+// --- size notice ------------------------------------------------------------
+
+// TestWriter_ReportSizes: a full run gets one line, however many calls it made,
+// and it gives the size of the finished file. No other mode gets one, even in a
+// folder that holds an earlier full log.
+func TestWriter_ReportSizes(t *testing.T) {
+	for _, tc := range []struct {
+		writer, run Mode
+		want        bool
+	}{
+		{ModeFull, ModeFull, true},
+		{ModeMeta, ModeFull, true},
+		{ModeMeta, ModeMeta, false},
+		{ModeFull, ModeMeta, false},
+		{ModeFull, ModeOff, false},
+	} {
+		t.Run(string(tc.writer)+" writer, "+string(tc.run)+" run", func(t *testing.T) {
+			dir := t.TempDir()
+			write(t, ModeFull, planted(dir))
+			var stderr bytes.Buffer
+			w := New(tc.writer, &stderr)
+			ctx := WithMode(context.Background(), tc.run)
+
+			var wg sync.WaitGroup
+			for range 10 {
+				wg.Go(func() { w.OnModelInvocation(ctx, planted(dir)) })
+			}
+			wg.Wait()
+			assert.Empty(t, stderr.String(), "the size is not known until the run ends")
+			w.ReportSizes()
+			w.ReportSizes()
+
+			if !tc.want {
+				assert.Empty(t, stderr.String())
+				return
+			}
+			assert.Equal(t, 1, strings.Count(stderr.String(), "\n"))
+			assert.Contains(t, stderr.String(), filepath.Join(dir, FileName)+" is "+sizeText(int64(len(readFile(t, dir)))))
+		})
+	}
+}
+
+// TestWriter_ReportSizesNamesEachLog: a Writer can serve several reviews.
+func TestWriter_ReportSizesNamesEachLog(t *testing.T) {
+	root := t.TempDir()
+	var stderr bytes.Buffer
+	w := New(ModeFull, &stderr)
+	for _, name := range []string{"b", "a", "b"} {
+		dir := filepath.Join(root, name)
+		require.NoError(t, os.MkdirAll(dir, 0o700))
+		w.OnModelInvocation(context.Background(), planted(dir))
+	}
+	w.ReportSizes()
+
+	lines := strings.Split(strings.TrimSpace(stderr.String()), "\n")
+	require.Len(t, lines, 2)
+	assert.Contains(t, lines[0], filepath.Join(root, "a", FileName))
+	assert.Contains(t, lines[1], filepath.Join(root, "b", FileName))
+}
+
+// TestWriter_ReportSizesWithNoLog: nothing is said about a log that was never
+// written or is gone, and a Writer with nowhere to say it does not panic.
+func TestWriter_ReportSizesWithNoLog(t *testing.T) {
+	var stderr bytes.Buffer
+	w := New(ModeFull, &stderr)
+	w.OnModelInvocation(context.Background(), planted(filepath.Join(t.TempDir(), "never")))
+	stderr.Reset() // the failure's own warning
+	removed := t.TempDir()
+	w.OnModelInvocation(context.Background(), planted(removed))
+	require.NoError(t, os.Remove(filepath.Join(removed, FileName)))
+	w.ReportSizes()
+	assert.Empty(t, stderr.String())
+
+	quiet := New(ModeFull, nil)
+	quiet.OnModelInvocation(context.Background(), planted(t.TempDir()))
+	assert.NotPanics(t, quiet.ReportSizes)
+	assert.NotPanics(t, (*Writer)(nil).ReportSizes)
+}
+
+func TestSizeText(t *testing.T) {
+	for n, want := range map[int64]string{
+		0:             "0 bytes",
+		1023:          "1023 bytes",
+		1024:          "1.0 KiB",
+		1536:          "1.5 KiB",
+		1 << 20:       "1.0 MiB",
+		5<<30 + 1<<29: "5632.0 MiB",
+	} {
+		assert.Equal(t, want, sizeText(n))
+	}
+}

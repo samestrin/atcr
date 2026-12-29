@@ -12,9 +12,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sync"
 	"time"
 	"unicode/utf8"
@@ -152,6 +154,8 @@ type Writer struct {
 	// off holds the review folders whose log has failed. It is per folder, not
 	// one flag, because `atcr serve` shares a Writer between reviews.
 	off map[string]bool
+	// full holds the review folders that got a ModeFull record, for ReportSizes.
+	full map[string]bool
 }
 
 var _ hookobs.Observer = (*Writer)(nil)
@@ -159,7 +163,7 @@ var _ hookobs.Observer = (*Writer)(nil)
 // New returns a Writer for a mode from ParseMode; any other mode writes nothing.
 // WithMode overrides it for one run.
 func New(mode Mode, stderr io.Writer) *Writer {
-	return &Writer{mode: mode, stderr: stderr, open: openLog, off: map[string]bool{}}
+	return &Writer{mode: mode, stderr: stderr, open: openLog, off: map[string]bool{}, full: map[string]bool{}}
 }
 
 // OnModelInvocation implements hookobs.Observer. It ignores ctx's cancellation:
@@ -200,7 +204,47 @@ func (w *Writer) OnModelInvocation(ctx context.Context, mi hookobs.Invocation) {
 		if w.stderr != nil {
 			_, _ = fmt.Fprintf(w.stderr, "atcr: call log off for this run: %s\n", redact(err.Error()))
 		}
+		return
 	}
+	if mode == ModeFull {
+		w.full[dir] = true
+	}
+}
+
+// ReportSizes prints one line on stderr for each log that got a ModeFull record
+// since the last report, giving the size of the whole file. Call it when the run
+// has ended: nothing deletes a review folder, and a full log is the part of one
+// that grows large.
+func (w *Writer) ReportSizes() {
+	if w == nil {
+		return
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	dirs := slices.Sorted(maps.Keys(w.full))
+	clear(w.full)
+	if w.stderr == nil {
+		return
+	}
+	for _, dir := range dirs {
+		path := filepath.Join(dir, FileName)
+		info, err := os.Lstat(path)
+		if err != nil {
+			continue
+		}
+		_, _ = fmt.Fprintf(w.stderr, "atcr: call log %s is %s; it holds prompts and code, and is kept until you delete it\n", path, sizeText(info.Size()))
+	}
+}
+
+// sizeText renders a file size for a person.
+func sizeText(n int64) string {
+	switch {
+	case n < 1<<10:
+		return fmt.Sprintf("%d bytes", n)
+	case n < 1<<20:
+		return fmt.Sprintf("%.1f KiB", float64(n)/(1<<10))
+	}
+	return fmt.Sprintf("%.1f MiB", float64(n)/(1<<20))
 }
 
 // append makes the record's one write. The file is opened per record rather

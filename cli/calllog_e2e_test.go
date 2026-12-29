@@ -1,11 +1,15 @@
 package cli
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
@@ -190,4 +194,35 @@ func TestCallLogE2E_ChainedReviewOff(t *testing.T) {
 		require.NotEqual(t, calllog.FileName, filepath.Base(path))
 		return err
 	}))
+}
+
+// TestCallLogE2E_SizeNotice drives Main itself, because the line is printed when
+// the process ends: one for a chained full run, with the file's final size, and
+// none for a default run.
+func TestCallLogE2E_SizeNotice(t *testing.T) {
+	for _, mode := range []calllog.Mode{calllog.ModeFull, calllog.ModeMeta} {
+		t.Run(string(mode), func(t *testing.T) {
+			srv := newChainProvider(t)
+			srv.configureChain(t, "")
+			savedArgs := os.Args
+			t.Cleanup(func() { os.Args = savedArgs })
+			os.Args = []string{"atcr", "review", "--base", "HEAD^", "--verify", "--debate", "--log-calls=" + string(mode)}
+
+			var stdout, stderr bytes.Buffer
+			require.Equal(t, 0, Main(context.Background(), &stdout, &stderr), stderr.String())
+			require.NotContains(t, stdout.String(), calllog.FileName)
+
+			if mode == calllog.ModeMeta {
+				require.NotContains(t, stderr.String(), calllog.FileName)
+				return
+			}
+			logs, err := filepath.Glob(filepath.Join(fanout.ReviewsRoot("."), "*", calllog.FileName))
+			require.NoError(t, err)
+			require.Len(t, logs, 1)
+			info, err := os.Stat(logs[0])
+			require.NoError(t, err)
+			require.Equal(t, 1, strings.Count(stderr.String(), calllog.FileName), stderr.String())
+			require.Contains(t, stderr.String(), fmt.Sprintf("%s is %.1f KiB", logs[0], float64(info.Size())/1024))
+		})
+	}
 }

@@ -1,0 +1,1 @@
+- A run that writes a `full` call log now ends with one line on stderr giving the path and size of its `calls.jsonl`. `atcr` never deletes that file, and it holds prompts and code. `meta` and `off` runs print nothing. (epic 186.2)
