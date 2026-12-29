@@ -195,18 +195,11 @@ var personasSubmitContinuation = func(cmd *cobra.Command, name string) error {
 	if axiFromContext(cmd.Context()) {
 		return writeAXIResult(cmd.OutOrStdout(), axiResult{
 			Summary: []toon.Field{{Key: "name", Value: name}, {Key: "pr_url", Value: url}},
-			Help:    renderSuggestions(suggestPersonasSubmit, personasAXIInvocation(cmd)),
+			Help:    renderSuggestions(suggestPersonasSubmit, axiInvocation(cmd)),
 		})
 	}
 	_, _ = fmt.Fprintln(cmd.OutOrStdout(), url)
 	return nil
-}
-
-// personasAXIInvocation is what the personas help[] renderers know about the
-// run. No personas step carries a flag; the invocation keeps the call sites
-// uniform with the other AXI surfaces.
-func personasAXIInvocation(cmd *cobra.Command) invocation {
-	return invocation{Flags: invocationFlags(cmd)}
 }
 
 // writePersonaReceipt is a write command's agent-path receipt: the persona
@@ -214,7 +207,7 @@ func personasAXIInvocation(cmd *cobra.Command) invocation {
 func writePersonaReceipt(cmd *cobra.Command, key suggestionKey, name, status string) error {
 	return writeAXIResult(cmd.OutOrStdout(), axiResult{
 		Summary: []toon.Field{{Key: "name", Value: name}, {Key: "status", Value: status}},
-		Help:    renderSuggestions(key, personasAXIInvocation(cmd)),
+		Help:    renderSuggestions(key, axiInvocation(cmd)),
 	})
 }
 
@@ -294,7 +287,7 @@ func installBundle(cmd *cobra.Command, dir, bundleName string) error {
 			List:      true,
 			Items:     items,
 			EmptyHelp: personasSearchHelp,
-			Help:      renderSuggestions(suggestPersonasInstall, personasAXIInvocation(cmd)),
+			Help:      renderSuggestions(suggestPersonasInstall, axiInvocation(cmd)),
 		}); err != nil {
 			return err
 		}
@@ -379,7 +372,7 @@ func renderPersonaListAXI(cmd *cobra.Command, metas []commpersonas.PersonaMeta) 
 		List:      true,
 		Items:     items,
 		EmptyHelp: personasEmptyRosterHelpLine,
-		Help:      renderSuggestions(suggestPersonasList, personasAXIInvocation(cmd)),
+		Help:      renderSuggestions(suggestPersonasList, axiInvocation(cmd)),
 	})
 }
 
@@ -732,7 +725,7 @@ func renderPersonaSearchAXI(cmd *cobra.Command, keyword, model, provider string,
 		List:      true,
 		Items:     projectAXIItems(items, cols),
 		EmptyHelp: personasSearchByModelHelp,
-		Help:      renderSuggestions(suggestPersonasSearch, personasAXIInvocation(cmd)),
+		Help:      renderSuggestions(suggestPersonasSearch, axiInvocation(cmd)),
 	})
 }
 
@@ -821,7 +814,7 @@ func writePersonaTestAXI(cmd *cobra.Command, name string, o commpersonas.Fixture
 			{Key: "passed", Value: o.Passed},
 			{Key: "total", Value: o.Total},
 		},
-		Help: renderSuggestions(suggestPersonasTest, personasAXIInvocation(cmd)),
+		Help: renderSuggestions(suggestPersonasTest, axiInvocation(cmd)),
 	}); err != nil {
 		return err
 	}
@@ -986,7 +979,7 @@ func runPersonaUpgrades(cmd *cobra.Command, dir string, names []string, dryRun b
 			List:      true,
 			Items:     projectAXIItems(items, cols),
 			EmptyHelp: personasSearchHelp,
-			Help:      renderSuggestions(suggestPersonasUpgrade, personasAXIInvocation(cmd)),
+			Help:      renderSuggestions(suggestPersonasUpgrade, axiInvocation(cmd)),
 		}); err != nil {
 			return err
 		}

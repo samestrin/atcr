@@ -165,7 +165,7 @@ func runDebtValidate(cmd *cobra.Command, _ []string) error {
 	}
 	out := cmd.OutOrStdout()
 	if axiFromContext(cmd.Context()) {
-		return renderDebtValidateAXI(out, doc, fields, renderSuggestions(suggestDebtValidate, debtAXIInvocation(cmd)))
+		return renderDebtValidateAXI(out, doc, fields, renderSuggestions(suggestDebtValidate, axiInvocation(cmd)))
 	}
 	return renderDebtDocJSON(out, doc)
 }

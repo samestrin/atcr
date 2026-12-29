@@ -405,3 +405,9 @@ func debtFilterMaxZeroStep(inv invocation) string {
 	}
 	return strings.Join(parts, " ")
 }
+
+// axiInvocation is what the AXI help[] renderers know about a run whose next
+// steps depend only on the flags the user set, not on a review's state.
+func axiInvocation(cmd *cobra.Command) invocation {
+	return invocation{Flags: invocationFlags(cmd)}
+}

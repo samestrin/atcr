@@ -75,7 +75,7 @@ func init() {
 // result with no rows the first step is the empty state's line, as diff-smell's
 // clean scan does: every maintenance key has at least one step.
 func writeDebtMaintResult(cmd *cobra.Command, key suggestionKey, r axiResult) error {
-	help := renderSuggestions(key, debtAXIInvocation(cmd))
+	help := renderSuggestions(key, axiInvocation(cmd))
 	if r.List && len(r.Items) == 0 {
 		r.EmptyHelp, help = help[0], help[1:]
 	}
