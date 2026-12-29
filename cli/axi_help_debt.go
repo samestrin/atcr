@@ -1,7 +1,5 @@
 package cli
 
-import "github.com/spf13/cobra"
-
 // The debt capture and locks help[] keys (epic 165.2 T5): debt list, debt add,
 // debt resolve, debt lock, debt unlock, debt locks and ignore. Registered from
 // init() through registerSuggestions so this group owns its keys in its own
@@ -76,11 +74,4 @@ func init() {
 		nextStep{Command: "debt resolve", Args: []string{idPlaceholder, "--status", "unreproducible", "--reason", "<reason>"}},
 		nextStep{Command: "debt filter"},
 	)
-}
-
-// debtAXIInvocation is what the debt help[] renderers know about the run. No
-// debt step carries a flag today (--store is not allowlisted); the invocation
-// keeps the renderer call sites uniform with the other AXI surfaces.
-func debtAXIInvocation(cmd *cobra.Command) invocation {
-	return invocation{Flags: invocationFlags(cmd)}
 }

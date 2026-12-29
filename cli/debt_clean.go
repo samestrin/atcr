@@ -134,7 +134,7 @@ func runDebtClean(cmd *cobra.Command, _ []string) error {
 
 	out := cmd.OutOrStdout()
 	if axiFromContext(cmd.Context()) {
-		return renderDebtCleanAXI(out, doc, cols, full, renderSuggestions(suggestDebtClean, debtAXIInvocation(cmd)))
+		return renderDebtCleanAXI(out, doc, cols, full, renderSuggestions(suggestDebtClean, axiInvocation(cmd)))
 	}
 	return renderDebtDocJSON(out, doc)
 }

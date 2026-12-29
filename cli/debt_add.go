@@ -303,7 +303,7 @@ func runDebtAdd(cmd *cobra.Command, _ []string) error {
 		}
 		return writeAXIResult(cmd.OutOrStdout(), axiResult{
 			Summary: summary,
-			Help:    renderSuggestions(suggestDebtAdd, debtAXIInvocation(cmd)),
+			Help:    renderSuggestions(suggestDebtAdd, axiInvocation(cmd)),
 		})
 	}
 	_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Added %s item %s to %s.\n", rec.Severity, rec.ID, dir)

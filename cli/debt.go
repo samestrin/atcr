@@ -562,7 +562,7 @@ func renderDebtListAXI(cmd *cobra.Command, w io.Writer, recs []localdebt.Record)
 		List:      true,
 		Items:     items,
 		EmptyHelp: "atcr review",
-		Help:      renderSuggestions(suggestDebtList, debtAXIInvocation(cmd)),
+		Help:      renderSuggestions(suggestDebtList, axiInvocation(cmd)),
 	})
 }
 

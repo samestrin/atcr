@@ -183,7 +183,7 @@ func runDebtFilter(cmd *cobra.Command, _ []string) error {
 	out := cmd.OutOrStdout()
 	if axiFromContext(cmd.Context()) {
 		// A cap that hid matched items leads help[] with the uncapped rerun.
-		inv := debtAXIInvocation(cmd)
+		inv := axiInvocation(cmd)
 		help := renderSuggestions(suggestDebtFilter, inv)
 		if capped {
 			help = append([]string{debtFilterMaxZeroStep(inv)}, help...)
