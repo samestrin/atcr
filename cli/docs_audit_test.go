@@ -3052,7 +3052,7 @@ var axiCitationPins = map[string]string{
 	"cli/setup.go:1016":                       "func setupAXIResult(rep setupReport) axiResult {",
 	"cli/setup_claude.go:29":                  "func (claudeSetupTarget) name() string { return \"claude\" }",
 	"cli/setup_codex.go:37":                   "func (codexSetupTarget) name() string { return \"codex\" }",
-	"cli/setup_opencode.go:97":                "func (openCodeSetupTarget) name() string { return \"opencode\" }",
+	"cli/setup_opencode.go:99":                "func (openCodeSetupTarget) name() string { return \"opencode\" }",
 	"cli/skill.go:45-52":                      "var skillHarnesses = map[string]skillHarness{",
 	"cli/status.go:114-129":                   "if len(st.Agents) > 0 {",
 	"cli/status.go:90-134":                    "func statusAXIPayload(st *fanout.ReviewStatus) toon.Object {",

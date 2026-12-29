@@ -113,7 +113,7 @@ func writeIgnoreAXI(cmd *cobra.Command, id, path, action string) error {
 			{Key: "rule_file", Value: path},
 			{Key: "action", Value: action},
 		},
-		Help: renderSuggestions(suggestIgnore, debtAXIInvocation(cmd)),
+		Help: renderSuggestions(suggestIgnore, axiInvocation(cmd)),
 	})
 }
 

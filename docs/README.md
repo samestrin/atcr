@@ -105,7 +105,7 @@ single source of truth the website build consumes, so it links every doc in
 - [Metrics](metrics.md) — the metrics atcr records.
 - [Telemetry](telemetry.md) — the opt-out usage ping and the `--sync-cloud` push,
   and the privacy model for both.
-- [Logging](logging.md) — log levels and output formats.
+- [Logging](logging.md) — log levels and output formats, plus the local call log (`calls.jsonl`): its three modes, what each stores, where it lives, and how to delete it.
 
 ## Decision records
 

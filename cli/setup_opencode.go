@@ -3,7 +3,9 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 )
@@ -136,8 +138,8 @@ func (t openCodeSetupTarget) plan(env *setupEnv) ([]setupChange, error) {
 }
 
 // uninstall removes the plugin when it carries the marker; a file without it
-// is the user's and stays. The plugins dir goes only if setup created it and
-// nothing else is in it.
+// is the user's, and is kept and listed as kept. The plugins dir goes only if
+// setup created it and nothing else is in it.
 func (t openCodeSetupTarget) uninstall(env *setupEnv) ([]setupChange, error) {
 	var out []setupChange
 	rel := filepath.FromSlash(openCodePluginRel)
@@ -145,12 +147,72 @@ func (t openCodeSetupTarget) uninstall(env *setupEnv) ([]setupChange, error) {
 	if err != nil {
 		return nil, err
 	}
-	if bytes.HasPrefix(existing, []byte(openCodePluginMarker)) {
-		out = append(out, setupChange{rel: rel, remove: true})
+	if existing != nil {
+		// The manifest has no hash for a plugin, so an owned removal is a keep.
+		marked := bytes.HasPrefix(existing, []byte(openCodePluginMarker))
+		out = append(out, setupChange{rel: rel, remove: true, owned: !marked})
 	}
 	skill, err := setupSkillRemovals(setupSkillRel(t.name(), t.agentDir(env.scope), env.scope))
 	if err != nil {
 		return nil, err
 	}
 	return append(out, skill...), nil
+}
+
+// openCodeDefaultTarget is the OpenCode target at ~/.config/opencode whatever
+// XDG_CONFIG_HOME says: where a setup run before XDG_CONFIG_HOME was set
+// installed. Only an uninstall plans it. The rest is openCodeSetupTarget's: the
+// plugin and the skill sit at the same place inside either dir.
+type openCodeDefaultTarget struct{ openCodeSetupTarget }
+
+func (openCodeDefaultTarget) agentDir(setupScope) string {
+	return filepath.FromSlash(strings.TrimPrefix(openCodeUserDir, "~/"))
+}
+
+// formerTarget is openCodeDefaultTarget when a user-level uninstall must look
+// there too: XDG_CONFIG_HOME moved the agent dir, and the default dir is
+// another directory that holds something at a path setup writes. Without that
+// check a ~/.config linked elsewhere, which setup refuses, would stop the
+// uninstall though atcr was never installed behind it.
+func (t openCodeSetupTarget) formerTarget(s setupScope) setupTarget {
+	former := openCodeDefaultTarget{}
+	dir, def := filepath.Join(s.root, t.agentDir(s)), filepath.Join(s.root, former.agentDir(s))
+	if s.project || dir == def {
+		return nil
+	}
+	if a, err := os.Stat(dir); err == nil {
+		if b, err := os.Stat(def); err == nil && os.SameFile(a, b) {
+			return nil
+		}
+	}
+	for _, rel := range []string{setupManifestName, openCodePluginRel, setupSkillRel(t.name(), t.agentDir(s), s)} {
+		if _, err := os.Stat(filepath.Join(def, filepath.FromSlash(rel))); !errors.Is(err, os.ErrNotExist) {
+			return former
+		}
+	}
+	return nil
+}
+
+// setupMover is a target whose user-level dir may have moved since an earlier
+// setup run. formerTarget is the target at the former dir, or nil when there
+// is nothing to look at there.
+type setupMover interface {
+	formerTarget(s setupScope) setupTarget
+}
+
+// planSetupTargetDirs is planSetupTarget, plus on uninstall the target's former
+// dir. Each dir is planned under its own manifest and the same guards, and both
+// before anything is removed, so a refusal at either changes neither.
+func planSetupTargetDirs(t setupTarget, scope setupScope, uninstall bool) ([]plannedSetupChange, error) {
+	changes, err := planSetupTarget(t, scope, uninstall)
+	m, ok := t.(setupMover)
+	if err != nil || !uninstall || !ok {
+		return changes, err
+	}
+	former := m.formerTarget(scope)
+	if former == nil {
+		return changes, nil
+	}
+	more, err := planSetupTarget(former, scope, uninstall)
+	return append(changes, more...), err
 }

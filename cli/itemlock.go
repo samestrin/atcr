@@ -156,7 +156,7 @@ func renderDebtLockActionAXI(cmd *cobra.Command, locks []localdebt.ItemLock, key
 		List:      true,
 		Items:     items,
 		EmptyHelp: "atcr debt locks",
-		Help:      renderSuggestions(key, debtAXIInvocation(cmd)),
+		Help:      renderSuggestions(key, axiInvocation(cmd)),
 	})
 }
 

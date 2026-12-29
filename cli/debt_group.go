@@ -137,7 +137,7 @@ func runDebtGroup(cmd *cobra.Command, _ []string) error {
 
 	out := cmd.OutOrStdout()
 	if axiFromContext(cmd.Context()) {
-		return renderDebtGroupAXI(out, doc, cols, full, renderSuggestions(suggestDebtGroup, debtAXIInvocation(cmd)))
+		return renderDebtGroupAXI(out, doc, cols, full, renderSuggestions(suggestDebtGroup, axiInvocation(cmd)))
 	}
 	return renderDebtDocJSON(out, doc)
 }

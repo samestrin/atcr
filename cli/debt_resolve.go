@@ -335,7 +335,7 @@ func renderResolveListAXI(cmd *cobra.Command, dir string, recs []localdebt.Recor
 		List:      true,
 		Items:     items,
 		EmptyHelp: "atcr review",
-		Help:      renderSuggestions(suggestDebtResolveList, debtAXIInvocation(cmd)),
+		Help:      renderSuggestions(suggestDebtResolveList, axiInvocation(cmd)),
 	})
 }
 
@@ -689,7 +689,7 @@ func writeDebtResolveMarkAXI(cmd *cobra.Command, id, status string, changed bool
 			{Key: "status", Value: status},
 			{Key: "changed", Value: changed},
 		},
-		Help: renderSuggestions(suggestDebtResolve, debtAXIInvocation(cmd)),
+		Help: renderSuggestions(suggestDebtResolve, axiInvocation(cmd)),
 	})
 }
 

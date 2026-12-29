@@ -179,7 +179,7 @@ func renderDebtLocksAXI(cmd *cobra.Command, rep debtLocksReport, cols []string) 
 		List:      true,
 		Items:     projectAXIItems(items, cols),
 		EmptyHelp: "atcr debt lock <id>",
-		Help:      renderSuggestions(suggestDebtLocks, debtAXIInvocation(cmd)),
+		Help:      renderSuggestions(suggestDebtLocks, axiInvocation(cmd)),
 	})
 }
 
