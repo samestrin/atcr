@@ -48,7 +48,9 @@ func newTraceCmd() *cobra.Command {
 	}
 	cmd.Flags().Bool("json", false, "emit the totals, agents, stages and checks as JSON")
 	cmd.Flags().Bool("axi", false, "emit the totals, agents, stages and checks as a token-dense TOON payload for agent consumption")
-	addDebtFieldsFlag(cmd, traceAgentFieldsDefault, debtFieldsScope{"stages", traceStageFieldsDefault}, debtFieldsScope{"checks", traceCheckFieldsDefault})
+	cmd.Flags().String("fields", "", "with axi output, the comma-separated agents columns to emit, in your order (default "+strings.Join(traceAgentFieldsDefault, ",")+
+		"); name the stages columns stages.<column> (default "+strings.Join(traceStageFieldsDefault, ",")+
+		") and the checks columns checks.<column> (default "+strings.Join(traceCheckFieldsDefault, ",")+"); "+report.FieldsAllKeyword+" restores every column")
 	// Registered and rejected for the reason status gives.
 	cmd.Flags().Bool("legacy-pipe", false, "not supported by this command; rejected")
 	_ = cmd.Flags().MarkHidden("legacy-pipe")
