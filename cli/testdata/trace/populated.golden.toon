@@ -1,0 +1,25 @@
+review_id: populated
+run_id: 2026-12-28_demo
+calls: 6
+prompt_tokens: 48000
+completion_tokens: 9622
+cost_usd: 0.3816
+total_duration_ms: 166500
+longest_duration_ms: 65500
+retried_calls: 1
+errored_calls: 1
+skipped_lines: 0
+agents[2]{agent,calls,prompt_tokens,completion_tokens}:
+  bruce,2,18000,8192
+  greta,4,30000,1430
+stages[4]{agent,stage,calls,total_duration_ms}:
+  bruce,review,1,65500
+  bruce,verify,1,30000
+  greta,review,2,54000
+  greta,verify,2,17000
+checks[4]{type,seqs,occurrences,wasted_prompt_tokens}:
+  truncated,"2",1,0
+  error,"4",1,0
+  retried,"3",1,0
+  duplicate,"5,6",2,2500
+help[4]: "atcr review --max-tokens <n>  # truncated: the answer reached its output cap; raise it here or as the agent's max_tokens","atcr doctor  # error: check each agent's provider, key and model","atcr review --max-parallel <n>  # retried: fewer calls at once, if the provider is rate limiting","atcr verify <id>  # duplicate: one agent was sent the same prompt again; without --reverify, verify skips findings that have a verdict"

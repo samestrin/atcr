@@ -125,6 +125,7 @@ Invoke the dispatcher as `/atcr <command> <flags>`. Every command maps 1:1 to an
 | `atcr setup` | Install the atcr skill and a session-start hook for your agent harnesses; the hook runs `atcr --axi` at session start: `atcr setup [--project] [--dry-run] [--uninstall]`. It writes into the user's agent settings, so run `--dry-run` first and show the user the file list before applying |
 | `atcr skill` | Install the atcr Agent Skill that ships inside this binary; `atcr skill export [--harness <name>] [--user] [--dest <path>] [--force]` writes the skill directory to your harness's skills location. If the destination exists and is not empty, the command exits 2 — surface its message and ask the user before re-running with `--force`, and report any stale-file warning it prints on stderr |
 | `atcr status` | Print a review's progress (counts, stage, per-persona rows) |
+| `atcr trace` | Total a review's logged model calls per agent and stage, and list the truncated, failed, retried and duplicate ones; it reads the review's `calls.jsonl` and calls no model |
 | `atcr trust` | Authorize project-defined providers (.atcr/registry.yaml) |
 | `atcr verify` | Run adversarial skeptics over reconciled findings |
 | `atcr version` | Print the atcr version |

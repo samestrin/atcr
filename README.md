@@ -233,6 +233,7 @@ Explicit AXI spelling on:
 - `atcr verify --axi`
 - `atcr debate --axi`
 - `atcr status --axi`
+- `atcr trace --axi`
 - `atcr debt clean --axi`
 - `atcr debt filter --axi`
 - `atcr debt group --axi`
@@ -336,7 +337,7 @@ atcr assists code review; it does not prove code correct, replace tests or human
 7. **Exception 7 — principle 6, justified:** AXI retains atcr's additional exit 3 for sync-cloud authentication failure instead of collapsing every non-usage failure into exit 1 because CI already uses that narrower branch (`cli/main.go:248-276`, `TestAXIExitParity_AuthErrorExitsThree`).
 14. **Exception 14 — principle 6, justified:** human-only `debt add` and `quickstart` retain optional TTY wizards, while the AXI surfaces do not prompt: quickstart in AXI mode never prompts even with a terminal on stdin, and piped it prints a TOON receipt with the `export` hint in `help[]`; neither wizard prompts off a TTY: debt add provides a complete flag route that fails immediately for missing values, and quickstart's human path skips its API-key prompt and prints the `export` hint when stdin is not a terminal (`--preset` asks nothing at all) (`cli/debt_add.go:106-138`, `cli/debt_add.go:210-269`, `cli/quickstart.go:507-511`, `cli/quickstart.go:513-518`, `TestDebtAdd_MissingRequiredNonTTYIsUsageError`, `TestQuickstart_StdinNotTTY_SkipsKeyPrompt`, `TestSetupAXI_QuickstartTerminalStdinStillNoPrompt`).
 16. **Exception 16 — principle 7, justified:** `atcr setup` installs no session-end hook, because atcr keeps no session state to capture: a review writes its own artifacts into its review directory and `.atcr/latest`, which the session-start home view already reads, so a transcript or touched-file capture would add nothing the next session's home view uses (`cli/setup.go:39`, `cli/home.go:52-85`).
-17. **Exception 17 — principle 10, justified:** cobra's generated `completion` command, its four shell subcommands and `help` print cobra's own help with no usage examples, because they are cobra's built-in generators rather than atcr commands and are already written TOON coverage exceptions; every other visible command carries two or three examples (`cli/help_examples.go:23`, `cli/help_examples.go:323`, `TestHelpExamples_EveryVisibleCommand`).
+17. **Exception 17 — principle 10, justified:** cobra's generated `completion` command, its four shell subcommands and `help` print cobra's own help with no usage examples, because they are cobra's built-in generators rather than atcr commands and are already written TOON coverage exceptions; every other visible command carries two or three examples (`cli/help_examples.go:23`, `cli/help_examples.go:328`, `TestHelpExamples_EveryVisibleCommand`).
 
 ## Keeping personas current
 

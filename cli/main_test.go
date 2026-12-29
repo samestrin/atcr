@@ -46,12 +46,12 @@ func TestRootCmd_HelpListsAllSubcommands(t *testing.T) {
 	out, err := execute(t, "--help")
 	require.NoError(t, err)
 
-	for _, sub := range []string{"review", "reconcile", "verify", "debate", "report", "github", "range", "status", "init", "serve", "doctor", "trust", "scorecard", "leaderboard", "personas"} {
+	for _, sub := range []string{"review", "reconcile", "verify", "debate", "report", "github", "range", "status", "trace", "init", "serve", "doctor", "trust", "scorecard", "leaderboard", "personas"} {
 		assert.Contains(t, out, sub, "help output must list subcommand %q", sub)
 	}
 }
 
-func TestRootCmd_HasExactlyThirtySubcommands(t *testing.T) {
+func TestRootCmd_HasExactlyThirtyOneSubcommands(t *testing.T) {
 	// The twenty-two prior commands plus `config`, the project-config mutation
 	// namespace (Sprint 28.0), plus `quality-report`, the maintainer-facing
 	// community prompt quality signal (Sprint 30.0), plus `skill`, which installs
@@ -60,7 +60,8 @@ func TestRootCmd_HasExactlyThirtySubcommands(t *testing.T) {
 	// local false-positive feedback loop (Epic 40.0), plus `webhook`, the
 	// Slack-triggered review daemon (Epic 49.0), plus `dedupe`, the reviewer
 	// stream merge that replaces llm-support td-dedupe (Epic 110), plus `setup`,
-	// the agent-harness session integration (Epic 165.1).
+	// the agent-harness session integration (Epic 165.1), plus `trace`, the
+	// summary of a review's call log (Epic 186.2).
 	root := NewRootCmd()
 	names := map[string]bool{}
 	for _, c := range root.Commands() {
@@ -70,8 +71,8 @@ func TestRootCmd_HasExactlyThirtySubcommands(t *testing.T) {
 		assert.False(t, names[c.Name()], "subcommand %q is registered more than once", c.Name())
 		names[c.Name()] = true
 	}
-	assert.Len(t, names, 30)
-	for _, sub := range []string{"review", "reconcile", "dedupe", "verify", "diff-smell", "debate", "report", "quality-report", "github", "range", "status", "init", "quickstart", "serve", "webhook", "doctor", "trust", "scorecard", "leaderboard", "benchmark", "personas", "models", "debt", "ignore", "history", "audit-report", "version", "config", "skill", "setup"} {
+	assert.Len(t, names, 31)
+	for _, sub := range []string{"review", "reconcile", "dedupe", "verify", "diff-smell", "debate", "report", "quality-report", "github", "range", "status", "init", "quickstart", "serve", "webhook", "doctor", "trust", "scorecard", "leaderboard", "benchmark", "personas", "models", "debt", "ignore", "history", "audit-report", "version", "config", "skill", "setup", "trace"} {
 		assert.True(t, names[sub], "subcommand %q must be registered", sub)
 	}
 }

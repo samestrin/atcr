@@ -1,0 +1,41 @@
+{
+  "review_id": "partial",
+  "run_id": "2026-12-28_demo",
+  "calls": 1,
+  "prompt_tokens": 18000,
+  "completion_tokens": 900,
+  "cost_usd": 0.0204,
+  "total_duration_ms": 42000,
+  "longest_duration_ms": 42000,
+  "retried_calls": 0,
+  "errored_calls": 0,
+  "skipped_lines": 1,
+  "agents": [
+    {
+      "agent": "greta",
+      "calls": 1,
+      "prompt_tokens": 18000,
+      "completion_tokens": 900,
+      "cost_usd": 0.0204,
+      "total_duration_ms": 42000,
+      "longest_duration_ms": 42000,
+      "retried_calls": 0,
+      "errored_calls": 0
+    }
+  ],
+  "stages": [
+    {
+      "agent": "greta",
+      "stage": "review",
+      "calls": 1,
+      "prompt_tokens": 18000,
+      "completion_tokens": 900,
+      "cost_usd": 0.0204,
+      "total_duration_ms": 42000,
+      "longest_duration_ms": 42000,
+      "retried_calls": 0,
+      "errored_calls": 0
+    }
+  ],
+  "checks": []
+}

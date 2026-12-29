@@ -1,0 +1,16 @@
+{
+  "review_id": "missing",
+  "run_id": "",
+  "calls": 0,
+  "prompt_tokens": 0,
+  "completion_tokens": 0,
+  "cost_usd": 0,
+  "total_duration_ms": 0,
+  "longest_duration_ms": 0,
+  "retried_calls": 0,
+  "errored_calls": 0,
+  "skipped_lines": 0,
+  "agents": [],
+  "stages": [],
+  "checks": []
+}
