@@ -937,6 +937,71 @@ func TestHandleReview_StampsAuditIdentity(t *testing.T) {
 	assert.NotEmpty(t, got.AgentName, "the fan-out engine must still attach the persona")
 }
 
+// overlapCompleter records the audit identity of every call and holds each one
+// until two distinct reviews have a call in flight, so the reviews are proven
+// to overlap rather than run one after the other.
+type overlapCompleter struct {
+	overlapped chan struct{}
+	mu         sync.Mutex
+	dirs       map[string][]string // RunID -> ReviewDir of each call
+}
+
+func (c *overlapCompleter) Complete(ctx context.Context, _ llmclient.Invocation) (string, error) {
+	call := hookobs.CallFrom(ctx)
+	c.mu.Lock()
+	_, known := c.dirs[call.RunID]
+	c.dirs[call.RunID] = append(c.dirs[call.RunID], call.ReviewDir)
+	if !known && len(c.dirs) == 2 {
+		close(c.overlapped)
+	}
+	c.mu.Unlock()
+
+	select {
+	case <-c.overlapped:
+		return validFindings, nil
+	case <-ctx.Done():
+		return "", ctx.Err()
+	case <-time.After(5 * time.Second):
+		return "", errors.New("the two reviews never overlapped")
+	}
+}
+
+// TestHandleReview_ConcurrentReviewsCarryOwnReviewDir: two reviews in flight in
+// one `atcr serve` process each stamp their own folder on their model calls, so
+// a per-review record of those calls never lands in the other review's folder.
+func TestHandleReview_ConcurrentReviewsCarryOwnReviewDir(t *testing.T) {
+	t.Setenv("ATCR_TEST_KEY", "secret")
+	root, base, head := gitRepo(t)
+	writeReviewConfig(t, root)
+
+	rec := &overlapCompleter{overlapped: make(chan struct{}), dirs: map[string][]string{}}
+	_, eng, err := buildServer(root, rec, nil)
+	require.NoError(t, err)
+	t.Cleanup(eng.bg.Wait)
+
+	paths := map[string]string{} // review id -> review folder
+	for _, id := range []string{"review-one", "review-two"} {
+		_, res, err := eng.handleReview(context.Background(), nil, ReviewArgs{Base: base, Head: head, ID: id})
+		require.NoError(t, err)
+		paths[res.ReviewID] = res.ReviewPath
+	}
+	require.Len(t, paths, 2)
+	eng.bg.Wait()
+
+	select {
+	case <-rec.overlapped:
+	default:
+		t.Fatal("the two reviews never had calls in flight at the same time")
+	}
+	require.Len(t, rec.dirs, 2, "every call must belong to one of the two reviews")
+	for id, path := range paths {
+		require.NotEmpty(t, rec.dirs[id], "review %s made no model call", id)
+		for _, dir := range rec.dirs[id] {
+			assert.Equal(t, path, dir, "a call of review %s must carry that review's folder", id)
+		}
+	}
+}
+
 // --- Configurable consensus filter (epic 35.9.1) ---------------------------
 
 // consensusPanelFixture writes a review whose three distinct reviewers each
