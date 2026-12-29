@@ -341,7 +341,7 @@ func liveModels(o quickstartOpts, m *quickstart.Manifest) *quickstart.Manifest {
 		ids, missing, err := quickstart.SelectFamilies(body, m.Families)
 		switch {
 		case err != nil:
-			reason = "live lookup failed: bad /models response"
+			reason = "live lookup failed: bad /models response: " + strings.TrimPrefix(err.Error(), "parsing /models response: ")
 		case len(missing) > 0:
 			reason = fmt.Sprintf("live lookup failed: no %s model on /models", strings.Join(missing, ", "))
 		case len(ids) == 0:
