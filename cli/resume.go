@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/samestrin/atcr/internal/calllog"
 	"github.com/samestrin/atcr/internal/fanout"
 	"github.com/samestrin/atcr/internal/gitrange"
 	"github.com/samestrin/atcr/internal/history"
@@ -203,6 +204,11 @@ func runResume(cmd *cobra.Command, anchor string) error {
 	if err != nil {
 		return usageError(err)
 	}
+	logMode, err := logCallsMode(cmd, cfg.Project.LogCalls)
+	if err != nil {
+		return err
+	}
+	ctx = calllog.WithMode(ctx, logMode)
 	if banner := cfg.Registry.ProjectProviderBanner(); banner != "" {
 		_, _ = fmt.Fprintln(cmd.ErrOrStderr(), banner)
 	}

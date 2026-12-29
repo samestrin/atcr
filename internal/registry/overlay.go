@@ -39,6 +39,7 @@ var sharedSettingsKeys = []string{
 	"review_strategy",
 	"on_overflow",
 	"secret_guard",
+	"log_calls",
 	"timeout_secs",
 	"payload_byte_budget",
 	"max_parallel",

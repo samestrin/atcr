@@ -108,6 +108,10 @@ type ProjectConfig struct {
 	// applied to each review prompt before dispatch: off, warn, redact (default),
 	// or block. Empty inherits the registry tier or the embedded default.
 	SecretGuard string `yaml:"secret_guard,omitempty"`
+	// LogCalls selects what a review or resume writes to the local call log,
+	// calls.jsonl: off, meta (default), or full. Empty is the default, and
+	// --log-calls overrides it for one run.
+	LogCalls    string `yaml:"log_calls,omitempty"`
 	TimeoutSecs *int   `yaml:"timeout_secs,omitempty"`
 	// PayloadByteBudget is a pointer so an explicit 0 (unlimited) survives
 	// default application.
@@ -388,6 +392,11 @@ func LoadProjectConfig(path string) (*ProjectConfig, error) {
 	}
 	if !secretGuardValid(cfg.SecretGuard) {
 		return nil, fmt.Errorf("%s: invalid secret_guard '%s': must be one of %s", base, strings.TrimSpace(cfg.SecretGuard), secretGuardAllowed)
+	}
+	switch cfg.LogCalls {
+	case "", "off", "meta", "full": // the values calllog.ParseMode takes
+	default:
+		return nil, fmt.Errorf("%s: invalid log_calls '%s': must be one of off, meta, full", base, cfg.LogCalls)
 	}
 	if err := cfg.Sandbox.Validate(); err != nil {
 		return nil, fmt.Errorf("%s: %w", base, err)

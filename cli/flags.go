@@ -11,6 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/samestrin/atcr/internal/calllog"
 	"github.com/samestrin/atcr/internal/validation"
 )
 
@@ -355,4 +356,29 @@ func formatWithJSON(cmd *cobra.Command) (string, error) {
 		return "", usageError(fmt.Errorf("--json cannot be combined with --format %s: --json is shorthand for --format json", format))
 	}
 	return "json", nil
+}
+
+// addLogCallsFlag declares --log-calls on a command that calls a model in a
+// review folder.
+func addLogCallsFlag(cmd *cobra.Command) {
+	cmd.Flags().String("log-calls", "", "what to write to calls.jsonl, the local log of model calls in the review folder: off (no file), meta (sizes, tokens, timing and a prompt digest, but no prompt or response text) or full (adds the redacted, size-capped prompt, messages and response) (default: log_calls from config, else meta)")
+}
+
+// logCallsMode resolves the call log's mode: --log-calls when given, else
+// configured (the project's log_calls), else meta. An empty flag value is
+// refused rather than read as the default, so a script whose variable is unset
+// does not get a log it meant to turn off.
+func logCallsMode(cmd *cobra.Command, configured string) (calllog.Mode, error) {
+	source, value := "log_calls", configured
+	if cmd.Flags().Changed("log-calls") {
+		source = "--log-calls"
+		if value, _ = cmd.Flags().GetString("log-calls"); value == "" {
+			return "", usageError(errors.New("--log-calls: want off, meta or full, got an empty value"))
+		}
+	}
+	mode, err := calllog.ParseMode(value)
+	if err != nil {
+		return "", usageError(fmt.Errorf("%s: %w", source, err))
+	}
+	return mode, nil
 }
