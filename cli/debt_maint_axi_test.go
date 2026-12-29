@@ -197,21 +197,16 @@ func TestDebtSyncOutcomesAXI_ResultFields(t *testing.T) {
 	assert.Equal(t, []string{"atcr debt sync-outcomes --report"}, helpLines(t, m))
 }
 
-// TestDebtSyncOutcomesAXI_DetailIndependentOfHumanPrefix: the AXI detail is
-// formatted from the recorded row's data, so rewording the human line's prefix
-// leaves it unchanged.
-func TestDebtSyncOutcomesAXI_DetailIndependentOfHumanPrefix(t *testing.T) {
+// TestDebtSyncOutcomesAXI_DetailOmitsHumanPrefix: a recorded row's human line
+// leads with "  recorded "; the AXI detail is the same text without that prefix.
+func TestDebtSyncOutcomesAXI_DetailOmitsHumanPrefix(t *testing.T) {
 	isolate(t)
 	clearOutputModeEnv(t)
-	prev := syncRecordedHumanPrefix
-	t.Cleanup(func() { syncRecordedHumanPrefix = prev })
-	syncRecordedHumanPrefix = "  wrote "
-
 	rec := openRec("2026-10-01T00:00:00Z", "LOW", "a.go", 1, "fixed one")
 	td := writeTD(t, tdTable([2]string{"[x]", "fixed it debt:" + rec.ID}))
 	human, err := runDebt(t, "sync-outcomes", "--store", writeDebtStore(t, rec), "--td", td)
 	require.NoError(t, err)
-	assert.Contains(t, human, "\n  wrote debt:"+rec.ID+" resolved (line 13)\n")
+	assert.Contains(t, human, "\n  recorded debt:"+rec.ID+" resolved (line 13)\n")
 
 	m, _ := debtMaintAXI(t, "sync-outcomes", "--store", writeDebtStore(t, rec), "--td", td)
 	rows := axiItems(t, m)
