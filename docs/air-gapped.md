@@ -119,6 +119,20 @@ Two surfaces fetch by design and are never part of a review run:
   the dataset from GitHub. Running the vendored suites under `benchmarks/`
   with `atcr benchmark run` is fully offline apart from the provider calls.
 
+### 8. The call log and `atcr trace` (no egress)
+
+Two surfaces are worth naming because they touch review data but leave nothing:
+
+- The local call log (`calls.jsonl`, one JSON line per model call) is written
+  into the review's folder by the stock binary. The writer has no network code,
+  and the file is never sent anywhere. In its default `meta` mode it stores no
+  prompt, response or code text; a `full` log does hold code, locally. See
+  [logging.md](logging.md#the-call-log-callsjsonl) for the three modes and how
+  to delete the file.
+- `atcr trace [review-id]` totals a review's call log per agent and stage. It
+  reads `calls.jsonl` and nothing else and makes no network call, so it works
+  on a sealed network.
+
 ## A known-offline setup
 
 From a fresh machine with a local Ollama server:
@@ -167,6 +181,8 @@ To confirm a configuration makes no external calls, run a review on a machine
 
 - [Telemetry](telemetry.md) — the full privacy model for the usage ping, the
   quality signal, and `--sync-cloud`.
+- [Logging](logging.md) — the stderr log and the local call log (`calls.jsonl`),
+  its three modes, and `atcr trace`.
 - [Installing Community Personas](personas-install.md) — the local personas
   (`gerald`, `orson`, `liam`) and the offline install paths.
 - [Providers](providers.md) — provider `base_url` configuration, including
