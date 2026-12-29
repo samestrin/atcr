@@ -88,6 +88,45 @@ func TestDebtRecluster_SaysOnStderrWhenAConversionIsUnfinished(t *testing.T) {
 	assert.Contains(t, errOut, "atcr debt convert")
 }
 
+// Row ae16dee8: the other commands sharing collectDebtIDRecords print the note
+// once, on stderr, for a conversion that stays unfinished, and still do their work.
+func TestCollectDebtIDRecords_CommandsSayOnStderrWhenAConversionIsUnfinished(t *testing.T) {
+	id := debtSampleRecords()[0].ID
+	requireNoteOnce := func(t *testing.T, out, errOut string) {
+		t.Helper()
+		assert.NotContains(t, out, unfinishedConversionNote, "stdout carries no diagnostic")
+		assert.Equal(t, 1, strings.Count(errOut, unfinishedConversionNote), "the note is on stderr once:\n%s", errOut)
+		assert.Contains(t, errOut, "atcr debt convert")
+	}
+
+	t.Run("resolve", func(t *testing.T) {
+		dir := unfinishableConversion(t)
+		out, errOut, err := runDebtSplit(t, "resolve", "--store", dir, id, "--status", "resolved")
+		require.NoError(t, err, errOut)
+		requireNoteOnce(t, out, errOut)
+		assert.Equal(t, localdebt.StatusResolved, foldedByID(t, dir, id).Status)
+	})
+	t.Run("sync-outcomes", func(t *testing.T) {
+		dir := unfinishableConversion(t)
+		td := writeTD(t, tdTable([2]string{"[x]", "fixed debt:" + id}))
+		out, errOut, err := runDebtSplit(t, "sync-outcomes", "--store", dir, "--td", td)
+		require.NoError(t, err, errOut)
+		requireNoteOnce(t, out, errOut)
+		assert.Contains(t, out, "appended 1")
+	})
+	t.Run("lock", func(t *testing.T) {
+		isolate(t)
+		_, stores := itemLockClones(t, 1)
+		staging := filepath.Join(stores[0], ".convert")
+		require.NoError(t, os.MkdirAll(staging, 0o700))
+		require.NoError(t, os.WriteFile(filepath.Join(staging, "COMMIT"), []byte("{not json"), 0o600))
+		out, errOut, err := runDebtSplit(t, "lock", id, "--store", stores[0], "--holder", "alice")
+		require.NoError(t, err, errOut)
+		requireNoteOnce(t, out, errOut)
+		assert.Contains(t, out, "Locked "+id)
+	})
+}
+
 // EST-13224: the commands sharing collectDebtIDRecords read a store with no
 // pending conversion as before: no note, and the read finds the item.
 func TestCollectDebtIDRecords_FinishedStoreReadsUnchanged(t *testing.T) {
