@@ -1291,6 +1291,7 @@ func TestQuickstart_LiveModels_FallbackReasons(t *testing.T) {
 	slices.Sort(embedded)
 
 	missingGLM := `{"data":[{"id":"hf:moonshotai/Kimi-K4","created":1},{"id":"hf:deepseek-ai/DeepSeek-V5","created":1}]}`
+	unsafeGLM := `{"data":[{"id":"hf:zai-org/GLM-9\nx","created":1}]}`
 	cases := []struct {
 		name   string
 		opts   func(t *testing.T) quickstartOpts
@@ -1328,7 +1329,13 @@ func TestQuickstart_LiveModels_FallbackReasons(t *testing.T) {
 		}, "using the bundled Synthetic models (live lookup failed: no network)"},
 		{"bad JSON", func(t *testing.T) quickstartOpts {
 			return quickstartOpts{lookupModels: lookupAt(t, modelsServer(t, http.StatusOK, `{"data":[`, nil).URL, time.Second)}
-		}, "using the bundled Synthetic models (live lookup failed: bad /models response)"},
+		}, "using the bundled Synthetic models (live lookup failed: bad /models response: unexpected end of JSON input)"},
+		{"no data list", func(t *testing.T) quickstartOpts {
+			return quickstartOpts{lookupModels: lookupAt(t, modelsServer(t, http.StatusOK, `{"object":"list"}`, nil).URL, time.Second)}
+		}, "using the bundled Synthetic models (live lookup failed: bad /models response: no data list)"},
+		{"newline in the newest id", func(t *testing.T) quickstartOpts {
+			return quickstartOpts{lookupModels: lookupAt(t, modelsServer(t, http.StatusOK, unsafeGLM, nil).URL, time.Second)}
+		}, `using the bundled Synthetic models (live lookup failed: bad /models response: family "GLM": newest id "hf:zai-org/GLM-9\nx" contains a control character)`},
 		{"missing family", func(t *testing.T) quickstartOpts {
 			return quickstartOpts{lookupModels: lookupAt(t, modelsServer(t, http.StatusOK, missingGLM, nil).URL, time.Second)}
 		}, "using the bundled Synthetic models (live lookup failed: no GLM model on /models)"},
@@ -1339,6 +1346,7 @@ func TestQuickstart_LiveModels_FallbackReasons(t *testing.T) {
 			reg, stderr := runQuickstartModels(t, tc.opts(t))
 			assert.Equal(t, embedded, registryModels(t, reg), "the registry holds only the embedded ids")
 			assert.Equal(t, []string{tc.reason}, reasonLines(stderr), "exactly one reason line")
+			assert.Contains(t, stderr, tc.reason+"\n", "the reason ends its line")
 		})
 	}
 }
