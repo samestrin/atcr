@@ -3026,7 +3026,7 @@ var axiCitationPins = map[string]string{
 	"cli/debt_resolve.go:217-228":             "// The retired flags fail with guidance, not a bare pflag \"unknown fla",
 	"cli/debt_validate.go:288-310":            "func renderDebtValidateAXI(w io.Writer, doc debtValidateDoc, fields report.Fields, help []string) error {",
 	"cli/help_examples.go:23":                 "var helpExamples = map[string][]helpExample{",
-	"cli/help_examples.go:323":                "func applyHelpExamples(root *cobra.Command) {",
+	"cli/help_examples.go:328":                "func applyHelpExamples(root *cobra.Command) {",
 	"cli/home.go:125-191":                     "if axiFromContext(ctx) {",
 	"cli/home.go:157-188":                     "telemetryState := \"off\"",
 	"cli/home.go:171-188":                     "view := report.HomeViewAXI{",
@@ -3038,8 +3038,8 @@ var axiCitationPins = map[string]string{
 	"cli/main.go:577-579":                     "return runHome(cmd)",
 	"cli/main.go:607":                         "root.Flags().Bool(\"legacy-pipe\"",
 	"cli/main.go:609-613":                     "// Flag-parse errors (unknown flags, bad values, violated flag groups)",
-	"cli/main.go:697-726":                     "func telemetryEnabledFromEnv(w io.Writer) bool {",
-	"cli/main.go:767-789":                     "// setupLogger constructs the single root logger from LOG_LEVEL and --",
+	"cli/main.go:698-727":                     "func telemetryEnabledFromEnv(w io.Writer) bool {",
+	"cli/main.go:768-790":                     "// setupLogger constructs the single root logger from LOG_LEVEL and --",
 	"cli/quickstart.go:507-511":               "if o.axi {",
 	"cli/quickstart.go:513-518":               "if stdinIsNotTerminal(o.in) {",
 	"cli/reconcile.go:293-295":                "toon.Field{Key: \"findings\", Value: res.Summary.TotalFindings},",
@@ -3063,7 +3063,7 @@ var axiCitationPins = map[string]string{
 	"cli/suggestions.go:319-330":              "func writeAXIOrNextSteps(cmd *cobra.Command, payload toon.Object, key ",
 	"cli/suggestions.go:319-342":              "func writeAXIHelp(w io.Writer, payload toon.Object, lines []string) error {",
 	"cli/suggestions.go:332-342":              "func writeAXIHelp(w io.Writer, payload toon.Object, lines []string) error {",
-	"cli/suggestions.go:362":                  "func axiMaxLinesStep(total int, inv invocation) string {",
+	"cli/suggestions.go:367":                  "func axiMaxLinesStep(total int, inv invocation) string {",
 	"cli/suggestions.go:89-136":               "var suggestionRegistry = map[suggestionKey][]nextStep{",
 	"cli/telemetry.go:126-144":                "func telemetryEnabled(envEnabled bool, cfgTelemetry *bool) bool {",
 	"cli/telemetry.go:216-288":                "func maybeDiscloseTelemetry(cmd *cobra.Command, client *telemetry.Client) {",
@@ -3903,8 +3903,11 @@ var invocationFieldGuards = map[string]invocationGuard{
 	"`atcr reconcile`":            {reason: "needs a review run directory; " + unguardedNoFixture},
 	"`atcr verify`":               {reason: "needs a reconciled review and live verifier calls"},
 	"`atcr status`":               {reason: "the cell names the ReviewStatus fields, not a key list"},
-	"`atcr debate`":               {reason: "needs a reconciled review and live debate calls"},
-	"`atcr diff-smell`":           {reason: "needs a staged git diff; " + unguardedNoFixture},
+	"`atcr trace`": {probe: func(t *testing.T) map[string]any {
+		return axiProbe(t, "trace", absPath(t, filepath.Join("testdata", "trace", "populated")))
+	}},
+	"`atcr debate`":     {reason: "needs a reconciled review and live debate calls"},
+	"`atcr diff-smell`": {reason: "needs a staged git diff; " + unguardedNoFixture},
 	"`atcr debt clean`": {probe: func(t *testing.T) map[string]any {
 		return axiProbe(t, "debt", "clean", "--dir", debtCleanStore(t))
 	}},
