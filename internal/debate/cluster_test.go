@@ -597,6 +597,7 @@ func TestRunDebate_StampsStageAndRunID(t *testing.T) {
 
 	assert.Equal(t, "debate", seen.Stage, "seat calls must be attributable to the debate stage")
 	assert.Equal(t, filepath.Base(dir), seen.RunID, "a standalone debate supplies its own run id")
+	assert.Equal(t, dir, seen.ReviewDir, "a standalone debate supplies the folder it was given, not its basename")
 }
 
 // TestRunDebate_DoesNotStealAnOuterRunID: `atcr review --debate` stamps the
@@ -621,5 +622,6 @@ func TestRunDebate_DoesNotStealAnOuterRunID(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, "2026-07-25_main", seen.RunID, "debate must not resplit the review's records under the dir name")
+	assert.Equal(t, dir, seen.ReviewDir, "a chained debate still carries the folder it was given")
 	assert.Equal(t, "debate", seen.Stage)
 }

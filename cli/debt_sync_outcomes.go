@@ -118,7 +118,7 @@ type syncRecorded struct {
 
 // syncRecordedHumanPrefix leads a recorded row's human line; the AXI detail
 // does not carry it.
-var syncRecordedHumanPrefix = "  recorded "
+const syncRecordedHumanPrefix = "  recorded "
 
 // detail is the recorded row as both outputs state it: the AXI `detail` value,
 // and the human line after its prefix.

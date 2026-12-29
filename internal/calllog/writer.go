@@ -51,6 +51,15 @@ func ParseMode(s string) (Mode, error) {
 	return "", fmt.Errorf("invalid call log mode %q (want off, meta or full)", s)
 }
 
+type modeKey struct{}
+
+// WithMode sets the mode for every call made under ctx, over the Writer's own.
+// It is how one run picks its mode: the Writer is made once per process, before
+// any flag or config is read.
+func WithMode(ctx context.Context, mode Mode) context.Context {
+	return context.WithValue(ctx, modeKey{}, mode)
+}
+
 const (
 	// maxRecordBytes bounds one encoded line, newline included.
 	maxRecordBytes = 1 << 20
@@ -148,6 +157,7 @@ type Writer struct {
 var _ hookobs.Observer = (*Writer)(nil)
 
 // New returns a Writer for a mode from ParseMode; any other mode writes nothing.
+// WithMode overrides it for one run.
 func New(mode Mode, stderr io.Writer) *Writer {
 	return &Writer{mode: mode, stderr: stderr, open: openLog, off: map[string]bool{}}
 }
@@ -155,14 +165,21 @@ func New(mode Mode, stderr io.Writer) *Writer {
 // OnModelInvocation implements hookobs.Observer. It ignores ctx's cancellation:
 // a call that ran into its deadline is still recorded.
 func (w *Writer) OnModelInvocation(ctx context.Context, mi hookobs.Invocation) {
-	if w == nil || (w.mode != ModeMeta && w.mode != ModeFull) || mi.ReviewDir == "" {
+	if w == nil || mi.ReviewDir == "" {
+		return
+	}
+	mode, ok := ctx.Value(modeKey{}).(Mode)
+	if !ok {
+		mode = w.mode
+	}
+	if mode != ModeMeta && mode != ModeFull {
 		return
 	}
 	redact := log.ContextRedactor(ctx)
 	rec := metaRecord(mi, redact)
 	var line []byte
 	var err error
-	if w.mode == ModeFull {
+	if mode == ModeFull {
 		line, err = encodeFull(rec, mi, redact)
 	} else {
 		rec.Error = dropProviderText(rec.Error)

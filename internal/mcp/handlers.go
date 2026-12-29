@@ -266,8 +266,9 @@ func (e *engine) handleReview(ctx context.Context, _ *mcpsdk.CallToolRequest, in
 		// Audit identity (Epic 35.0). Concurrent detached reviews share this
 		// process and run the same persona roster, so without the run id an
 		// observer cannot tell two in-flight reviews apart — the agent name
-		// repeats and only the sequence differs.
-		rctx = hookobs.WithCall(rctx, hookobs.Call{RunID: prep.ID, Stage: "review"})
+		// repeats and only the sequence differs. ReviewDir keeps each review's
+		// call records in its own folder.
+		rctx = hookobs.WithCall(rctx, hookobs.Call{RunID: prep.ID, ReviewDir: prep.Dir, Stage: "review"})
 		rr, err := fanout.ExecuteReview(rctx, e.completer, prep)
 		if err != nil {
 			e.logger().Error("review fan-out finished with errors", "review_id", prep.ID, "error", err)

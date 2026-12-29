@@ -95,10 +95,10 @@ func drainTelemetry(client *telemetry.Client, timeout time.Duration) {
 // wrapper's audit gateway) uses MainWithHooks instead — see hooks.go. Main and
 // MainWithHooks share one lifecycle implementation (runMain) rather than a
 // forked copy, which is what makes "no behaviour change when hooks are unset" a
-// structural property rather than a promise: Main attaches no hooks context, so
-// no decorator is ever installed on this path (Epic 35.0).
+// structural property rather than a promise: Main is MainWithHooks with a zero
+// Hooks, so the local call log is the only observer on this path (Epic 35.0).
 func Main(ctx context.Context, stdout, stderr io.Writer) int {
-	return runMain(ctx, stdout, stderr)
+	return runMain(withHooks(ctx, Hooks{}, stderr), stdout, stderr)
 }
 
 // runMain is the single CLI lifecycle implementation shared by Main and

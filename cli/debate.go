@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"path/filepath"
 
+	"github.com/samestrin/atcr/internal/calllog"
 	"github.com/samestrin/atcr/internal/debate"
 	"github.com/samestrin/atcr/internal/fanout"
+	"github.com/samestrin/atcr/internal/log"
 	"github.com/samestrin/atcr/internal/registry"
 	"github.com/spf13/cobra"
 
@@ -35,6 +37,7 @@ func newDebateCmd() *cobra.Command {
 	}
 	cmd.Flags().Bool("single-model", false,
 		"allow the same-model persona fallback when fewer than 3 distinct models are available across the proposer/challenger/judge roles (default: skip and record unresolved)")
+	addLogCallsFlag(cmd)
 	// The root PersistentPreRunE propagates this into the command context; there
 	// is no legacy pipe encoder for this command.
 	cmd.Flags().Bool("axi", false, "emit the run values and next steps as a token-dense TOON payload on stdout for agent consumption")
@@ -50,6 +53,10 @@ func runDebateCmd(cmd *cobra.Command, args []string) error {
 	if legacy, _ := cmd.Flags().GetBool("legacy-pipe"); legacy {
 		return usageError(errors.New("--legacy-pipe is not supported by debate; --axi emits standard TOON"))
 	}
+	// Checked before any I/O; its value is used once the config is loaded.
+	if _, err := logCallsMode(cmd, ""); err != nil {
+		return err
+	}
 
 	arg := ""
 	if len(args) == 1 {
@@ -64,8 +71,17 @@ func runDebateCmd(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return usageError(err) // missing/invalid registry → exit 2
 	}
+	logMode, err := logCallsMode(cmd, cfg.Project.LogCalls)
+	if err != nil {
+		return err
+	}
+	ctx := calllog.WithMode(cmd.Context(), logMode)
+	// The call log is scrubbed by the context's redactor. Without this one a full
+	// log would hold a configured key that a provider echoed back.
+	redactor := newRedactor(resolveRedactRoot(ctx, "."), fanout.RegistrySecretValues(cfg.Registry)...)
+	ctx = log.NewContext(ctx, log.WithRedactor(log.FromContext(ctx), redactor))
 
-	res, err := debate.Debate(cmd.Context(), ".", reviewDir, cfg.Registry, debate.Options{
+	res, err := debate.Debate(ctx, ".", reviewDir, cfg.Registry, debate.Options{
 		SingleModel: boolFlag(cmd, "single-model"),
 	})
 	if err != nil {

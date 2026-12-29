@@ -1,0 +1,1 @@
+- `atcr serve` now fills `cli.ModelInvocation.ReviewDir` on the model calls of a review started by a tool call, so a binary embedding `atcr` through `cli.MainWithHooks` can tell which review folder each call belongs to when several reviews run at once. (epic 186.1)

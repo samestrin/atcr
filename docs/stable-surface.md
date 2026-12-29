@@ -82,6 +82,7 @@ No flags.
 |---|---|---|---|
 | `--axi` | bool | `false` |  |
 | `--legacy-pipe` | bool | `false` | deprecated alias |
+| `--log-calls` | string | `` |  |
 | `--single-model` | bool | `false` |  |
 
 ### `atcr debt`
@@ -529,6 +530,7 @@ No flags.
 | `--head` | string | `` |  |
 | `--id` | string | `` |  |
 | `--legacy-pipe` | bool | `false` |  |
+| `--log-calls` | string | `` |  |
 | `--max-parallel` | int | `0` |  |
 | `--max-tokens` | int | `0` |  |
 | `--max-units` | int | `512` |  |
@@ -613,6 +615,7 @@ No flags.
 | `--exec` | bool | `false` |  |
 | `--fresh` | bool | `false` | deprecated alias |
 | `--legacy-pipe` | bool | `false` | deprecated alias |
+| `--log-calls` | string | `` |  |
 | `--min-severity` | string | `` |  |
 | `--repo-root` | string | `.` |  |
 | `--repo` | string | `.` | deprecated alias |
@@ -802,6 +805,7 @@ Keys of the user registry (`registry.yaml`) and the project config (`.atcr/confi
 | `debt` | *registry.DebtConfig |
 | `debt.store` | string |
 | `fail_on` | string |
+| `log_calls` | string |
 | `max_cache_bytes` | *int64 |
 | `max_claim_bytes` | *int64 |
 | `max_parallel` | *int |

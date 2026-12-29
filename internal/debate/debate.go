@@ -191,7 +191,7 @@ func runDebate(ctx context.Context, reviewDir string, reg *registry.Registry, op
 	// Stage/run identity for audit observers (Epic 35.0). RunID is
 	// outermost-wins, so this basename applies only to a standalone
 	// `atcr debate`; a chained run keeps the review's id.
-	ctx = hookobs.WithCall(ctx, hookobs.Call{Stage: "debate", RunID: filepath.Base(reviewDir)})
+	ctx = hookobs.WithCall(ctx, hookobs.Call{Stage: "debate", RunID: filepath.Base(reviewDir), ReviewDir: reviewDir})
 	cfg := ResolveConfig(reg.Debate)
 	if opts.SingleModel {
 		cfg.AllowSingleModel = true
