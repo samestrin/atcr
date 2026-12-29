@@ -1202,7 +1202,9 @@ func TestFinishPendingConversionForRead_FinishesOrReportsUnfinished(t *testing.T
 		dir, _ := halfFinishedConversion(t)
 		require.NoError(t, os.WriteFile(filepath.Join(dir, convertSubdir, convertJournal), []byte("not json"), 0o600))
 		var res ReadResult
-		require.NoError(t, FinishPendingConversionForRead(dir, ReadOpts{Writer: io.Discard, Result: &res}))
+		var w strings.Builder
+		require.NoError(t, FinishPendingConversionForRead(dir, ReadOpts{Writer: &w, Result: &res}))
 		assert.True(t, res.ConversionUnfinished, "the plan it cannot finish is reported in Result")
+		assert.Equal(t, 1, strings.Count(w.String(), "an interrupted conversion could not be finished"), "and once on the caller's Writer:\n%s", w.String())
 	})
 }
