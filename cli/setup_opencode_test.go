@@ -142,7 +142,6 @@ func TestSetupOpenCode_UninstallKeepsWhatSetupDidNotCreate(t *testing.T) {
 // in ~/.config/opencode, where a setup run before that installed.
 func TestSetupOpenCode_UninstallFindsDefaultDirInstallAfterXDGIsSet(t *testing.T) {
 	home := setupHome(t)
-	before := snapshotTree(t, home)
 	runSetupT(t, setupOptions{targets: openCodeOnly})
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "xdg"))
 	installed := snapshotTree(t, home)
@@ -156,12 +155,13 @@ func TestSetupOpenCode_UninstallFindsDefaultDirInstallAfterXDGIsSet(t *testing.T
 	assert.Equal(t, []string{"opencode"}, rep.targets)
 	assert.Equal(t, "removed", actionFor(t, rep, ".config/opencode/plugins/atcr.js"))
 	assert.Equal(t, "removed", actionFor(t, rep, ".config/opencode/skills/atcr/SKILL.md"))
-	assert.Equal(t, before, snapshotTree(t, home), "nothing setup wrote is left")
+	left, err := os.ReadDir(home)
+	require.NoError(t, err)
+	assert.Empty(t, left, "nothing setup wrote is left")
 }
 
 func TestSetupOpenCode_UninstallRemovesBothInstalls(t *testing.T) {
 	home := setupHome(t)
-	before := snapshotTree(t, home)
 	runSetupT(t, setupOptions{targets: openCodeOnly})
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "xdg"))
 	runSetupT(t, setupOptions{targets: openCodeOnly})
@@ -172,7 +172,9 @@ func TestSetupOpenCode_UninstallRemovesBothInstalls(t *testing.T) {
 		assert.Contains(t, stdout, filepath.Join(home, dir, "opencode", "plugins", "atcr.js"))
 		assert.Contains(t, stdout, filepath.Join(home, dir, "opencode", "skills", "atcr", "SKILL.md"))
 	}
-	assert.Equal(t, before, snapshotTree(t, home), "nothing setup wrote is left")
+	left, err := os.ReadDir(home)
+	require.NoError(t, err)
+	assert.Empty(t, left, "nothing setup wrote is left")
 }
 
 // Each dir is planned under its own manifest: an edited skill file and a

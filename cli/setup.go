@@ -330,7 +330,7 @@ func runSetup(opts setupOptions) (setupReport, error) {
 			return setupReport{}, usageError(fmt.Errorf("unknown --target %q: known targets are %s",
 				name, strings.Join(setupTargetNames(), ", ")))
 		}
-		p, err := planSetupTarget(t, scope, opts.uninstall)
+		p, err := planSetupTargetDirs(t, scope, opts.uninstall)
 		if err != nil {
 			return setupReport{}, setupTargetHint(err, name, opts)
 		}
