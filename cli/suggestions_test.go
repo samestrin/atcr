@@ -302,6 +302,16 @@ func TestInvocationFlags_OnlyChangedFlags(t *testing.T) {
 	assert.Equal(t, map[string]string{"repo-root": "/src/app", "no-scorecard": "true"}, invocationFlags(cmd))
 }
 
+// TestAXIInvocation_FlagsOnly: axiInvocation carries the flags the user set and
+// claims nothing about the review's state.
+func TestAXIInvocation_FlagsOnly(t *testing.T) {
+	cmd := &cobra.Command{}
+	cmd.Flags().String("store", "", "")
+	cmd.Flags().Bool("full", false, "")
+	require.NoError(t, cmd.Flags().Parse([]string{"--store", "/s"}))
+	assert.Equal(t, invocation{Flags: map[string]string{"store": "/s"}}, axiInvocation(cmd))
+}
+
 // TestInvocationFlags_DeprecatedAliasFoldsIntoCanonical: --repo is a deprecated
 // alias for --repo-root on reconcile and verify, and reconcile honors it when
 // --repo-root is unset (cli/reconcile.go:97). Dropping it would point the
