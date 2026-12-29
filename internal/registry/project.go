@@ -108,8 +108,8 @@ type ProjectConfig struct {
 	// applied to each review prompt before dispatch: off, warn, redact (default),
 	// or block. Empty inherits the registry tier or the embedded default.
 	SecretGuard string `yaml:"secret_guard,omitempty"`
-	// LogCalls selects what a review or resume writes to the local call log,
-	// calls.jsonl: off, meta (default), or full. Empty is the default, and
+	// LogCalls selects what a review, resume, verify or debate writes to the local
+	// call log, calls.jsonl: off, meta (default), or full. Empty is the default, and
 	// --log-calls overrides it for one run.
 	LogCalls    string `yaml:"log_calls,omitempty"`
 	TimeoutSecs *int   `yaml:"timeout_secs,omitempty"`

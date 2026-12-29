@@ -82,6 +82,7 @@ No flags.
 |---|---|---|---|
 | `--axi` | bool | `false` |  |
 | `--legacy-pipe` | bool | `false` | deprecated alias |
+| `--log-calls` | string | `` |  |
 | `--single-model` | bool | `false` |  |
 
 ### `atcr debt`
@@ -614,6 +615,7 @@ No flags.
 | `--exec` | bool | `false` |  |
 | `--fresh` | bool | `false` | deprecated alias |
 | `--legacy-pipe` | bool | `false` | deprecated alias |
+| `--log-calls` | string | `` |  |
 | `--min-severity` | string | `` |  |
 | `--repo-root` | string | `.` |  |
 | `--repo` | string | `.` | deprecated alias |

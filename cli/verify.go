@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/samestrin/atcr/internal/calllog"
 	"github.com/samestrin/atcr/internal/fanout"
 	"github.com/samestrin/atcr/internal/log"
 	"github.com/samestrin/atcr/internal/reconcile"
@@ -47,6 +48,7 @@ func newVerifyCmd() *cobra.Command {
 	cmd.Flags().Bool("thorough", false, "use 3 skeptics per finding with majority rule (default 1)")
 	cmd.Flags().String("min-severity", "", "skip findings below this severity floor: CRITICAL, HIGH, MEDIUM, LOW (default MEDIUM)")
 	cmd.Flags().Bool("exec", false, "opt-in: let skeptics reproduce findings by running tests/scripts in a sandbox; refuses without a configured [sandbox] block in .atcr/config.yaml that passes a preflight check")
+	addLogCallsFlag(cmd)
 	// The root PersistentPreRunE propagates this into the command context; there
 	// is no legacy pipe encoder for this command.
 	cmd.Flags().Bool("axi", false, "emit the run values and next steps as a token-dense TOON payload on stdout for agent consumption")
@@ -211,6 +213,10 @@ func runVerify(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	// So is --log-calls; its value is used once the config is loaded.
+	if _, err := logCallsMode(cmd, ""); err != nil {
+		return err
+	}
 
 	arg := ""
 	if len(args) == 1 {
@@ -225,6 +231,11 @@ func runVerify(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return usageError(err) // missing/invalid registry → exit 2 (AC 04-01 Error Scenario 3)
 	}
+	logMode, err := logCallsMode(cmd, cfg.Project.LogCalls)
+	if err != nil {
+		return err
+	}
+	cmd.SetContext(calllog.WithMode(cmd.Context(), logMode))
 
 	// The reviewed-repo root skeptics inspect and the redactor relativizes
 	// absolute paths against (Epic 22.1). Defaults to "." (the CWD == repo-root
