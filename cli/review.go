@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/samestrin/atcr/internal/audit"
+	"github.com/samestrin/atcr/internal/calllog"
 	"github.com/samestrin/atcr/internal/debate"
 	"github.com/samestrin/atcr/internal/fanout"
 	"github.com/samestrin/atcr/internal/gitrange"
@@ -120,7 +121,7 @@ func newReviewCmd() *cobra.Command {
 		Use:   "review",
 		Short: "Fan a code change out to the reviewer pool",
 		// --dry-run short-circuits near the top of runReview, after only the
-		// --preview-url and --fields checks (see the comment there), above the --resume/--force mutual-exclusion check and the
+		// --preview-url, --fields and --log-calls checks (see the comment there), above the --resume/--force mutual-exclusion check and the
 		// --auto-fix handling — document that silent precedence here, in the
 		// command's Long help, since the flag's own usage string lives in the
 		// shared addQualitySignalFlags registration.
@@ -173,6 +174,7 @@ func newReviewCmd() *cobra.Command {
 	cmd.Flags().String(previewURLFlag, "", "the page a visual-verification spec opens (https://, or http:// on a loopback host: localhost, 127.0.0.0/8, ::1); with felix in the roster, felix writes e2e/felix-<review id>.spec.ts, the browser runs it in the sandbox, and the visual_review.agent reviews the screenshots")
 	cmd.Flags().Bool(allowCloudVisionFlag, false, "with --preview-url: let the visual_review.agent sit on a non-loopback host; the screenshot pixels then leave this machine, and secret_guard does not scan pixels")
 	cmd.Flags().String(configDirFlag, "", "load the project config (.atcr/config.yaml, .atcr/registry.yaml and .atcr/personas, including auto_fix.validate_command and sandbox:) from this directory instead of the reviewed tree; the current directory is still the tree under review. The reviewed tree's .atcr/config.yaml, registry.yaml, personas and ignore.yaml are not read, and the one-time telemetry notice reads and records its marker in this directory too")
+	addLogCallsFlag(cmd)
 	addRangeFlags(cmd)
 	addBaselineFlags(cmd)
 	addAutoFixFlags(cmd)
@@ -445,6 +447,10 @@ func runReview(cmd *cobra.Command, _ []string) (err error) {
 	if err != nil {
 		return err
 	}
+	// So is --log-calls; its value is used once the config is loaded.
+	if _, err := logCallsMode(cmd, ""); err != nil {
+		return err
+	}
 
 	if handled, perr := maybePreviewQualitySignal(cmd); handled {
 		return perr
@@ -696,6 +702,11 @@ func runReview(cmd *cobra.Command, _ []string) (err error) {
 	if err != nil {
 		return usageError(err) // missing/invalid config → exit 2
 	}
+	logMode, err := logCallsMode(cmd, cfg.Project.LogCalls)
+	if err != nil {
+		return err
+	}
+	ctx = calllog.WithMode(ctx, logMode)
 	if banner := cfg.Registry.ProjectProviderBanner(); banner != "" {
 		_, _ = fmt.Fprintln(cmd.ErrOrStderr(), banner)
 	}
