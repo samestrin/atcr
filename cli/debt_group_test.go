@@ -2,16 +2,19 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 
+	goaxi "github.com/samestrin/go-axi"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/samestrin/atcr/internal/localdebt"
+	"github.com/samestrin/atcr/internal/report"
 )
 
 // tdGroupItem is one row of testdata/debt_group/fixture_items.json, in the
@@ -72,6 +75,11 @@ func debtGroupStore(t *testing.T) string {
 	t.Helper()
 	var items []tdGroupItem
 	readDebtGroupJSON(t, "fixture_items.json", &items)
+	return debtGroupStoreOf(t, items)
+}
+
+func debtGroupStoreOf(t *testing.T, items []tdGroupItem) string {
+	t.Helper()
 	recs := []localdebt.Record{debtGroupRecord(localdebt.StatusResolved, tdGroupItem{
 		Severity: "CRITICAL", FileLine: "internal/db/old.go:1", Problem: "resolved", Fix: "f", Category: "security", EstMinutes: "99",
 	})}
@@ -180,57 +188,169 @@ func TestDebtGroup_EmptyStore(t *testing.T) {
 	assert.Equal(t, debtGroupSummary{}, got.Summary)
 }
 
+// debtGroupAXI is a debt group AXI payload split into the parts a test reads.
+type debtGroupAXI struct {
+	groups    []debtGroupAXIRow
+	ungrouped []map[string]any
+	summary   map[string]any
+}
+
+type debtGroupAXIRow struct {
+	cols  map[string]any
+	items []map[string]any
+}
+
+// decodeDebtGroupAXI decodes payload with the stock decoder. A payload of
+// another shape is an error that names the part and carries the payload text,
+// so a caller reports it instead of panicking on a type assertion.
+func decodeDebtGroupAXI(payload string) (got debtGroupAXI, err error) {
+	defer func() {
+		if err != nil {
+			err = fmt.Errorf("%w; payload:\n%s", err, payload)
+		}
+	}()
+	v, err := goaxi.Decode(strings.NewReader(payload))
+	if err != nil {
+		return got, err
+	}
+	doc, ok := v.(map[string]any)
+	if !ok {
+		return got, fmt.Errorf("payload is %T, not an object", v)
+	}
+	groups, err := axiRows(doc, "groups")
+	if err != nil {
+		return got, err
+	}
+	for i, g := range groups {
+		items, err := axiRows(g, "items")
+		if err != nil {
+			return got, fmt.Errorf("groups[%d]: %w", i, err)
+		}
+		got.groups = append(got.groups, debtGroupAXIRow{cols: g, items: items})
+	}
+	if got.ungrouped, err = axiRows(doc, "ungrouped"); err != nil {
+		return got, err
+	}
+	if got.summary, ok = doc["summary"].(map[string]any); !ok {
+		return got, fmt.Errorf("summary is %T, not an object", doc["summary"])
+	}
+	return got, nil
+}
+
+// axiRows is the list of objects m holds under key.
+func axiRows(m map[string]any, key string) ([]map[string]any, error) {
+	list, ok := m[key].([]any)
+	if !ok {
+		return nil, fmt.Errorf("%s is %T, not a list", key, m[key])
+	}
+	rows := make([]map[string]any, len(list))
+	for i, v := range list {
+		if rows[i], ok = v.(map[string]any); !ok {
+			return nil, fmt.Errorf("%s[%d] is %T, not an object", key, i, v)
+		}
+	}
+	return rows, nil
+}
+
+func TestDecodeDebtGroupAXI_WrongShapeIsAnError(t *testing.T) {
+	const (
+		groups  = "groups[1]:\n  - items[1]{id}:\n    a\n    theme: x\n"
+		rest    = "ungrouped[1]{id}:\n  b\n"
+		summary = "summary:\n  group_count: 1\n"
+	)
+	got, err := decodeDebtGroupAXI(groups + rest + summary)
+	require.NoError(t, err)
+	require.Len(t, got.groups, 1)
+	assert.Equal(t, "x", got.groups[0].cols["theme"])
+	assert.Equal(t, []map[string]any{{"id": "a"}}, got.groups[0].items)
+	assert.Equal(t, []map[string]any{{"id": "b"}}, got.ungrouped)
+
+	for name, c := range map[string]struct{ payload, want string }{
+		"undecodable":           {"groups[2]:\n  - theme: x\n", "toon:"},
+		"not an object":         {"[1]: a\n", "not an object"},
+		"groups missing":        {rest + summary, "groups is <nil>, not a list"},
+		"groups not a list":     {"groups: x\n" + rest + summary, "groups is string, not a list"},
+		"group not an object":   {"groups[1]: x\n" + rest + summary, "groups[0] is string, not an object"},
+		"items missing":         {"groups[1]{theme}:\n  x\n" + rest + summary, "groups[0]: items is <nil>, not a list"},
+		"item not an object":    {"groups[1]:\n  - items[1]: a\n" + rest + summary, "groups[0]: items[0] is string, not an object"},
+		"ungrouped missing":     {groups + summary, "ungrouped is <nil>, not a list"},
+		"ungrouped not a list":  {groups + "ungrouped: 1\n" + summary, "ungrouped is float64, not a list"},
+		"summary missing":       {groups + rest, "summary is <nil>, not an object"},
+		"summary not an object": {groups + rest + "summary: 4\n", "summary is float64, not an object"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := decodeDebtGroupAXI(c.payload)
+			require.Error(t, err)
+			assert.ErrorContains(t, err, c.want)
+			assert.ErrorContains(t, err, c.payload)
+		})
+	}
+}
+
 // TestDebtGroup_AXI: the TOON payload decodes with the stock decoder to the
 // groups, their items and ungrouped the JSON document holds, under the default
-// columns and under --fields all.
+// columns and under --fields all. Every fix is over the cell cap, so --fields
+// all prints its preview and --full the whole text.
 func TestDebtGroup_AXI(t *testing.T) {
-	dir := debtGroupStore(t)
+	var items []tdGroupItem
+	readDebtGroupJSON(t, "fixture_items.json", &items)
+	for i := range items {
+		items[i].Fix += strings.Repeat(" long fix", 60)
+		require.NotEqual(t, items[i].Fix, report.AXICell(items[i].Fix, false), "the fix is cut")
+	}
+	dir := debtGroupStoreOf(t, items)
 	code, stdout, _ := execCmdSplit(t, "debt", "group", "--dir", dir, "--json")
 	require.Equal(t, 0, code, stdout)
 	var want debtGroupDoc
-	require.NoError(t, json.Unmarshal([]byte(stdout), &want))
+	require.NoError(t, json.Unmarshal([]byte(stdout), &want), stdout)
 	require.Len(t, want.Groups, 4)
 
-	ids := func(rows any) []string {
-		list, ok := rows.([]any)
-		require.True(t, ok, "rows decode to a list: %v", rows)
-		out := make([]string, len(list))
-		for i, r := range list {
-			out[i] = r.(map[string]any)["id"].(string)
+	column := func(rows []map[string]any, key string) []any {
+		out := make([]any, len(rows))
+		for i, r := range rows {
+			out[i] = r[key]
 		}
 		return out
 	}
-	recIDs := func(recs []localdebt.Record) []string {
-		out := make([]string, len(recs))
+	recColumn := func(recs []localdebt.Record, cell func(localdebt.Record) string) []any {
+		out := make([]any, len(recs))
 		for i, r := range recs {
-			out[i] = r.ID
+			out[i] = cell(r)
 		}
 		return out
 	}
-	for _, extra := range [][]string{nil, {"--fields", "all"}} {
-		code, stdout, _ = execCmdSplit(t, append([]string{"debt", "group", "--dir", dir, "--axi"}, extra...)...)
-		require.Equal(t, 0, code, stdout)
-		doc := decodeAXI(t, stdout)
-		groups, ok := doc["groups"].([]any)
-		require.True(t, ok, "groups[] present:\n%s", stdout)
-		require.Len(t, groups, len(want.Groups))
-		for i, raw := range groups {
-			g := raw.(map[string]any)
-			assert.Equal(t, want.Groups[i].Theme, g["theme"], "%v", extra)
-			assert.Equal(t, want.Groups[i].PathPattern, g["path_pattern"], "%v", extra)
-			assert.EqualValues(t, want.Groups[i].Count, g["count"], "%v", extra)
-			assert.EqualValues(t, want.Groups[i].TotalMinutes, g["total_minutes"], "%v", extra)
-			assert.Equal(t, recIDs(want.Groups[i].Items), ids(g["items"]), "%v group %d", extra, i)
-			if extra != nil {
-				assert.Equal(t, want.Groups[i].Frontend, g["frontend"], "%v", extra)
-				first := g["items"].([]any)[0].(map[string]any)
-				assert.Equal(t, want.Groups[i].Items[0].Fix, first["fix"], "%v", extra)
+	id := func(r localdebt.Record) string { return r.ID }
+	for _, c := range []struct {
+		name string
+		args []string
+		fix  func(localdebt.Record) string // nil when the fix column is not selected
+	}{
+		{"default", nil, nil},
+		{"fields all", []string{"--fields", "all"}, func(r localdebt.Record) string { return report.AXICell(r.Fix, false) }},
+		{"fields all full", []string{"--fields", "all", "--full"}, func(r localdebt.Record) string { return r.Fix }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			code, stdout, _ := execCmdSplit(t, append([]string{"debt", "group", "--dir", dir, "--axi"}, c.args...)...)
+			require.Equal(t, 0, code, stdout)
+			got, err := decodeDebtGroupAXI(stdout)
+			require.NoError(t, err)
+			require.Len(t, got.groups, len(want.Groups), stdout)
+			for i, g := range got.groups {
+				wg := want.Groups[i]
+				assert.Equal(t, wg.Theme, g.cols["theme"], stdout)
+				assert.Equal(t, wg.PathPattern, g.cols["path_pattern"], stdout)
+				assert.EqualValues(t, wg.Count, g.cols["count"], stdout)
+				assert.EqualValues(t, wg.TotalMinutes, g.cols["total_minutes"], stdout)
+				assert.Equal(t, recColumn(wg.Items, id), column(g.items, "id"), "group %d:\n%s", i, stdout)
+				if c.fix != nil {
+					assert.Equal(t, wg.Frontend, g.cols["frontend"], stdout)
+					assert.Equal(t, recColumn(wg.Items, c.fix), column(g.items, "fix"), "group %d:\n%s", i, stdout)
+				}
 			}
-		}
-		assert.Equal(t, recIDs(want.Ungrouped), ids(doc["ungrouped"]), "%v", extra)
-		summary := doc["summary"].(map[string]any)
-		assert.EqualValues(t, 4, summary["group_count"], "%v", extra)
-		assert.EqualValues(t, want.Summary.GroupedCount, summary["grouped_count"], "%v", extra)
+			assert.Equal(t, recColumn(want.Ungrouped, id), column(got.ungrouped, "id"), stdout)
+			assert.EqualValues(t, 4, got.summary["group_count"], stdout)
+			assert.EqualValues(t, want.Summary.GroupedCount, got.summary["grouped_count"], stdout)
+		})
 	}
 }
 
