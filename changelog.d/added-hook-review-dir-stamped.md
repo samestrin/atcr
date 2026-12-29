@@ -1,0 +1,1 @@
+- `cli.ModelInvocation.ReviewDir`, on the record a binary embedding `atcr` through `cli.MainWithHooks` gets for each model call, now holds the review's folder for the calls of `atcr review` (also under `--output-dir`), `atcr review --resume` and `atcr webhook`. (epic 186.1)

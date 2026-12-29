@@ -842,7 +842,7 @@ func runReview(cmd *cobra.Command, _ []string) (err error) {
 	// Audit identity (Epic 35.0): stamp the review id and stage so an observer
 	// can group this run's invocations, including the --verify/--debate/
 	// --auto-fix stages, which refine Stage further downstream.
-	ctx = hookobs.WithCall(ctx, hookobs.Call{RunID: prep.ID, Stage: "review"})
+	ctx = hookobs.WithCall(ctx, hookobs.Call{RunID: prep.ID, ReviewDir: prep.Dir, Stage: "review"})
 	for _, w := range secretWarnings {
 		log.FromContext(ctx).Debug(w)
 	}

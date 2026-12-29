@@ -244,7 +244,7 @@ func runResume(cmd *cobra.Command, anchor string) error {
 	secrets, secretWarnings := prep.SecretValues()
 	ctx = correlateAndRedact(ctx, prep.ID, prep.Repo, secrets...)
 	// Audit identity (Epic 35.0), mirroring runReview.
-	ctx = hookobs.WithCall(ctx, hookobs.Call{RunID: prep.ID, Stage: "resume"})
+	ctx = hookobs.WithCall(ctx, hookobs.Call{RunID: prep.ID, ReviewDir: prep.Dir, Stage: "resume"})
 	for _, w := range secretWarnings {
 		log.FromContext(ctx).Debug(w)
 	}
