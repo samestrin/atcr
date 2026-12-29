@@ -1121,6 +1121,7 @@ func TestRunVerify_StampsStageAndRunID(t *testing.T) {
 
 	assert.Equal(t, "verify", seen.Stage, "skeptic calls must be attributable to the verify stage")
 	assert.Equal(t, filepath.Base(dir), seen.RunID, "a standalone verify supplies its own run id")
+	assert.Equal(t, dir, seen.ReviewDir, "a standalone verify supplies the folder it was given, not its basename")
 }
 
 // TestRunVerify_DoesNotStealAnOuterRunID: `atcr review --verify` stamps the
@@ -1142,6 +1143,7 @@ func TestRunVerify_DoesNotStealAnOuterRunID(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, "2026-07-25_main", seen.RunID, "verify must not resplit the review's records under the dir name")
+	assert.Equal(t, dir, seen.ReviewDir, "a chained verify still carries the folder it was given")
 	assert.Equal(t, "verify", seen.Stage)
 }
 
