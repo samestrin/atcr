@@ -3068,7 +3068,7 @@ var axiCitationPins = map[string]string{
 	"cli/telemetry.go:126-144":                "func telemetryEnabled(envEnabled bool, cfgTelemetry *bool) bool {",
 	"cli/telemetry.go:216-288":                "func maybeDiscloseTelemetry(cmd *cobra.Command, client *telemetry.Client) {",
 	"cli/telemetry.go:290-310":                "func reviewTelemetryEvent(prep *fanout.PreparedReview, status string) telemetry.Event {",
-	"cli/verify.go:313-320":                   "reconciledDir := filepath.Join(reviewDir, \"reconciled\")",
+	"cli/verify.go:324-331":                   "reconciledDir := filepath.Join(reviewDir, \"reconciled\")",
 	"cli/version.go:24-43":                    "func atcrVersion() string {",
 	"cli/version.go:45-88":                    "func initVersionFlags(root *cobra.Command) {",
 	"cli/version.go:90-106":                   "// newVersionCmd prints the atcr version. It shares atcrVersion with the",
