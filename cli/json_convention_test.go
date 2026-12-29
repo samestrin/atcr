@@ -36,6 +36,7 @@ var reportCommands = map[string]bool{
 	"atcr quality-report": true,
 	"atcr report":         true,
 	"atcr scorecard":      true,
+	"atcr trace":          true,
 }
 
 // jsonExemptions are the plan's named exemptions. Each must NOT have --json:
