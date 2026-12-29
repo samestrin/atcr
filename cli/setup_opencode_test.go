@@ -138,6 +138,149 @@ func TestSetupOpenCode_UninstallKeepsWhatSetupDidNotCreate(t *testing.T) {
 	assert.FileExists(t, mine)
 }
 
+// Setting XDG_CONFIG_HOME moves OpenCode's user dir, so an uninstall also looks
+// in ~/.config/opencode, where a setup run before that installed.
+func TestSetupOpenCode_UninstallFindsDefaultDirInstallAfterXDGIsSet(t *testing.T) {
+	home := setupHome(t)
+	before := snapshotTree(t, home)
+	runSetupT(t, setupOptions{targets: openCodeOnly})
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "xdg"))
+	installed := snapshotTree(t, home)
+
+	dry := runSetupT(t, setupOptions{targets: openCodeOnly, uninstall: true, dryRun: true})
+	assert.Equal(t, "would-remove", actionFor(t, dry, ".config/opencode/plugins/atcr.js"))
+	assert.Equal(t, installed, snapshotTree(t, home), "dry run must remove nothing")
+
+	rep := runSetupT(t, setupOptions{targets: openCodeOnly, uninstall: true})
+	assert.True(t, rep.changed)
+	assert.Equal(t, []string{"opencode"}, rep.targets)
+	assert.Equal(t, "removed", actionFor(t, rep, ".config/opencode/plugins/atcr.js"))
+	assert.Equal(t, "removed", actionFor(t, rep, ".config/opencode/skills/atcr/SKILL.md"))
+	assert.Equal(t, before, snapshotTree(t, home), "nothing setup wrote is left")
+}
+
+func TestSetupOpenCode_UninstallRemovesBothInstalls(t *testing.T) {
+	home := setupHome(t)
+	before := snapshotTree(t, home)
+	runSetupT(t, setupOptions{targets: openCodeOnly})
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "xdg"))
+	runSetupT(t, setupOptions{targets: openCodeOnly})
+
+	code, stdout, stderr := execPiped(t, "setup", "--uninstall", "--target", "opencode", "--human")
+	require.Equal(t, 0, code, "stderr: %s", stderr)
+	for _, dir := range []string{"xdg", ".config"} {
+		assert.Contains(t, stdout, filepath.Join(home, dir, "opencode", "plugins", "atcr.js"))
+		assert.Contains(t, stdout, filepath.Join(home, dir, "opencode", "skills", "atcr", "SKILL.md"))
+	}
+	assert.Equal(t, before, snapshotTree(t, home), "nothing setup wrote is left")
+}
+
+// Each dir is planned under its own manifest: an edited skill file and a
+// plugin without the marker stay and are listed as kept, whichever dir they
+// are in, while the other install goes.
+func TestSetupOpenCode_UninstallKeepsUserFilesInBothDirs(t *testing.T) {
+	for _, edited := range []string{".config", "xdg"} {
+		t.Run(edited, func(t *testing.T) {
+			home := setupHome(t)
+			runSetupT(t, setupOptions{targets: openCodeOnly})
+			t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "xdg"))
+			runSetupT(t, setupOptions{targets: openCodeOnly})
+			plugin := filepath.Join(home, edited, "opencode", "plugins", "atcr.js")
+			skill := filepath.Join(home, edited, "opencode", "skills", "atcr", "SKILL.md")
+			for _, p := range []string{plugin, skill} {
+				require.NoError(t, os.WriteFile(p, []byte("mine\n"), 0o644))
+			}
+
+			rep := runSetupT(t, setupOptions{targets: openCodeOnly, uninstall: true})
+			assert.Equal(t, "kept", actionFor(t, rep, edited+"/opencode/plugins/atcr.js"))
+			assert.Equal(t, "kept", actionFor(t, rep, edited+"/opencode/skills/atcr/SKILL.md"))
+			for _, p := range []string{plugin, skill} {
+				raw, err := os.ReadFile(p)
+				require.NoError(t, err)
+				assert.Equal(t, "mine\n", string(raw))
+			}
+			other := map[string]string{".config": "xdg", "xdg": ".config"}[edited]
+			assert.NoDirExists(t, filepath.Join(home, other, "opencode"))
+		})
+	}
+}
+
+// One dir under two spellings is planned once: XDG_CONFIG_HOME set to
+// ~/.config, or to the real dir a ~/.config link leads to.
+func TestSetupOpenCode_UninstallPlansOneDirOnce(t *testing.T) {
+	once := func(t *testing.T, rep setupReport) {
+		t.Helper()
+		n := 0
+		for _, f := range rep.files {
+			if filepath.Base(f.path) == "atcr.js" {
+				assert.Equal(t, "removed", f.action)
+				n++
+			}
+		}
+		assert.Equal(t, 1, n)
+	}
+	t.Run("same path", func(t *testing.T) {
+		home := setupHome(t)
+		t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+		runSetupT(t, setupOptions{targets: openCodeOnly})
+		once(t, runSetupT(t, setupOptions{targets: openCodeOnly, uninstall: true}))
+	})
+	t.Run("linked default", func(t *testing.T) {
+		home := setupHome(t)
+		real := filepath.Join(home, "dotfiles")
+		require.NoError(t, os.Mkdir(real, 0o755))
+		require.NoError(t, os.Symlink(real, filepath.Join(home, ".config")))
+		t.Setenv("XDG_CONFIG_HOME", real)
+		runSetupT(t, setupOptions{targets: openCodeOnly})
+		once(t, runSetupT(t, setupOptions{targets: openCodeOnly, uninstall: true}))
+	})
+}
+
+// A linked ~/.config with nothing of atcr's behind it does not stop the
+// uninstall of the XDG dir; one that leads to an atcr install is refused by the
+// symlink guard, and nothing is changed at either path.
+func TestSetupOpenCode_UninstallWithLinkedDefaultConfig(t *testing.T) {
+	home := setupHome(t)
+	elsewhere := t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(elsewhere, "opencode"), 0o755))
+	require.NoError(t, os.Symlink(elsewhere, filepath.Join(home, ".config")))
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "xdg"))
+	runSetupT(t, setupOptions{targets: openCodeOnly})
+	runSetupT(t, setupOptions{targets: openCodeOnly, uninstall: true})
+	assert.NoDirExists(t, filepath.Join(home, "xdg"))
+
+	runSetupT(t, setupOptions{targets: openCodeOnly})
+	plugin := filepath.Join(elsewhere, "opencode", "plugins", "atcr.js")
+	require.NoError(t, os.Mkdir(filepath.Dir(plugin), 0o755))
+	require.NoError(t, os.WriteFile(plugin, openCodePlugin(), 0o644))
+	before := snapshotTree(t, home)
+	_, err := runSetup(setupOptions{targets: openCodeOnly, uninstall: true})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), filepath.Join(home, ".config")+" is a symlink")
+	assert.Equal(t, before, snapshotTree(t, home))
+	assert.FileExists(t, plugin)
+}
+
+// --project never looks in the user's dirs, and an install writes only the
+// dir OpenCode reads.
+func TestSetupOpenCode_OnlyUserUninstallLooksInTheDefaultDir(t *testing.T) {
+	home := setupHome(t)
+	runSetupT(t, setupOptions{targets: openCodeOnly})
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "xdg"))
+	before := snapshotTree(t, filepath.Join(home, ".config"))
+
+	rep := runSetupT(t, setupOptions{targets: openCodeOnly})
+	for _, f := range rep.files {
+		assert.True(t, strings.HasPrefix(f.path, filepath.Join(home, "xdg")), f.path)
+	}
+	repo := t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(repo, ".git"), 0o755))
+	t.Chdir(repo)
+	runSetupT(t, setupOptions{project: true, targets: openCodeOnly})
+	runSetupT(t, setupOptions{project: true, targets: openCodeOnly, uninstall: true})
+	assert.Equal(t, before, snapshotTree(t, filepath.Join(home, ".config")))
+}
+
 // A parent setup created (~/.config) that has since gained another tool's
 // files is kept on uninstall: only the agent dir inside it goes.
 func TestSetupOpenCode_UninstallKeepsCreatedParentHoldingOtherFiles(t *testing.T) {
@@ -202,6 +345,7 @@ func TestSetupOpenCode_RefusesUnmarkedPluginFile(t *testing.T) {
 
 		rep := runSetupT(t, setupOptions{targets: openCodeOnly, uninstall: true})
 		assert.False(t, rep.changed)
+		assert.Equal(t, "kept", actionFor(t, rep, ".config/opencode/plugins/atcr.js"))
 		assert.Equal(t, before, snapshotTree(t, home), "uninstall leaves the user's file alone")
 	}
 }
