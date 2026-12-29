@@ -83,18 +83,24 @@ func (e logCallsEntry) run(t *testing.T, args ...string) (dir string, code int, 
 	return dir, code, out
 }
 
+// appendRegistry adds extra to the user registry liveReviewConfig wrote.
+func appendRegistry(t *testing.T, extra string) {
+	t.Helper()
+	home, err := os.UserHomeDir()
+	require.NoError(t, err)
+	f, err := os.OpenFile(filepath.Join(home, ".config", "atcr", "registry.yaml"), os.O_APPEND|os.O_WRONLY, 0o644)
+	require.NoError(t, err)
+	_, err = f.WriteString(extra)
+	require.NoError(t, errors.Join(err, f.Close()))
+}
+
 // disputedReview writes review "r" with one finding that both verify and debate
 // take up, and a registry that fills every role from the provider at url.
 func disputedReview(t *testing.T, url string) {
 	t.Helper()
 	liveReviewConfig(t, url, "bruce")
-	home, err := os.UserHomeDir()
-	require.NoError(t, err)
-	f, err := os.OpenFile(filepath.Join(home, ".config", "atcr", "registry.yaml"), os.O_APPEND|os.O_WRONLY, 0o644)
-	require.NoError(t, err)
-	_, err = f.WriteString("  sam:\n    provider: p\n    model: m-sam\n    role: skeptic\n" +
+	appendRegistry(t, "  sam:\n    provider: p\n    model: m-sam\n    role: skeptic\n"+
 		"  judy:\n    provider: p\n    model: m-judy\n    role: judge\n")
-	require.NoError(t, errors.Join(err, f.Close()))
 	verifyFixture(t, "r", []reconcile.JSONFinding{{
 		Severity: "HIGH", File: "a.txt", Line: 1, Problem: "x", Confidence: "HIGH",
 		Reviewers: []string{"bruce"}, Disagreement: "MEDIUM vs HIGH",
