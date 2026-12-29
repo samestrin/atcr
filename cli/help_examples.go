@@ -299,6 +299,11 @@ var helpExamples = map[string][]helpExample{
 		{"atcr status <id>", "one review by id"},
 		{"atcr status --axi", "the same fields and next steps, for an agent"},
 	},
+	"atcr trace": {
+		{"atcr trace", "the latest review's calls, per agent and stage"},
+		{"atcr trace <id> --json", "one review, every column, as JSON"},
+		{"atcr trace --axi --fields agent,cost_usd,checks.type,checks.error", "chosen columns, for an agent"},
+	},
 	"atcr trust": {
 		{"atcr trust <provider>", "trust one project-defined provider"},
 		{"atcr trust --all", "trust every provider in .atcr/registry.yaml"},

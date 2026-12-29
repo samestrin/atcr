@@ -601,6 +601,15 @@ No flags.
 | `--axi` | bool | `false` |  |
 | `--legacy-pipe` | bool | `false` | deprecated alias |
 
+### `atcr trace`
+
+| Flag | Type | Default | Status |
+|---|---|---|---|
+| `--axi` | bool | `false` |  |
+| `--fields` | string | `` |  |
+| `--json` | bool | `false` |  |
+| `--legacy-pipe` | bool | `false` | deprecated alias |
+
 ### `atcr trust`
 
 | Flag | Type | Default | Status |

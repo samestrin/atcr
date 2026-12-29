@@ -632,6 +632,7 @@ func newRootCmd(resolveClient func(usageOverride string) (client *telemetry.Clie
 		newGithubCmd(),
 		newRangeCmd(),
 		newStatusCmd(),
+		newTraceCmd(),
 		newInitCmd(),
 		newQuickstartCmd(),
 		newServeCmd(),

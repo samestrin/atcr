@@ -54,6 +54,7 @@ Every command whose output is a result has an AXI rendering:
 | `atcr reconcile` | default on the agent path; `--axi` forces it | a TOON object of the run values (`findings`, `sources`, `reconciled_dir`) |
 | `atcr verify` | default on the agent path; `--axi` forces it | a TOON object of the run values (`findings`, `confirmed`, `refuted`, `unverifiable`, `reconciled_dir`) |
 | `atcr status` | default on the agent path; `--axi` forces it | a TOON object of the review status (the `ReviewStatus` fields of the JSON document) |
+| `atcr trace` | default on the agent path; `--axi` forces it | `{review_id, run_id, calls, prompt_tokens, completion_tokens, cost_usd, total_duration_ms, longest_duration_ms, retried_calls, errored_calls, skipped_lines, agents[agent,calls,prompt_tokens,completion_tokens], stages[agent,stage,calls,total_duration_ms], checks[type,seqs,occurrences,wasted_prompt_tokens]}`: the totals of the review's call log (`--fields` selects or restores columns) |
 | `atcr debate` | default on the agent path; `--axi` forces it | a TOON object of the run values and next steps |
 | `atcr diff-smell` | default on the agent path; no `--axi` flag | `{ok, verdict, hard, soft, count, items[severity,type,file:line,evidence]}` (`--fields` selects columns); a clean scan has `count: 0`, and the hidden `verify diff` alias behaves the same |
 | `atcr debt clean` | default on the agent path; `--axi` forces it | a token-dense TOON `{items, summary}` payload; item rows default to four fields, and `--fields` selects or restores columns ([technical-debt](technical-debt.md#atcr-debt-filter-clean-and-group)) |
@@ -175,7 +176,7 @@ Before this, atcr emitted a custom pipe-delimited variant (`findings[N|]{a|b}:`)
 | `atcr --axi` | `--legacy-pipe` |
 | every AXI surface above, including `report --format axi`, except `reconcile --axi`, `verify --axi`, `status --axi`, `debate --axi` and the `debt` AXI surfaces | `ATCR_LEGACY_PIPE=1` |
 
-`atcr reconcile --axi`, `atcr verify --axi`, `atcr status --axi`, `atcr debate --axi`, `atcr debt clean --axi`, `atcr debt filter --axi`, `atcr debt group --axi` and `atcr debt validate --axi` have no legacy pipe encoding: they reject `--legacy-pipe` as a usage error (exit 2) and ignore `ATCR_LEGACY_PIPE`. `ATCR_LEGACY_PIPE=1` is a global switch over the AXI surface only; non-AXI formats ignore it. Every legacy route writes one warning to stderr (never stdout), and the exit code does not change. It is a log record, so it honors `--log-format` and `ATCR_LOG_LEVEL`, and it names the switch that turned the legacy path on (`--legacy-pipe`, `ATCR_LEGACY_PIPE` or `--format pipe`). In the default text format it reads:
+`atcr reconcile --axi`, `atcr verify --axi`, `atcr status --axi`, `atcr trace --axi`, `atcr debate --axi`, `atcr debt clean --axi`, `atcr debt filter --axi`, `atcr debt group --axi` and `atcr debt validate --axi` have no legacy pipe encoding: they reject `--legacy-pipe` as a usage error (exit 2) and ignore `ATCR_LEGACY_PIPE`. `ATCR_LEGACY_PIPE=1` is a global switch over the AXI surface only; non-AXI formats ignore it. Every legacy route writes one warning to stderr (never stdout), and the exit code does not change. It is a log record, so it honors `--log-format` and `ATCR_LOG_LEVEL`, and it names the switch that turned the legacy path on (`--legacy-pipe`, `ATCR_LEGACY_PIPE` or `--format pipe`). In the default text format it reads:
 
 ```
 time=... level=WARN msg="warning: pipe-delimited AXI output is deprecated and will be removed in a future release; migrate to standard TOON. (enabled by ATCR_LEGACY_PIPE)"
@@ -477,6 +478,9 @@ cheap. Ask for more only when the next decision needs it:
 | `atcr debt group` group rows | `theme`, `path_pattern`, `count`, `total_minutes` |
 | `atcr debt clean` `by_severity` rows | `severity`, `open`, `deferred`, `unreproducible` |
 | `atcr debt validate` items | `id`, `file:line`, `status`, `reason` |
+| `atcr trace` agents | `agent`, `calls`, `prompt_tokens`, `completion_tokens` |
+| `atcr trace` `stages` rows | `agent`, `stage`, `calls`, `total_duration_ms` |
+| `atcr trace` `checks` rows | `type`, `seqs`, `occurrences`, `wasted_prompt_tokens` |
 | `atcr benchmark fit` | `persona`, `model`, `verdict`, `reasons` |
 | `atcr quality-report` | `persona`, `model`, `dismissed_count`, `dismissal_rate` |
 | `atcr history` | `package`, `critical`, `high`, `total` |

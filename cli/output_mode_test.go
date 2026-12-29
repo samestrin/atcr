@@ -119,6 +119,7 @@ var axiModeCommands = []string{
 	"verify",
 	"debate",
 	"status",
+	"trace",
 	"debt clean",
 	"debt filter",
 	"debt group",
@@ -312,7 +313,7 @@ func TestOutputMode_NonFileWriterKeepsText(t *testing.T) {
 // TestOutputMode_ExplicitJSONBeatsTheDefault: the debt commands' --json is an
 // explicit format choice, so it wins over the pipe default and ATCR_FORMAT=axi.
 func TestOutputMode_ExplicitJSONBeatsTheDefault(t *testing.T) {
-	for _, path := range []string{"debt clean", "debt filter", "debt group", "debt validate", "debt list", "debt resolve", "debt locks", "personas list"} {
+	for _, path := range []string{"debt clean", "debt filter", "debt group", "debt validate", "debt list", "debt resolve", "debt locks", "personas list", "trace"} {
 		t.Run(path, func(t *testing.T) {
 			isolate(t)
 			clearOutputModeEnv(t)
