@@ -1,10 +1,13 @@
 package cli
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"flag"
 	"go/parser"
 	"go/token"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -53,6 +56,22 @@ func assertTraceGolden(t *testing.T, repo, name, got string) {
 	want, err := os.ReadFile(path)
 	require.NoError(t, err)
 	assert.Equal(t, string(want), got)
+}
+
+// traceRefusal runs trace with args, which must fail, and returns its error.
+// Nothing may have been printed on stdout.
+func traceRefusal(t *testing.T, wantCode int, args ...string) string {
+	t.Helper()
+	var out bytes.Buffer
+	root := NewRootCmd()
+	root.SetArgs(append([]string{"trace"}, args...))
+	root.SetOut(&out)
+	root.SetErr(io.Discard)
+	err := root.ExecuteContext(context.Background())
+	require.Error(t, err, args)
+	assert.Equal(t, wantCode, exitCode(err), args)
+	assert.Empty(t, out.String())
+	return err.Error()
 }
 
 func traceJSON(t *testing.T, args ...string) calltrace.Trace {
@@ -126,9 +145,7 @@ func TestTrace_ReviewArgument(t *testing.T) {
 	})
 	t.Run("no latest", func(t *testing.T) {
 		isolate(t)
-		code, _, stderr := execCmdSplit(t, "trace", "--json")
-		assert.Equal(t, exitUsage, code)
-		assert.Contains(t, stderr, "no usable .atcr/latest pointer")
+		assert.Contains(t, traceRefusal(t, exitUsage, "--json"), "no usable .atcr/latest pointer")
 	})
 	t.Run("paths", func(t *testing.T) {
 		traceFixture(t, "populated")
@@ -151,23 +168,16 @@ func TestTrace_ReviewArgument(t *testing.T) {
 			"review not found: nowhere": {"nowhere"},
 			"accepts at most 1 arg(s)":  {"populated", "other"},
 		} {
-			code, stdout, stderr := execCmdSplit(t, append([]string{"trace", "--json"}, args...)...)
-			assert.Equal(t, exitUsage, code, args)
-			assert.Contains(t, stderr, want)
-			assert.Empty(t, stdout)
+			assert.Contains(t, traceRefusal(t, exitUsage, append([]string{"--json"}, args...)...), want)
 		}
 		// A file is not a review folder.
 		file := filepath.Join(fanout.ReviewsRoot("."), "populated", calltrace.FileName)
-		code, _, stderr := execCmdSplit(t, "trace", "--json", file)
-		assert.Equal(t, exitUsage, code)
-		assert.Contains(t, stderr, "review not found")
+		assert.Contains(t, traceRefusal(t, exitUsage, "--json", file), "review not found")
 	})
 	t.Run("unreadable log", func(t *testing.T) {
 		traceFixture(t, "missing")
 		require.NoError(t, os.Mkdir(filepath.Join(fanout.ReviewsRoot("."), "missing", calltrace.FileName), 0o755))
-		code, _, stderr := execCmdSplit(t, "trace", "--json", "missing")
-		assert.Equal(t, exitFailure, code)
-		assert.Contains(t, stderr, "not a regular file")
+		assert.Contains(t, traceRefusal(t, exitFailure, "--json", "missing"), "not a regular file")
 	})
 }
 

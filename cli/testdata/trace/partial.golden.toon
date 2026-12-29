@@ -1,0 +1,17 @@
+review_id: partial
+run_id: 2026-12-28_demo
+calls: 1
+prompt_tokens: 18000
+completion_tokens: 900
+cost_usd: 0.0204
+total_duration_ms: 42000
+longest_duration_ms: 42000
+retried_calls: 0
+errored_calls: 0
+skipped_lines: 1
+agents[1]{agent,calls,prompt_tokens,completion_tokens}:
+  greta,1,18000,900
+stages[1]{agent,stage,calls,total_duration_ms}:
+  greta,review,1,42000
+checks[0]:
+help[1]: "atcr review  # partial log: 1 line of calls.jsonl could not be read, as when a run is killed, and the totals leave that out; a new review writes a whole log"

@@ -345,13 +345,18 @@ func writeAXIHelp(w io.Writer, payload toon.Object, lines []string) error {
 // --log-format json each line rides the context logger instead (the
 // warnLegacyPipe pattern), so stderr stays NDJSON-only.
 func writeNextStepsCmd(cmd *cobra.Command, key suggestionKey, inv invocation) {
-	if !jsonLogFormat(cmd) {
-		writeNextSteps(cmd.ErrOrStderr(), key, inv)
-		return
-	}
-	logger := log.FromContext(cmd.Context())
-	for _, line := range renderSuggestions(key, inv) {
-		logger.Warn("Next: " + line)
+	writeNextCommands(cmd, renderSuggestions(key, inv))
+}
+
+// writeNextCommands is writeNextStepsCmd for lines that are not the registry's.
+func writeNextCommands(cmd *cobra.Command, lines []string) {
+	asJSON, logger := jsonLogFormat(cmd), log.FromContext(cmd.Context())
+	for _, line := range lines {
+		if asJSON {
+			logger.Warn("Next: " + line)
+			continue
+		}
+		_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "Next: "+line)
 	}
 }
 

@@ -1,0 +1,150 @@
+{
+  "review_id": "populated",
+  "run_id": "2026-12-28_demo",
+  "calls": 6,
+  "prompt_tokens": 48000,
+  "completion_tokens": 9622,
+  "cost_usd": 0.3816,
+  "total_duration_ms": 166500,
+  "longest_duration_ms": 65500,
+  "retried_calls": 1,
+  "errored_calls": 1,
+  "skipped_lines": 0,
+  "agents": [
+    {
+      "agent": "bruce",
+      "calls": 2,
+      "prompt_tokens": 18000,
+      "completion_tokens": 8192,
+      "cost_usd": 0.0531,
+      "total_duration_ms": 95500,
+      "longest_duration_ms": 65500,
+      "retried_calls": 0,
+      "errored_calls": 1
+    },
+    {
+      "agent": "greta",
+      "calls": 4,
+      "prompt_tokens": 30000,
+      "completion_tokens": 1430,
+      "cost_usd": 0.3285,
+      "total_duration_ms": 71000,
+      "longest_duration_ms": 42000,
+      "retried_calls": 1,
+      "errored_calls": 0
+    }
+  ],
+  "stages": [
+    {
+      "agent": "bruce",
+      "stage": "review",
+      "calls": 1,
+      "prompt_tokens": 18000,
+      "completion_tokens": 8192,
+      "cost_usd": 0.0531,
+      "total_duration_ms": 65500,
+      "longest_duration_ms": 65500,
+      "retried_calls": 0,
+      "errored_calls": 0
+    },
+    {
+      "agent": "bruce",
+      "stage": "verify",
+      "calls": 1,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "cost_usd": 0,
+      "total_duration_ms": 30000,
+      "longest_duration_ms": 30000,
+      "retried_calls": 0,
+      "errored_calls": 1
+    },
+    {
+      "agent": "greta",
+      "stage": "review",
+      "calls": 2,
+      "prompt_tokens": 25000,
+      "completion_tokens": 1200,
+      "cost_usd": 0.0285,
+      "total_duration_ms": 54000,
+      "longest_duration_ms": 42000,
+      "retried_calls": 1,
+      "errored_calls": 0
+    },
+    {
+      "agent": "greta",
+      "stage": "verify",
+      "calls": 2,
+      "prompt_tokens": 5000,
+      "completion_tokens": 230,
+      "cost_usd": 0.3,
+      "total_duration_ms": 17000,
+      "longest_duration_ms": 9000,
+      "retried_calls": 0,
+      "errored_calls": 0
+    }
+  ],
+  "checks": [
+    {
+      "type": "truncated",
+      "seqs": [
+        2
+      ],
+      "occurrences": 1,
+      "agent": "bruce",
+      "stage": "review",
+      "model": "kimi-k3",
+      "attempts": 1,
+      "finish_reason": "length",
+      "error": "",
+      "prompt_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "wasted_prompt_tokens": 0
+    },
+    {
+      "type": "error",
+      "seqs": [
+        4
+      ],
+      "occurrences": 1,
+      "agent": "bruce",
+      "stage": "verify",
+      "model": "kimi-k3",
+      "attempts": 1,
+      "finish_reason": "",
+      "error": "chat completion: 503 service unavailable, giving up",
+      "prompt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "wasted_prompt_tokens": 0
+    },
+    {
+      "type": "retried",
+      "seqs": [
+        3
+      ],
+      "occurrences": 1,
+      "agent": "greta",
+      "stage": "review",
+      "model": "glm-5",
+      "attempts": 3,
+      "finish_reason": "stop",
+      "error": "",
+      "prompt_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "wasted_prompt_tokens": 0
+    },
+    {
+      "type": "duplicate",
+      "seqs": [
+        5,
+        6
+      ],
+      "occurrences": 2,
+      "agent": "greta",
+      "stage": "verify",
+      "model": "glm-5",
+      "attempts": 2,
+      "finish_reason": "stop",
+      "error": "",
+      "prompt_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "wasted_prompt_tokens": 2500
+    }
+  ]
+}

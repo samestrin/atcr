@@ -153,20 +153,14 @@ func TestTraceAXI_AllMatchesJSON(t *testing.T) {
 func TestTraceAXI_FieldsRefused(t *testing.T) {
 	traceFixture(t, "populated")
 	for _, spec := range []string{"agnet", "stage", "stages.model", "checks.cost_usd", "seqs", "agents.calls"} {
-		code, _, stderr := execCmdSplit(t, "trace", "populated", "--axi", "--fields", spec)
-		assert.Equal(t, exitUsage, code, spec)
-		assert.Contains(t, stderr, spec)
-		assert.Contains(t, stderr, "checks.wasted_prompt_tokens", "the error lists the valid names")
+		msg := traceRefusal(t, exitUsage, "populated", "--axi", "--fields", spec)
+		assert.Contains(t, msg, spec)
+		assert.Contains(t, msg, "checks.wasted_prompt_tokens", "the error lists the valid names")
 	}
 	for _, mode := range []string{"--json", "--human"} {
-		code, stdout, stderr := execCmdSplit(t, "trace", "populated", mode, "--fields", "agent")
-		assert.Equal(t, exitUsage, code, mode)
-		assert.Contains(t, stderr, "--fields applies only to standard AXI output")
-		assert.Empty(t, stdout)
+		assert.Contains(t, traceRefusal(t, exitUsage, "populated", mode, "--fields", "agent"), "--fields applies only to standard AXI output")
 	}
-	code, _, stderr := execCmdSplit(t, "trace", "populated", "--axi", "--legacy-pipe")
-	assert.Equal(t, exitUsage, code)
-	assert.Contains(t, stderr, "--legacy-pipe is not supported by trace")
+	assert.Contains(t, traceRefusal(t, exitUsage, "populated", "--axi", "--legacy-pipe"), "--legacy-pipe is not supported by trace")
 }
 
 // seqStrings is a JSON seqs array as the TOON cell splits.
