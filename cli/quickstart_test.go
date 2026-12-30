@@ -553,7 +553,7 @@ func TestQuickstart_StdinNotTTY_SkipsKeyPrompt(t *testing.T) {
 	out := &bytes.Buffer{}
 	done := make(chan error, 1)
 	go func() {
-		done <- runQuickstart(quickstartOpts{dir: dir, in: r, out: out, errOut: &bytes.Buffer{}})
+		done <- runQuickstart(quickstartOpts{dir: dir, in: r, isTerminal: fileIsTerminal, out: out, errOut: &bytes.Buffer{}})
 	}()
 	select {
 	case err := <-done:
@@ -578,7 +578,7 @@ func TestQuickstart_StdinDevNull_SkipsKeyPrompt(t *testing.T) {
 	t.Cleanup(func() { _ = devNull.Close() })
 
 	out := &bytes.Buffer{}
-	require.NoError(t, runQuickstart(quickstartOpts{dir: dir, in: devNull, out: out, errOut: &bytes.Buffer{}}))
+	require.NoError(t, runQuickstart(quickstartOpts{dir: dir, in: devNull, isTerminal: fileIsTerminal, out: out, errOut: &bytes.Buffer{}}))
 	assert.NotContains(t, out.String(), "Paste your API key", "no prompt when stdin is /dev/null")
 	assert.Contains(t, out.String(), "stdin is not a terminal")
 	assert.Contains(t, out.String(), "export LLM_SYNTHETIC_API_KEY=<your-key>")

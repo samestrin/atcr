@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -218,36 +219,30 @@ func TestSetupAXI_QuickstartNeverWaitsOnStdin(t *testing.T) {
 }
 
 // Exception 14: the AXI surfaces do not prompt. Even with a terminal on
-// stdin, a piped (AXI) quickstart prints its receipt and never reads stdin;
-// the human path with the same terminal stdin still prompts.
+// stdin, an AXI quickstart collects its receipt and never reads stdin; the
+// human path with the same terminal stdin still prompts. It calls runQuickstart
+// so the pipe can stand in for a terminal through quickstartOpts.
 func TestSetupAXI_QuickstartTerminalStdinStillNoPrompt(t *testing.T) {
 	isolate(t)
-	clearOutputModeEnv(t)
-	orig := stdinIsTerminal
-	stdinIsTerminal = func(*os.File) bool { return true }
-	t.Cleanup(func() { stdinIsTerminal = orig })
-
 	r, w, err := os.Pipe()
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = r.Close(); _ = w.Close() })
+	terminal := func(*os.File) bool { return true }
 
-	type result struct {
-		code           int
-		stdout, stderr string
-	}
-	done := make(chan result, 1)
+	var rep quickstartReport
+	out := &bytes.Buffer{}
+	done := make(chan error, 1)
 	go func() {
-		code, stdout, stderr := execPipedIn(t, r, "quickstart", "--offline")
-		done <- result{code, stdout, stderr}
+		done <- runQuickstart(quickstartOpts{
+			dir: ".", in: r, isTerminal: terminal, out: out, errOut: &bytes.Buffer{}, axi: true, report: &rep,
+		})
 	}()
 	select {
-	case got := <-done:
-		require.Equal(t, 0, got.code, "stderr: %s", got.stderr)
-		m := decodeAXI(t, got.stdout)
-		assert.Equal(t, true, m["ok"])
-		assert.NotContains(t, got.stdout, "Paste your API key", "AXI never prompts, even with a terminal on stdin")
-		help, _ := m["help"].([]any)
-		assert.Contains(t, help, "export LLM_SYNTHETIC_API_KEY=<your-key>")
+	case err := <-done:
+		require.NoError(t, err)
+		assert.NotContains(t, out.String(), "Paste your API key", "AXI never prompts, even with a terminal on stdin")
+		assert.NotContains(t, out.String(), "stdin is not a terminal", "the AXI guard skips the prompt, not the terminal check")
+		assert.Equal(t, "LLM_SYNTHETIC_API_KEY", rep.keyEnv, "the receipt still gets its export hint")
 	case <-time.After(10 * time.Second):
 		_ = w.Close()
 		<-done
@@ -256,16 +251,41 @@ func TestSetupAXI_QuickstartTerminalStdinStillNoPrompt(t *testing.T) {
 
 	t.Run("human path still prompts", func(t *testing.T) {
 		isolate(t)
-		clearOutputModeEnv(t)
 		// Answer the key prompt and skip the profile prompt, so the human wizard
-		// proves the seam's terminal path still reads.
+		// proves the terminal path still reads.
 		_, err := w.Write([]byte("MYSECRETKEY\n\n"))
 		require.NoError(t, err)
-		code, stdout, stderr := execPipedIn(t, r, "quickstart", "--offline", "--human")
-		require.Equal(t, 0, code, "stderr: %s", stderr)
-		assert.Contains(t, stdout, "Paste your API key", "the human wizard keeps its prompt")
-		assert.NotContains(t, stdout, "MYSECRETKEY", "the key stays masked off a terminal stdout")
+		out := &bytes.Buffer{}
+		require.NoError(t, runQuickstart(quickstartOpts{
+			dir: ".", in: r, isTerminal: terminal, out: out, errOut: &bytes.Buffer{},
+		}))
+		assert.Contains(t, out.String(), "Paste your API key", "the human wizard keeps its prompt")
+		assert.Contains(t, out.String(), "export LLM_SYNTHETIC_API_KEY=******", "the answer was read")
+		assert.NotContains(t, out.String(), "MYSECRETKEY", "the key stays masked off a terminal stdout")
 	})
+}
+
+// The command itself must supply the real terminal check: with a terminal on
+// stdin, `atcr quickstart --human` prompts. The master side of a Linux pty is a
+// terminal, and what is written to it echoes back as the answer to the prompt.
+func TestSetupAXI_QuickstartHumanPromptsOnRealTerminal(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("needs a Linux pty")
+	}
+	isolate(t)
+	clearOutputModeEnv(t)
+	tty, err := os.OpenFile("/dev/ptmx", os.O_RDWR, 0)
+	if err != nil {
+		t.Skipf("no pty here: %v", err)
+	}
+	t.Cleanup(func() { _ = tty.Close() })
+	_, err = tty.Write([]byte("\n"))
+	require.NoError(t, err)
+
+	code, stdout, stderr := execPipedIn(t, tty, "quickstart", "--offline", "--human")
+	require.Equal(t, 0, code, "stderr: %s", stderr)
+	assert.Contains(t, stdout, "Paste your API key")
+	assert.Contains(t, stdout, "No problem. When you have a key")
 }
 
 func TestSetupAXI_QuickstartHumanUnchanged(t *testing.T) {
@@ -399,7 +419,7 @@ func TestSetupAXI_ErrorPathsAreStructured(t *testing.T) {
 }
 
 // execPipedIn is execPiped with a chosen stdin, for the never-waits and
-// terminal-stdin cases.
+// real-terminal cases.
 func execPipedIn(t *testing.T, in io.Reader, args ...string) (code int, stdout, stderr string) {
 	t.Helper()
 	r, w, err := os.Pipe()
