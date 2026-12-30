@@ -1,0 +1,1 @@
+- `atcr debt import` now keeps a File cell's line range: a cell like `a.go:109-133` imports as line 109 with `line_end` 133 instead of keeping only the start line. Re-importing an older table backfills `line_end` for the rows that name a range, writing each such row once. (epic 191)
