@@ -203,6 +203,7 @@ func importRecord(it localdebt.TDItem, source localdebt.SourceReport) (localdebt
 		Severity:      normalizeSeverity(clean(it.Severity)),
 		File:          clean(it.File),
 		Line:          it.FileLine,
+		LineEnd:       it.FileLineEnd,
 		Problem:       clean(it.Problem),
 		Fix:           clean(it.Fix),
 		Category:      clean(it.Category),

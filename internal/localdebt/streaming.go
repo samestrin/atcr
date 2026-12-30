@@ -127,6 +127,7 @@ type summaryLine struct {
 	// path started reading them; they still type-check exactly as before.)
 	Occurrences  int `json:"occurrences"`
 	Attempts     int `json:"attempts"`
+	LineEnd      int `json:"line_end"`
 	SourceReport struct {
 		Line    int        `json:"line"`
 		Path    jsonString `json:"path"`

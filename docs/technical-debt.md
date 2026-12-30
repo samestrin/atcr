@@ -409,6 +409,7 @@ rather than a fabricated value that `resolve` could not match.
 | `reconciler_feedback` | object | **v3** — a verdict on how reconcile grouped the finding, not on the finding: `{"kind": …, "with": …, "reason": …}`, where `kind` is `wrong-merge`, `wrong-split` or `wrong-category` and `with` (only on `wrong-split`, optional) is the partner finding's id. It never changes `status`, and a record carrying it is not counted as a sighting in `occurrences`; absent on every unannotated record |
 | `attempts` | int | **v4** — how many times a fix was tried, from the `Attempts` column of a technical-debt README table; never negative, absent when none was recorded |
 | `reported_by` | string | **v4** — who filed the finding: the `Source` column of a technical-debt README table (a seat such as `paperclip-reviewer`) or `atcr debt add --reported-by`; absent when none was recorded. It belongs to the finding, not to one record: the fold gives the effective record the newest reporter any record of the id names, so a resolution written without one keeps it |
+| `line_end` | int | **v4** — last line of the range the finding spans, when a technical-debt README table's `File` cell names one (`a.go:109-133` is `line` 109, `line_end` 133); absent when no range was recorded. It is not part of the id, and the fold carries it as it does `reported_by` |
 
 Reads are tolerant in one direction only: a v1, v2 or v3 record decodes cleanly, with
 zero values for fields that did not exist yet, and a record with no `origin`
@@ -570,8 +571,9 @@ atcr debt import <debt-dir>/README.md             # write it
 Flags: `--store`, `--dry-run`.
 
 Each row keeps its status, its attempts and its `Source` cell (the seat that
-reported it), which is stored as `reported_by`. The marker in the second column sets
-the status:
+reported it), which is stored as `reported_by`. A line range in the File cell
+(`a.go:109-133`) is stored as `line` and `line_end`. The marker in the second
+column sets the status:
 
 | Marker | Status |
 |--------|--------|
@@ -622,7 +624,11 @@ Importing the same table again restores the `Source` of items imported before
 `reported_by` existed: each such row differs from its stored record only by the
 reporter, so it is written once more, and every read takes the reporter from it
 (see `reported_by` in the [record schema](#record-schema-v4)). A row with no
-`Source` is still skipped as already in the store.
+`Source` is still skipped as already in the store. The range of an item imported
+before `line_end` existed is restored the same way: only the rows that name a
+range are written once more. Import the README under the name the first import
+read: those rows are refused from a renamed copy, because the store would then
+hold two sources for one table.
 
 ### `atcr debt dashboard`
 
