@@ -278,3 +278,102 @@ func TestDebtFilter_SaysWhenAConversionIsUnfinished(t *testing.T) {
 		})
 	}
 }
+
+// debtAttemptsStore holds four open items at attempts 0, 2, 5 and 0 (z.go, LOW),
+// plus one whose newest line is the status event `debt resolve` appends: it was
+// filed open at 5 attempts and is attempts-exhausted now. The last item's older
+// line says 1 and its newest 2, so only the effective record's count is right.
+func debtAttemptsStore(t *testing.T) string {
+	t.Helper()
+	rec := func(file, sev, conf string, attempts int) localdebt.Record {
+		r := localdebt.Record{
+			SchemaVersion: localdebt.SchemaVersion, RunID: "2026-10-01T10:00:00Z-x", Timestamp: "2026-10-01T10:00:00Z",
+			Severity: sev, File: file, Line: 1, EstMinutes: 5,
+			Confidence: conf, Problem: "p", Fix: "f", Category: "cat", Attempts: attempts,
+		}
+		r.StampID()
+		return r
+	}
+	exhausted := rec("x.go", "HIGH", "high", 5)
+	older := rec("m.go", "MEDIUM", "high", 1)
+	newer := older
+	newer.RunID, newer.Timestamp, newer.Attempts = "2026-10-02T10:00:00Z-x", "2026-10-02T10:00:00Z", 2
+	dir := writeLocalDebt(t, rec("a.go", "CRITICAL", "high", 0), older, newer,
+		rec("c.go", "HIGH", "low", 5), rec("z.go", "LOW", "high", 0), exhausted)
+	_, err := runDebt(t, "resolve", exhausted.ID, "--dir", dir, "--status", localdebt.StatusAttemptsExhausted, "--reason", "tried")
+	require.NoError(t, err)
+	return dir
+}
+
+// Epic 190 T1: --min-attempts and --max-attempts are inclusive, and 0 is a bound.
+func TestDebtFilter_AttemptsBounds(t *testing.T) {
+	dir := debtAttemptsStore(t)
+	cases := []struct {
+		name     string
+		args     []string
+		files    []string
+		excluded int
+	}{
+		{"omitted", nil, []string{"a.go", "c.go", "m.go", "z.go"}, 0},
+		{"max 0 is a bound", []string{"--max-attempts=0"}, []string{"a.go", "z.go"}, 2},
+		{"max is inclusive", []string{"--max-attempts", "2"}, []string{"a.go", "m.go", "z.go"}, 1},
+		{"min 0 keeps all", []string{"--min-attempts", "0"}, []string{"a.go", "c.go", "m.go", "z.go"}, 0},
+		{"min is inclusive", []string{"--min-attempts", "2"}, []string{"c.go", "m.go"}, 2},
+		{"min above 2", []string{"--min-attempts", "3"}, []string{"c.go"}, 3},
+		{"both", []string{"--min-attempts", "1", "--max-attempts", "4"}, []string{"m.go"}, 3},
+		{"both on one value", []string{"--min-attempts", "5", "--max-attempts", "5"}, []string{"c.go"}, 3},
+		{"status event, min", []string{"--status", "attempts-exhausted", "--min-attempts", "5"}, []string{"x.go"}, 0},
+		{"status event, max", []string{"--status", "attempts-exhausted", "--max-attempts", "4"}, []string{}, 1},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			out, err := runDebt(t, append([]string{"filter", "--dir", dir}, tc.args...)...)
+			require.NoError(t, err)
+			var got debtFilterDoc
+			require.NoError(t, json.Unmarshal([]byte(out), &got))
+			assert.Equal(t, tc.files, filesOf(got.Items))
+			assert.Equal(t, len(tc.files), got.Summary.Matched)
+			assert.Equal(t, tc.excluded, got.Summary.ExcludedByAttempts)
+			assert.Zero(t, got.Summary.ExcludedBySeverity)
+			assert.Zero(t, got.Summary.ExcludedByConfidence)
+			assert.Equal(t, got.Summary.Total, got.Summary.Matched+got.Summary.ExcludedByAttempts)
+		})
+	}
+}
+
+// A row is counted once, under the first filter that drops it: severity, then
+// confidence, then attempts, the order td-filter counts in.
+func TestDebtFilter_AttemptsCountedApart(t *testing.T) {
+	dir := debtAttemptsStore(t)
+	args := []string{"debt", "filter", "--dir", dir, "--severity", "critical,high,medium", "--confidence", "high", "--min-attempts", "2"}
+	code, stdout, stderr := execCmdSplit(t, append(args, "--json")...)
+	require.Equal(t, 0, code, stderr)
+	var got debtFilterDoc
+	require.NoError(t, json.Unmarshal([]byte(stdout), &got))
+	assert.Equal(t, []string{"m.go"}, filesOf(got.Items))
+	assert.Equal(t, debtFilterSummary{
+		Total: 4, Matched: 1, Max: 10, Mode: "quick-wins",
+		ExcludedBySeverity: 1, ExcludedByConfidence: 1, ExcludedByAttempts: 1,
+	}, got.Summary)
+
+	code, stdout, stderr = execCmdSplit(t, append(args, "--axi")...)
+	require.Equal(t, 0, code, stderr)
+	assert.Contains(t, stdout, "excluded_by_confidence: 1\n")
+	assert.Contains(t, stdout, "excluded_by_attempts: 1\n")
+}
+
+func TestDebtFilter_AttemptsUsageErrors(t *testing.T) {
+	dir := debtAttemptsStore(t)
+	for _, name := range []string{"--min-attempts", "--max-attempts"} {
+		for _, v := range []string{"-1", "2.5", "abc", ""} {
+			// Through the real root, whose flag-error hook makes a parse error exit 2.
+			code, stdout, stderr := execCmdSplit(t, "debt", "filter", "--json", "--dir", dir, name+"="+v)
+			assert.Equal(t, exitUsage, code, "%s=%q: %s", name, v, stderr)
+			assert.Empty(t, stdout, "%s=%q", name, v)
+		}
+	}
+	_, err := runDebt(t, "filter", "--dir", dir, "--min-attempts", "5", "--max-attempts", "2")
+	require.Error(t, err)
+	assert.Equal(t, exitUsage, exitCode(err))
+	assert.Contains(t, err.Error(), "--min-attempts 5 is greater than --max-attempts 2")
+}

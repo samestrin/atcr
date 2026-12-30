@@ -28,8 +28,8 @@ const (
 )
 
 // debtFilterSummary is the `summary` half of the {items, summary} document. Its
-// keys are td-filter's, minus the group and attempts counters (the store carries
-// neither); total_unchecked is named total here because "unchecked" is README
+// keys are td-filter's, minus the group counter (the store carries no group);
+// total_unchecked is named total here because "unchecked" is README
 // vocabulary — it counts the records in the chosen --status.
 type debtFilterSummary struct {
 	Total                int    `json:"total"`
@@ -38,6 +38,7 @@ type debtFilterSummary struct {
 	Mode                 string `json:"mode"`
 	ExcludedBySeverity   int    `json:"excluded_by_severity"`
 	ExcludedByConfidence int    `json:"excluded_by_confidence"`
+	ExcludedByAttempts   int    `json:"excluded_by_attempts"`
 }
 
 type debtFilterDoc struct {
@@ -46,7 +47,7 @@ type debtFilterDoc struct {
 }
 
 // newDebtFilterCmd is the deterministic selection step td-filter was: status,
-// mode, severity, confidence, then the --max cap. It is a command of its own, not
+// mode, severity, confidence, attempts, then the --max cap. It is a command of its own, not
 // flags on `debt list`, so list's defaults (no cap, a table) stay untouched; it
 // shares debtFilter and the severity order with it.
 func newDebtFilterCmd() *cobra.Command {
@@ -61,6 +62,8 @@ func newDebtFilterCmd() *cobra.Command {
 	cmd.Flags().String("confidence", "", "comma list of confidences to keep ("+debtFilterConfidenceList+"; empty = all)")
 	cmd.Flags().String("status", statusOpen, "status to select (exact: "+debtListStatusList()+")")
 	cmd.Flags().String("mode", filterModeQuickWins, "quick-wins (est < 30) | backlog (30 <= est < 2880) | all")
+	cmd.Flags().Int("min-attempts", 0, "keep items with at least this many fix attempts (omit = no floor)")
+	cmd.Flags().Int("max-attempts", 0, "keep items with at most this many fix attempts (0 = never tried; omit = no ceiling)")
 	cmd.Flags().Int("max", 10, "cap on how many items are returned, most severe first (0 = no cap)")
 	cmd.Flags().Bool("json", false, "emit {items, summary} as JSON (the default output)")
 	// The root PersistentPreRunE propagates this into the command context, as it
@@ -122,6 +125,17 @@ func runDebtFilter(cmd *cobra.Command, _ []string) error {
 	if limit < 0 {
 		return usageError(fmt.Errorf("invalid --max %d: expected a non-negative number", limit))
 	}
+	minAttempts, err := attemptsBound(cmd, "min-attempts")
+	if err != nil {
+		return err
+	}
+	maxAttempts, err := attemptsBound(cmd, "max-attempts")
+	if err != nil {
+		return err
+	}
+	if minAttempts != nil && maxAttempts != nil && *minAttempts > *maxAttempts {
+		return usageError(fmt.Errorf("--min-attempts %d is greater than --max-attempts %d: no item can match both", *minAttempts, *maxAttempts))
+	}
 	fields, err := fieldsFlag(cmd, debtItemFieldsValid, axiFromContext(cmd.Context()))
 	if err != nil {
 		return err
@@ -137,6 +151,8 @@ func runDebtFilter(cmd *cobra.Command, _ []string) error {
 		Confidence:   mustFlag(cmd, "confidence"),
 		EstFloor:     floor,
 		EstCeil:      ceil,
+		MinAttempts:  minAttempts,
+		MaxAttempts:  maxAttempts,
 	}
 	// One summary read feeds the count and the selection, so a writer landing
 	// mid-command cannot make summary.matched disagree with what was selected.
@@ -193,6 +209,22 @@ func runDebtFilter(cmd *cobra.Command, _ []string) error {
 	return renderDebtDocJSON(out, doc)
 }
 
+// attemptsBound reads one attempts flag: nil when it was not given, so an
+// explicit 0 stays a bound (td-filter reads 0 as unbounded; this does not).
+func attemptsBound(cmd *cobra.Command, name string) (*int, error) {
+	if !cmd.Flags().Changed(name) {
+		return nil, nil
+	}
+	n, err := cmd.Flags().GetInt(name)
+	if err != nil {
+		return nil, err
+	}
+	if n < 0 {
+		return nil, usageError(fmt.Errorf("invalid --%s %d: expected a non-negative number", name, n))
+	}
+	return &n, nil
+}
+
 func splitFilterList(s string) []string {
 	var out []string
 	for _, e := range strings.Split(s, ",") {
@@ -205,14 +237,17 @@ func splitFilterList(s string) []string {
 
 // summarizeDebtFilter counts the filter pipeline stage by stage, as td-filter's
 // summary does: total (the status scope), then rows the mode drops, then rows the
-// severity filter drops, then rows the confidence filter drops; matched is what
-// survives all of them, before the --max cap. It returns those survivors too, so
-// the selection is the same set the count describes.
+// severity filter drops, then rows the confidence filter drops, then rows the
+// attempts bounds drop; matched is what survives all of them, before the --max
+// cap. It returns those survivors too, so the selection is the same set the count
+// describes.
 func summarizeDebtFilter(folded []localdebt.Summary, f debtFilter) (debtFilterSummary, []localdebt.Summary) {
 	scope := debtFilter{Status: f.Status}
 	inMode := debtFilter{Status: f.Status, EstFloor: f.EstFloor, EstCeil: f.EstCeil}
 	inSev := inMode
 	inSev.SeverityList = f.SeverityList
+	inConf := inSev
+	inConf.Confidence = f.Confidence
 	var s debtFilterSummary
 	var matched []localdebt.Summary
 	for _, sum := range folded {
@@ -228,8 +263,12 @@ func summarizeDebtFilter(folded []localdebt.Summary, f debtFilter) (debtFilterSu
 			s.ExcludedBySeverity++
 			continue
 		}
-		if !f.matchView(v) {
+		if !inConf.matchView(v) {
 			s.ExcludedByConfidence++
+			continue
+		}
+		if !f.matchView(v) {
+			s.ExcludedByAttempts++
 			continue
 		}
 		s.Matched++
@@ -262,6 +301,7 @@ func renderDebtFilterAXI(w io.Writer, doc debtFilterDoc, fields report.Fields, f
 		toon.Field{Key: "mode", Value: s.Mode},
 		toon.Field{Key: "excluded_by_severity", Value: s.ExcludedBySeverity},
 		toon.Field{Key: "excluded_by_confidence", Value: s.ExcludedByConfidence},
+		toon.Field{Key: "excluded_by_attempts", Value: s.ExcludedByAttempts},
 	)
 	payload := toon.NewObject(
 		toon.Field{Key: "items", Value: rows},

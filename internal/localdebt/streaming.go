@@ -53,6 +53,9 @@ type Summary struct {
 	Origin     string
 	// Confidence is the selection field `atcr debt filter --confidence` narrows on.
 	Confidence string
+	// Attempts is the selection field `atcr debt filter --min-attempts` and
+	// `--max-attempts` bound; 0 also means none recorded, as on Record.
+	Attempts int
 
 	// ReconcilerFeedbackKind is the kind of the record's ReconcilerFeedback
 	// annotation (a Feedback* constant), or "" when it carries none. It is the one
@@ -108,6 +111,7 @@ type summaryLine struct {
 	EstMinutes    int    `json:"est_minutes"`
 	Origin        string `json:"origin"`
 	Confidence    string `json:"confidence"`
+	Attempts      int    `json:"attempts"`
 
 	// A value, not a pointer, so an unannotated line allocates nothing for it; the
 	// write gate refuses an empty kind, so a non-empty Kind is exactly "the record
@@ -123,10 +127,9 @@ type summaryLine struct {
 	// Declared for type-check parity only; never read. See the doc block above. The
 	// nested block is a VALUE, not a pointer, so it stays inline and allocation-free
 	// while still type-checking source_report.line the way decodeRecord does.
-	// (Line and EstMinutes were in this group until the list/dashboard selection
-	// path started reading them; they still type-check exactly as before.)
+	// (Line, EstMinutes and Attempts were in this group until a selection path
+	// started reading them; they still type-check exactly as before.)
 	Occurrences  int `json:"occurrences"`
-	Attempts     int `json:"attempts"`
 	LineEnd      int `json:"line_end"`
 	SourceReport struct {
 		Line    int        `json:"line"`
@@ -231,6 +234,7 @@ func decodeSummary(line []byte, shard string, w io.Writer) (Summary, bool) {
 		EstMinutes: s.EstMinutes,
 		Origin:     strings.TrimSpace(s.Origin),
 		Confidence: strings.TrimSpace(s.Confidence),
+		Attempts:   s.Attempts,
 
 		ReconcilerFeedbackKind: s.ReconcilerFeedback.Kind,
 	}, true

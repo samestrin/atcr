@@ -377,9 +377,9 @@ func axiMaxLinesStep(total int, inv invocation) string {
 
 // debtFilterSelectionFlags are the debt filter flags that pick its selection
 // and its columns, in the order the --max 0 rerun repeats them. Each value was
-// validated against its fixed vocabulary before the selection ran, so it is
-// carried (sanitized by carryValue) rather than replaced by a placeholder.
-var debtFilterSelectionFlags = []string{"status", "mode", "severity", "confidence", "fields"}
+// validated (a fixed vocabulary, or a whole number) before the selection ran, so
+// it is carried (sanitized by carryValue) rather than replaced by a placeholder.
+var debtFilterSelectionFlags = []string{"status", "mode", "severity", "confidence", "min-attempts", "max-attempts", "fields"}
 
 // debtFilterMaxZeroStep is the help[] step a debt filter whose --max cap hid
 // matched items leads with (Exception 10, axi.md principles 3 and 9): the same
