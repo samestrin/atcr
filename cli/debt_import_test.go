@@ -445,6 +445,93 @@ func TestDebtImport_BackfillsLineEndOnce(t *testing.T) {
 	}
 }
 
+// allRangeImportREADME is rangeImportREADME with only its two range rows, so no
+// row of it matches a stored record written before line_end existed.
+var allRangeImportREADME = func() string {
+	var keep []string
+	for _, line := range strings.Split(rangeImportREADME, "\n") {
+		if !strings.Contains(line, "single line") && !strings.Contains(line, "no line") {
+			keep = append(keep, line)
+		}
+	}
+	return strings.Join(keep, "\n")
+}()
+
+// TestDebtImport_BackfillKeepsOneSource: a table whose every row is due a
+// backfill is still known by the records it wrote before, so a renamed copy of
+// it is refused, or takes the stored source once the staged move it was read
+// from is gone. It never leaves the store with two sources for one table.
+func TestDebtImport_BackfillKeepsOneSource(t *testing.T) {
+	olderForms := map[string]func(*localdebt.Record){
+		"before line_end":                 func(r *localdebt.Record) { r.LineEnd = 0 },
+		"before reported_by":              func(r *localdebt.Record) { r.ReportedBy = "" },
+		"before line_end and reported_by": func(r *localdebt.Record) { r.LineEnd, r.ReportedBy = 0, "" },
+	}
+	for name, older := range olderForms {
+		for _, layout := range []string{"shards", "events"} {
+			t.Run(name+"/"+layout, func(t *testing.T) {
+				// seed is a store holding the table's records in their older form.
+				seed := func(t *testing.T, source localdebt.SourceReport) string {
+					t.Helper()
+					items, err := localdebt.ParseTDItems(strings.NewReader(allRangeImportREADME))
+					require.NoError(t, err)
+					plan, err := planDebtImport(items, source)
+					require.NoError(t, err)
+					require.Len(t, plan.Imported, 2)
+					dir := filepath.Join(t.TempDir(), "debt")
+					if layout == "events" {
+						require.NoError(t, localdebt.EnableEventLayout(dir))
+					}
+					for _, row := range plan.Imported {
+						rec := row.Record
+						older(&rec)
+						require.NoError(t, localdebt.Append(dir, rec))
+					}
+					return dir
+				}
+				readme := writeImportREADME(t, allRangeImportREADME)
+				renamed := filepath.Join(t.TempDir(), "COPY.md")
+				require.NoError(t, os.WriteFile(renamed, []byte(allRangeImportREADME), 0o644))
+
+				given := localdebt.SourceReport{Path: "README.md"}
+				dir := seed(t, given)
+				before := storeSnapshot(t, dir)
+				for _, args := range [][]string{{"--dry-run"}, nil} {
+					out, err := runDebt(t, append([]string{"import", renamed, "--store", dir}, args...)...)
+					require.ErrorContains(t, err, "refusing to mix sources", out)
+					assert.ErrorContains(t, err, "the 2 records already in the store from this table name it as README.md with no commit")
+				}
+				assert.Equal(t, before, storeSnapshot(t, dir), "a refused import changes no file")
+
+				out, err := runDebt(t, "import", readme, "--store", dir)
+				require.NoError(t, err, out)
+				assert.Contains(t, out, "wrote 2 records (0 already in the store)")
+				assert.Equal(t, []localdebt.SourceReport{given, given, given, given}, pathsAndCommits(importedSources(t, dir)))
+				out, err = runDebt(t, "import", renamed, "--store", dir)
+				require.NoError(t, err, out)
+				assert.Contains(t, out, "wrote 0 records (2 already in the store)", "with nothing left to restore a renamed copy is no conflict")
+
+				moved := localdebt.SourceReport{Path: "docs/td/README.md", Commit: "abc"}
+				dir = seed(t, moved)
+				out, err = runDebt(t, "import", renamed, "--store", dir)
+				require.NoError(t, err, out)
+				assert.Contains(t, out, "wrote 2 records (0 already in the store)")
+				assert.Equal(t, []localdebt.SourceReport{moved, moved, moved, moved}, pathsAndCommits(importedSources(t, dir)))
+			})
+		}
+	}
+}
+
+// pathsAndCommits is srcs without their sections, as storedImportSources keeps
+// them.
+func pathsAndCommits(srcs []localdebt.SourceReport) []localdebt.SourceReport {
+	out := make([]localdebt.SourceReport, len(srcs))
+	for i, src := range srcs {
+		out[i] = localdebt.SourceReport{Path: src.Path, Commit: src.Commit}
+	}
+	return out
+}
+
 // TestDebtImport_RerunAfterConvertChangesNothing: a store imported, then
 // converted to the event layout, takes the same table again with no new file,
 // whether it is read from the same path or from a renamed copy of it. The
