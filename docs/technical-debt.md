@@ -627,8 +627,10 @@ reporter, so it is written once more, and every read takes the reporter from it
 `Source` is still skipped as already in the store. The range of an item imported
 before `line_end` existed is restored the same way: only the rows that name a
 range are written once more. Import the README under the name the first import
-read: those rows are refused from a renamed copy, because the store would then
-hold two sources for one table.
+read: while any row is still to be restored, a renamed copy is refused, because
+the store would then hold two sources for one table. (If the first import read a
+staged rename, a copy with no staged rename is accepted, and the rows are
+written with the path and commit already stored.)
 
 ### `atcr debt dashboard`
 

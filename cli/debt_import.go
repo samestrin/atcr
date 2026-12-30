@@ -439,14 +439,37 @@ func storedImportSources(dir string, diag io.Writer) (map[string][]localdebt.Sou
 	return stored, nil
 }
 
+// olderImportKeys returns the keys rec's row can be stored under by an import
+// from before line_end, reported_by or both existed. It is empty for a row that
+// fills neither field.
+func olderImportKeys(rec localdebt.Record) []string {
+	var keys []string
+	add := func(older localdebt.Record) {
+		if k := importKey(older); k != importKey(rec) && !slices.Contains(keys, k) {
+			keys = append(keys, k)
+		}
+	}
+	noEnd, noReporter := rec, rec
+	noEnd.LineEnd = 0
+	noReporter.ReportedBy = ""
+	add(noEnd)
+	add(noReporter)
+	noEnd.ReportedBy = ""
+	add(noEnd)
+	return keys
+}
+
 // pendingImports returns the plan's records the store does not hold yet, and the
-// sources carried by the stored records of the rows it does hold: the earlier
-// records of this import.
+// sources carried by the earlier records of this import: the stored records of
+// the rows it does hold, and of the pending rows it holds in an older form.
 func pendingImports(plan debtImportPlan, stored map[string][]localdebt.SourceReport) (pending []localdebt.Record, earlier []localdebt.SourceReport) {
 	for _, row := range plan.Imported {
 		srcs, have := stored[importKey(row.Record)]
 		if !have {
 			pending = append(pending, row.Record)
+			for _, k := range olderImportKeys(row.Record) {
+				earlier = append(earlier, stored[k]...)
+			}
 			continue
 		}
 		earlier = append(earlier, srcs...)
