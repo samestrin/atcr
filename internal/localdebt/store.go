@@ -813,7 +813,7 @@ func readAllPreserving(s *rootedStore, opts ReadOpts) (shardRead, error) {
 // survives compaction at O(1) size instead of O(history). See aggregateCounters
 // for the rule and why it is idempotent. It carries the group's newest
 // ReconcilerFeedback annotation the same way; see newestAnnotatedIndex, and
-// the group's newest ReportedBy.
+// the group's newest ReportedBy and LineEnd.
 func FoldRecords(recs []Record) []Record {
 	folded, _ := foldWithGroups(recs)
 	return folded
@@ -843,6 +843,12 @@ func foldWithGroups(recs []Record) ([]Record, map[string][]Record) {
 		// hash in the file name.
 		if j := newestAnnotatedIndex(group, func(r Record) bool { return r.ReportedBy != "" }); j >= 0 {
 			folded[i].ReportedBy = group[j].ReportedBy
+		}
+		// The end of the finding's line range is carried the same way, so an item
+		// imported before line_end existed has its range once the table is
+		// imported again, whichever of the two tied records wins.
+		if j := newestAnnotatedIndex(group, func(r Record) bool { return r.LineEnd != 0 }); j >= 0 {
+			folded[i].LineEnd = group[j].LineEnd
 		}
 	}
 	return folded, byID

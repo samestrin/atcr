@@ -42,7 +42,11 @@ type TDItem struct {
 	File string
 	// FileLine is the line from the File cell's `:N` or `:N-M` suffix (the start
 	// of a range), or 0 when it has none.
-	FileLine   int
+	FileLine int
+	// FileLineEnd is the end of the range from a `:N-M` suffix, or 0 when the
+	// cell names no range: no suffix, a `:N` one, or an M that is not after N.
+	FileLineEnd int
+
 	Problem    string
 	Fix        string
 	Category   string
@@ -65,7 +69,7 @@ type TDItem struct {
 var tdCanonicalHeader = []string{"group", "", "severity", "file", "problem", "fix", "category", "est minutes", "source", "attempts"}
 
 // tdFileLine matches a File cell's `:N` or `:N-M` suffix.
-var tdFileLine = regexp.MustCompile(`^(.+):([0-9]+)(?:-[0-9]+)?$`)
+var tdFileLine = regexp.MustCompile(`^(.+):([0-9]+)(?:-([0-9]+))?$`)
 
 // ParseTDItems reads every item row of every TD table in r, with every cell.
 //
@@ -157,6 +161,9 @@ func tdItemFromCells(lineNo int, section string, cells []string, box int, cols [
 			if m := tdFileLine.FindStringSubmatch(v); m != nil {
 				if n, err := strconv.Atoi(m[2]); err == nil {
 					it.File, it.FileLine = m[1], n
+					if end, err := strconv.Atoi(m[3]); err == nil && n > 0 && end > n {
+						it.FileLineEnd = end
+					}
 				}
 			}
 		case "problem":

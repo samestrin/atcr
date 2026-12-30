@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"os"
@@ -337,6 +338,198 @@ func TestDebtImport_RestoresReportedByOnAnEventStore(t *testing.T) {
 		}
 		assert.Equal(t, want, r.ReportedBy, "%s keeps its reporter", r.Problem)
 	}
+}
+
+// rangeImportREADME holds two rows whose File cell names a line range, one
+// single-line row and one row with no line.
+const rangeImportREADME = "### [2026-10-01] From: ranges\n\n" +
+	"| Group | | Severity | File | Problem | Fix | Category | Est Minutes | Source | Attempts |\n" +
+	"|---|---|---|---|---|---|---|---|---|---|\n" +
+	"| g | [ ] | HIGH | a.go:109-133 | range one | fix a | bug | 15 | paperclip-builder | 0 |\n" +
+	"| g | [x] | LOW | b.go:20 | single line | fix b | bug | 5 | paperclip-builder | 2 |\n" +
+	"| g | [/] | LOW | c.go:7-9 | range two | fix c | bug | 5 | paperclip-builder | 0 |\n" +
+	"| g | [ ] | LOW | d.go | no line | fix d | bug | 5 | paperclip-builder | 0 |\n"
+
+// preRangeRecords are the store lines the import wrote for rangeImportREADME
+// before line_end existed, in row order.
+var preRangeRecords = []string{
+	`{"schema_version":4,"id":"e84132997c89ebf1","run_id":"2026-10-01T00:00:00Z-import","ts":"2026-10-01T00:00:00Z","severity":"HIGH","file":"a.go","line":109,"problem":"range one","fix":"fix a","category":"bug","est_minutes":15,"evidence":"","reviewers":null,"confidence":"","origin":"manual","reported_by":"paperclip-builder","source_report":{"path":"README.md","section":"### [2026-10-01] From: ranges"}}`,
+	`{"schema_version":4,"id":"4aed3041e15803b9","run_id":"2026-10-01T00:00:00Z-import","ts":"2026-10-01T00:00:00Z","severity":"LOW","file":"b.go","line":20,"problem":"single line","fix":"fix b","category":"bug","est_minutes":5,"evidence":"","reviewers":null,"confidence":"","origin":"manual","attempts":2,"reported_by":"paperclip-builder","source_report":{"path":"README.md","section":"### [2026-10-01] From: ranges"},"status":"resolved","resolved_at":"2026-10-01T00:00:00Z"}`,
+	`{"schema_version":4,"id":"d645d30126c555b5","run_id":"2026-10-01T00:00:00Z-import","ts":"2026-10-01T00:00:00Z","severity":"LOW","file":"c.go","line":7,"problem":"range two","fix":"fix c","category":"bug","est_minutes":5,"evidence":"","reviewers":null,"confidence":"","origin":"manual","reported_by":"paperclip-builder","source_report":{"path":"README.md","section":"### [2026-10-01] From: ranges"},"status":"deferred"}`,
+	`{"schema_version":4,"id":"c591b6fc56f9eeeb","run_id":"2026-10-01T00:00:00Z-import","ts":"2026-10-01T00:00:00Z","severity":"LOW","file":"d.go","line":0,"problem":"no line","fix":"fix d","category":"bug","est_minutes":5,"evidence":"","reviewers":null,"confidence":"","origin":"manual","reported_by":"paperclip-builder","source_report":{"path":"README.md","section":"### [2026-10-01] From: ranges"}}`,
+}
+
+// preRangeStore is a store holding preRangeRecords, in the given layout.
+func preRangeStore(t *testing.T, layout string) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "debt")
+	if layout == "events" {
+		require.NoError(t, localdebt.EnableEventLayout(dir))
+	}
+	for _, line := range preRangeRecords {
+		var rec localdebt.Record
+		require.NoError(t, json.Unmarshal([]byte(line), &rec))
+		require.NoError(t, localdebt.Append(dir, rec))
+	}
+	return dir
+}
+
+// TestDebtImport_KeepsALineRange: a File cell's `:N-M` suffix is stored as line
+// and line_end under the id the row always had, and a row with no range writes
+// the same bytes it wrote before line_end existed.
+func TestDebtImport_KeepsALineRange(t *testing.T) {
+	readme := writeImportREADME(t, rangeImportREADME)
+	dir := filepath.Join(t.TempDir(), "debt")
+
+	out, err := runDebt(t, "import", readme, "--store", dir)
+	require.NoError(t, err, out)
+
+	b, err := os.ReadFile(filepath.Join(dir, "2026-10.jsonl"))
+	require.NoError(t, err)
+	got := strings.Split(strings.TrimSpace(string(b)), "\n")
+	require.Len(t, got, 4)
+	assert.Equal(t, preRangeRecords[1], got[1], "a single-line row is byte-identical")
+	assert.Equal(t, preRangeRecords[3], got[3], "a row with no line is byte-identical")
+
+	recs := importedByProblem(t, dir)
+	one := recs["range one"]
+	assert.Equal(t, "a.go", one.File)
+	assert.Equal(t, 109, one.Line)
+	assert.Equal(t, 133, one.LineEnd)
+	assert.Equal(t, "e84132997c89ebf1", one.ID, "the range end is not part of the id")
+	assert.Contains(t, got[0], `"line_end":133`)
+	assert.Equal(t, 7, recs["range two"].Line)
+	assert.Equal(t, 9, recs["range two"].LineEnd)
+}
+
+// TestDebtImport_BackfillsLineEndOnce: importing a table again after line_end was
+// added writes one record per range row and none for the others, every folded item
+// then has its range, and the next import writes nothing, before and after a
+// compaction.
+func TestDebtImport_BackfillsLineEndOnce(t *testing.T) {
+	for _, layout := range []string{"shards", "events"} {
+		t.Run(layout, func(t *testing.T) {
+			readme := writeImportREADME(t, rangeImportREADME)
+			dir := preRangeStore(t, layout)
+
+			out, err := runDebt(t, "import", readme, "--store", dir)
+			require.NoError(t, err, out)
+			assert.Contains(t, out, "wrote 2 records (2 already in the store)")
+
+			assertRanges := func() {
+				t.Helper()
+				recs, err := localdebt.ReadAll(dir, localdebt.ReadOpts{})
+				require.NoError(t, err)
+				folded := localdebt.FoldRecords(recs)
+				require.Len(t, folded, 4)
+				want := map[string]int{"range one": 133, "range two": 9}
+				for _, r := range folded {
+					assert.Equal(t, want[r.Problem], r.LineEnd, r.Problem)
+				}
+			}
+			assertRanges()
+
+			before := storeSnapshot(t, dir)
+			out, err = runDebt(t, "import", readme, "--store", dir)
+			require.NoError(t, err, out)
+			assert.Contains(t, out, "wrote 0 records (4 already in the store)")
+			assert.Equal(t, before, storeSnapshot(t, dir), "the import after the backfill must change no file")
+
+			_, err = localdebt.Compact(dir, localdebt.ReadOpts{})
+			require.NoError(t, err)
+			assertRanges()
+			out, err = runDebt(t, "import", readme, "--store", dir)
+			require.NoError(t, err, out)
+			assert.Contains(t, out, "wrote 0 records (4 already in the store)")
+		})
+	}
+}
+
+// allRangeImportREADME is rangeImportREADME with only its two range rows, so no
+// row of it matches a stored record written before line_end existed.
+var allRangeImportREADME = func() string {
+	var keep []string
+	for _, line := range strings.Split(rangeImportREADME, "\n") {
+		if !strings.Contains(line, "single line") && !strings.Contains(line, "no line") {
+			keep = append(keep, line)
+		}
+	}
+	return strings.Join(keep, "\n")
+}()
+
+// TestDebtImport_BackfillKeepsOneSource: a table whose every row is due a
+// backfill is still known by the records it wrote before, so a renamed copy of
+// it is refused, or takes the stored source once the staged move it was read
+// from is gone. It never leaves the store with two sources for one table.
+func TestDebtImport_BackfillKeepsOneSource(t *testing.T) {
+	olderForms := map[string]func(*localdebt.Record){
+		"before line_end":                 func(r *localdebt.Record) { r.LineEnd = 0 },
+		"before reported_by":              func(r *localdebt.Record) { r.ReportedBy = "" },
+		"before line_end and reported_by": func(r *localdebt.Record) { r.LineEnd, r.ReportedBy = 0, "" },
+	}
+	for name, older := range olderForms {
+		for _, layout := range []string{"shards", "events"} {
+			t.Run(name+"/"+layout, func(t *testing.T) {
+				// seed is a store holding the table's records in their older form.
+				seed := func(t *testing.T, source localdebt.SourceReport) string {
+					t.Helper()
+					items, err := localdebt.ParseTDItems(strings.NewReader(allRangeImportREADME))
+					require.NoError(t, err)
+					plan, err := planDebtImport(items, source)
+					require.NoError(t, err)
+					require.Len(t, plan.Imported, 2)
+					dir := filepath.Join(t.TempDir(), "debt")
+					if layout == "events" {
+						require.NoError(t, localdebt.EnableEventLayout(dir))
+					}
+					for _, row := range plan.Imported {
+						rec := row.Record
+						older(&rec)
+						require.NoError(t, localdebt.Append(dir, rec))
+					}
+					return dir
+				}
+				readme := writeImportREADME(t, allRangeImportREADME)
+				renamed := filepath.Join(t.TempDir(), "COPY.md")
+				require.NoError(t, os.WriteFile(renamed, []byte(allRangeImportREADME), 0o644))
+
+				given := localdebt.SourceReport{Path: "README.md"}
+				dir := seed(t, given)
+				before := storeSnapshot(t, dir)
+				for _, args := range [][]string{{"--dry-run"}, nil} {
+					out, err := runDebt(t, append([]string{"import", renamed, "--store", dir}, args...)...)
+					require.ErrorContains(t, err, "refusing to mix sources", out)
+					assert.ErrorContains(t, err, "the 2 records already in the store from this table name it as README.md with no commit")
+				}
+				assert.Equal(t, before, storeSnapshot(t, dir), "a refused import changes no file")
+
+				out, err := runDebt(t, "import", readme, "--store", dir)
+				require.NoError(t, err, out)
+				assert.Contains(t, out, "wrote 2 records (0 already in the store)")
+				assert.Equal(t, []localdebt.SourceReport{given, given, given, given}, pathsAndCommits(importedSources(t, dir)))
+				out, err = runDebt(t, "import", renamed, "--store", dir)
+				require.NoError(t, err, out)
+				assert.Contains(t, out, "wrote 0 records (2 already in the store)", "with nothing left to restore a renamed copy is no conflict")
+
+				moved := localdebt.SourceReport{Path: "docs/td/README.md", Commit: "abc"}
+				dir = seed(t, moved)
+				out, err = runDebt(t, "import", renamed, "--store", dir)
+				require.NoError(t, err, out)
+				assert.Contains(t, out, "wrote 2 records (0 already in the store)")
+				assert.Equal(t, []localdebt.SourceReport{moved, moved, moved, moved}, pathsAndCommits(importedSources(t, dir)))
+			})
+		}
+	}
+}
+
+// pathsAndCommits is srcs without their sections, as storedImportSources keeps
+// them.
+func pathsAndCommits(srcs []localdebt.SourceReport) []localdebt.SourceReport {
+	out := make([]localdebt.SourceReport, len(srcs))
+	for i, src := range srcs {
+		out[i] = localdebt.SourceReport{Path: src.Path, Commit: src.Commit}
+	}
+	return out
 }
 
 // TestDebtImport_RerunAfterConvertChangesNothing: a store imported, then

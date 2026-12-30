@@ -524,3 +524,26 @@ func TestRecord_ReportedByIsAdditiveWithinV4(t *testing.T) {
 	assert.Equal(t, "", old.ReportedBy)
 	assert.Equal(t, 2, old.Attempts)
 }
+
+// TestRecord_LineEndIsAdditiveWithinV4: line_end is absent from a record with no
+// range, so such a record keeps its wire shape, a record written before the field
+// existed reads with LineEnd 0, and the id does not depend on it.
+func TestRecord_LineEndIsAdditiveWithinV4(t *testing.T) {
+	rec := Record{SchemaVersion: SchemaVersion, File: "a.go", Line: 109, Problem: "p"}
+	rec.StampID()
+	b, err := json.Marshal(rec)
+	require.NoError(t, err)
+	assert.NotContains(t, string(b), "line_end")
+
+	ranged := rec
+	ranged.LineEnd = 133
+	ranged.StampID()
+	assert.Equal(t, rec.ID, ranged.ID, "the range end is not part of the id")
+	rb, err := json.Marshal(ranged)
+	require.NoError(t, err)
+	assert.Contains(t, string(rb), `"line_end":133`)
+
+	var old Record
+	require.NoError(t, json.Unmarshal(b, &old))
+	assert.Equal(t, 0, old.LineEnd)
+}

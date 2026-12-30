@@ -286,6 +286,7 @@ func TestDecodeSummary_SkipDecisionMatchesDecodeRecord(t *testing.T) {
 		"reported_by is a number":   `{` + base + `,"reported_by":5}`,
 		"source commit is a number": `{` + base + `,"source_report":{"path":"README.md","commit":123}}`,
 		"numeric field is a string": `{` + base + `,"line":"12"}`,
+		"line_end is a string":      `{` + base + `,"line_end":"12"}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, recordOutcome := decodeRecord([]byte(line), "2026-06.jsonl", io.Discard)
