@@ -84,7 +84,7 @@ var helpExamples = map[string][]helpExample{
 		{"atcr debt backfill-justifications", "replay the justifications"},
 	},
 	"atcr debt clean": {
-		{"atcr debt clean", "open, deferred and unreproducible items with counts"},
+		{"atcr debt clean", "open, deferred, unreproducible and attempts-exhausted items with counts"},
 		{"atcr debt clean --axi", "the same, for an agent"},
 		{"atcr debt clean --json", "the same, as JSON"},
 	},
