@@ -70,7 +70,8 @@ func TestParseTDItems_NineColumnLayout(t *testing.T) {
 	assert.Equal(t, "[x]", items[1].Marker)
 
 	assert.Equal(t, "internal/reconcile/lib.go", items[2].File)
-	assert.Equal(t, 109, items[2].FileLine, "a :start-end range reads as its start line")
+	assert.Equal(t, 109, items[2].FileLine, "a :start-end range's start is FileLine")
+	assert.Equal(t, 133, items[2].FileLineEnd, "a :start-end range's end is FileLineEnd")
 
 	assert.Equal(t, "### [2026-09-02] From: epic-11-review", items[3].Section)
 	assert.Equal(t, "~/.config/atcr/registry.yaml:vera", items[3].File,
@@ -127,6 +128,32 @@ func TestParseTDItems_ReviewersConfidenceLayout(t *testing.T) {
 	assert.Equal(t, []string{"claude", "kimi-k3"}, items[2].Reviewers)
 	assert.Contains(t, items[2].Invalid, "Est Minutes")
 	assert.Contains(t, items[2].Invalid, "soon")
+}
+
+// TestParseTDItems_FileLineRange: FileLineEnd is set only by a `:N-M` suffix that
+// spans more than one line. A suffix with no usable end still gives its start.
+func TestParseTDItems_FileLineRange(t *testing.T) {
+	for cell, want := range map[string]TDItem{
+		"a.go:109-133":                {File: "a.go", FileLine: 109, FileLineEnd: 133},
+		"a.go:109":                    {File: "a.go", FileLine: 109},
+		"a.go":                        {File: "a.go"},
+		"a.go:5-5":                    {File: "a.go", FileLine: 5},
+		"a.go:133-109":                {File: "a.go", FileLine: 133},
+		"a.go:0-5":                    {File: "a.go"},
+		"a.go:5-99999999999999999999": {File: "a.go", FileLine: 5},
+		"a.go:99999999999999999999-5": {File: "a.go:99999999999999999999-5"},
+		"a.go:5-":                     {File: "a.go:5-"},
+		"a.go:5-9-12":                 {File: "a.go:5-9-12"},
+	} {
+		t.Run(cell, func(t *testing.T) {
+			items, err := ParseTDItems(strings.NewReader("| 3 | [ ] | LOW | " + cell + " | P | F | style | 7 | src | 1 |\n"))
+			require.NoError(t, err)
+			require.Len(t, items, 1)
+			got := items[0]
+			assert.Equal(t, want, TDItem{File: got.File, FileLine: got.FileLine, FileLineEnd: got.FileLineEnd})
+			assert.Empty(t, got.Invalid)
+		})
+	}
 }
 
 // TestParseTDItems_HeaderlessTableUsesCanonicalLayout mirrors ParseTDRows: a

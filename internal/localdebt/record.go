@@ -345,6 +345,14 @@ type Record struct {
 	// record that names no reporter byte-identical to its pre-field wire shape.
 	ReportedBy string `json:"reported_by,omitempty"`
 
+	// LineEnd is the last line of the range the finding spans, whose first line
+	// is Line: the `M` of a technical-debt README table's `:N-M` File suffix, read
+	// by `atcr debt import`. 0 means no range was recorded. It is not part of the
+	// id. Additive within v4 like ReportedBy: an older v4 reader ignores the key,
+	// and omitempty keeps every record with no range byte-identical to its
+	// pre-field wire shape.
+	LineEnd int `json:"line_end,omitempty"`
+
 	Justification string        `json:"justification,omitempty"`
 	SourceReport  *SourceReport `json:"source_report,omitempty"`
 	Status        string        `json:"status,omitempty"`

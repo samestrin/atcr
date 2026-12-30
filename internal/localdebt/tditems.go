@@ -42,7 +42,11 @@ type TDItem struct {
 	File string
 	// FileLine is the line from the File cell's `:N` or `:N-M` suffix (the start
 	// of a range), or 0 when it has none.
-	FileLine   int
+	FileLine int
+	// FileLineEnd is the end of the range from a `:N-M` suffix, or 0 when the
+	// cell names no range: no suffix, a `:N` one, or an M that is not after N.
+	FileLineEnd int
+
 	Problem    string
 	Fix        string
 	Category   string

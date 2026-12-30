@@ -1324,6 +1324,91 @@ func TestFoldRecords_CarriesTheNewestReporterOfTheGroup(t *testing.T) {
 	assert.Equal(t, "", folded[0].ReportedBy, "no reporter is invented")
 }
 
+// TestFoldRecords_CarriesTheNewestLineEndOfTheGroup: the end of a finding's line
+// range is a fact about the id too (its start is part of the id), so the folded
+// record has the group's newest one even when the record that wins the fold has
+// none.
+func TestFoldRecords_CarriesTheNewestLineEndOfTheGroup(t *testing.T) {
+	plain := detection("spans lines", "2026-06-01T00:00:00Z")
+	ranged := plain
+	ranged.LineEnd = plain.Line + 24
+
+	for name, recs := range map[string][]Record{
+		"ranged last": {plain, ranged},
+		"plain last":  {ranged, plain},
+	} {
+		folded := FoldRecords(recs)
+		require.Len(t, folded, 1)
+		assert.Equal(t, ranged.LineEnd, folded[0].LineEnd, "a full tie keeps the range: %s", name)
+	}
+
+	resolved := plain
+	resolved.Timestamp = "2026-06-02T00:00:00Z"
+	resolved.Status = StatusResolved
+	folded := FoldRecords([]Record{ranged, resolved})
+	require.Len(t, folded, 1)
+	assert.Equal(t, StatusResolved, folded[0].Status, "the range never moves the fold")
+	assert.Equal(t, ranged.LineEnd, folded[0].LineEnd, "a later resolution keeps the range")
+
+	later := resolved
+	later.LineEnd = ranged.LineEnd + 1
+	folded = FoldRecords([]Record{ranged, later})
+	assert.Equal(t, later.LineEnd, folded[0].LineEnd, "a newer range end replaces an older one")
+
+	folded = FoldRecords([]Record{plain})
+	assert.Equal(t, 0, folded[0].LineEnd, "no range is invented")
+}
+
+// TestFoldRecords_LineEndSurvivesTheTieInBothLayouts: a ranged record and a plain
+// one that tie on id, time and status fold to the range from a store in either
+// layout, whichever of the two is read last. Month shards read in append order;
+// an event store reads in the order of the hashes in its file names, so enough
+// ids are written that both orders occur.
+func TestFoldRecords_LineEndSurvivesTheTieInBothLayouts(t *testing.T) {
+	for _, l := range []layout{layoutShards, layoutEvents} {
+		t.Run(l.String(), func(t *testing.T) {
+			dir := DefaultDir(t.TempDir())
+			if l == layoutEvents {
+				require.NoError(t, EnableEventLayout(dir))
+			}
+			const ids = 24
+			for i := range ids {
+				plain := detection(fmt.Sprintf("spans lines %d", i), "2026-06-01T00:00:00Z")
+				ranged := plain
+				ranged.LineEnd = plain.Line + 24
+				pair := []Record{plain, ranged}
+				if i%2 == 1 {
+					pair = []Record{ranged, plain}
+				}
+				for _, r := range pair {
+					require.NoError(t, Append(dir, r))
+				}
+			}
+
+			recs, err := ReadAll(dir, ReadOpts{})
+			require.NoError(t, err)
+			last := map[string]int{}
+			for _, r := range recs {
+				last[r.ID] = r.LineEnd
+			}
+			plainLast := 0
+			for _, end := range last {
+				if end == 0 {
+					plainLast++
+				}
+			}
+			require.Greater(t, plainLast, 0, "some ids must read the plain record last")
+			require.Less(t, plainLast, ids, "some ids must read the ranged record last")
+
+			folded := FoldRecords(recs)
+			require.Len(t, folded, ids)
+			for _, r := range folded {
+				assert.Equal(t, r.Line+24, r.LineEnd, r.Problem)
+			}
+		})
+	}
+}
+
 func TestFoldRecords_ResolutionRecordDoesNotInflateOccurrences(t *testing.T) {
 	open := detection("fixed once", "2026-06-01T00:00:00Z")
 	resolved := open
