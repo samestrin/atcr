@@ -456,7 +456,10 @@ func TestDebtDashboardJSON_GoldenParsesAndMatchesTheTableRowCounts(t *testing.T)
 					Open                  int `json:"open"`
 					ReconcilerCorrections int `json:"reconciler_corrections"`
 				} `json:"totals"`
-				BySeverity  []map[string]any `json:"by_severity"`
+				BySeverity []map[string]any `json:"by_severity"`
+				Matrix     struct {
+					Rows []map[string]any `json:"rows"`
+				} `json:"open_by_severity_and_group"`
 				ByComponent []map[string]any `json:"by_component"`
 				ByMonth     []map[string]any `json:"by_month"`
 				TopPriority []map[string]any `json:"top_priority"`
@@ -466,6 +469,8 @@ func TestDebtDashboardJSON_GoldenParsesAndMatchesTheTableRowCounts(t *testing.T)
 			md, _, err := runDebtSplit(t, "dashboard", "--dir", dir, "--top", fmt.Sprint(top))
 			require.NoError(t, err)
 			assert.Equal(t, markdownSectionRows(t, md, "## By Severity"), len(doc.BySeverity), "by_severity rows")
+			// The Markdown matrix ends with a Total row, which is totals in the JSON.
+			assert.Equal(t, markdownSectionRows(t, md, "## Open Items by Severity and Group"), len(doc.Matrix.Rows)+1, "matrix rows")
 			assert.Equal(t, markdownSectionRows(t, md, "## By Component"), len(doc.ByComponent), "by_component rows")
 			assert.Equal(t, markdownSectionRows(t, md, "## By Age (unresolved, by month)"), len(doc.ByMonth), "by_month rows")
 			assert.Equal(t, markdownSectionRows(t, md, "## Top Priority"), len(doc.TopPriority), "top_priority rows")

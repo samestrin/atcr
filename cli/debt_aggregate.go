@@ -147,6 +147,31 @@ type debtComponentCount struct {
 	Total     int
 }
 
+// debtMatrixOther is the matrix's last column. Themes are lower-cased, so no
+// theme can carry the same name.
+const debtMatrixOther = "Other"
+
+// debtSeverityMatrix is the open items by severity and group. Its scope is the
+// Open status counter, not the live backlog, so every row sums to that
+// severity's Open count and the whole matrix to the header's. The zero value
+// means nothing is open.
+type debtSeverityMatrix struct {
+	// Groups names the columns: the path themes large enough to have one, largest
+	// first, then debtMatrixOther, which is present even when it is empty.
+	Groups []string
+	// Rows has one row per debtSummary.BySeverity row, in that order.
+	Rows []debtMatrixRow
+	// Totals is each column's sum.
+	Totals []int
+}
+
+// debtMatrixRow is one severity's open items: Open per column, and their sum.
+type debtMatrixRow struct {
+	Severity string
+	Open     []int
+	Total    int
+}
+
 // debtAgeBucket is the live-backlog item count for one age band.
 type debtAgeBucket struct {
 	Label string
@@ -187,6 +212,7 @@ type debtSummary struct {
 	// their exact sum. debtSeverityCount repeats it per severity.
 	ReconcilerCorrections int
 	BySeverity            []debtSeverityCount
+	Matrix                debtSeverityMatrix
 	ByComponent           []debtComponentCount
 	ByAge                 []debtAgeBucket
 	// Top is the ids of the top-priority live items, in display order.
@@ -323,6 +349,10 @@ func summarizeDebt(sums []localdebt.Summary, now time.Time, topN int) debtSummar
 	// Appended last, and only if something off-enum actually shows up.
 	var unknownSev *debtSeverityCount
 
+	// Open items per path theme, then per severity label; "" is no theme.
+	themeCount := map[string]map[string]int{}
+	red := log.NewRedactor("") // empty root: token scrub only, no path relativization
+
 	compCount := map[string]int{}
 	ageCount := map[string]int{}
 	var top []localdebt.Summary
@@ -381,6 +411,11 @@ func summarizeDebt(sums []localdebt.Summary, now time.Time, topN int) debtSummar
 			sc.AttemptsExhausted++
 		default:
 			sc.Open++
+			theme := debtMatrixTheme(r.File, red)
+			if themeCount[theme] == nil {
+				themeCount[theme] = map[string]int{}
+			}
+			themeCount[theme][sc.Severity]++
 		}
 
 		if debtIsLiveStatus(r.Status) {
@@ -402,6 +437,7 @@ func summarizeDebt(sums []localdebt.Summary, now time.Time, topN int) debtSummar
 	}
 
 	s.BySeverity = sevCounts
+	s.Matrix = buildDebtMatrix(themeCount, sevCounts)
 
 	// Components: Total desc, then name asc for a stable presentation.
 	for name, n := range compCount {
@@ -439,6 +475,70 @@ func summarizeDebt(sums []localdebt.Summary, now time.Time, topN int) debtSummar
 	return s
 }
 
+// debtMatrixTheme is the path theme `debt group` gives file by default, or ""
+// for an item with no file: `debt group` falls back to its category, which is not
+// a path theme.
+//
+// The path is redacted here, before the theme joins its directories with "-",
+// rather than at render time like the other cells: the join turns disk/cache into
+// the secret shape "sk-cache", and drops the "//" that marks a URL's credentials.
+func debtMatrixTheme(file string, red *log.Redactor) string {
+	if file == "" {
+		return ""
+	}
+	return debtGroupPathTheme(red.Redact(file), debtGroupDefaultPathDepth)
+}
+
+// buildDebtMatrix turns the open items per theme and severity into the matrix,
+// with a row per entry of sevs. A theme gets a column when it holds at least
+// debtGroupDefaultMinSize open items; every other item is counted in
+// debtMatrixOther. CRITICAL items count toward their path theme, where `debt
+// group` puts them in a group of their own: here severity is already the row.
+func buildDebtMatrix(themeCount map[string]map[string]int, sevs []debtSeverityCount) debtSeverityMatrix {
+	if len(themeCount) == 0 {
+		return debtSeverityMatrix{}
+	}
+	sizes := map[string]int{}
+	var groups []string
+	for theme, bySev := range themeCount {
+		for _, n := range bySev {
+			sizes[theme] += n
+		}
+		if theme != "" && sizes[theme] >= debtGroupDefaultMinSize {
+			groups = append(groups, theme)
+		}
+	}
+	// Size desc, then name asc: By Component's order.
+	sort.Slice(groups, func(i, j int) bool {
+		if sizes[groups[i]] != sizes[groups[j]] {
+			return sizes[groups[i]] > sizes[groups[j]]
+		}
+		return groups[i] < groups[j]
+	})
+	other := len(groups)
+	column := make(map[string]int, other)
+	for i, theme := range groups {
+		column[theme] = i
+	}
+
+	m := debtSeverityMatrix{Groups: append(groups, debtMatrixOther), Totals: make([]int, other+1)}
+	for _, sev := range sevs {
+		row := debtMatrixRow{Severity: sev.Severity, Open: make([]int, other+1)}
+		for theme, bySev := range themeCount {
+			c, ok := column[theme]
+			if !ok {
+				c = other
+			}
+			n := bySev[sev.Severity]
+			row.Open[c] += n
+			row.Total += n
+			m.Totals[c] += n
+		}
+		m.Rows = append(m.Rows, row)
+	}
+	return m
+}
+
 // dashboardGeneratedMarker is stamped into every render under the title, after a
 // blank line (unlike the report's, it is not on line 2: no reader looks for it
 // there, and moving it would make every committed dashboard drift under --check
@@ -450,10 +550,10 @@ func summarizeDebt(sums []localdebt.Summary, now time.Time, topN int) debtSummar
 const dashboardGeneratedMarker = "_Generated by `atcr debt dashboard` — do not edit by hand; regenerate to update._"
 
 // renderDebtDashboard renders a deterministic Markdown dashboard from sums, the
-// store's folded summaries: totals, a per-severity breakdown, a per-component
-// rollup, an age profile grouped by calendar month (so the render never drifts
-// merely because time passed), and a top-priority list of the topN highest live
-// items.
+// store's folded summaries: totals, a per-severity breakdown, a matrix of the
+// open items by severity and group, a per-component rollup, an age profile
+// grouped by calendar month (so the render never drifts merely because time
+// passed), and a top-priority list of the topN highest live items.
 //
 // Every section but the top list is aggregated from the summaries alone. The top
 // list needs each row's Problem text, which the summary projection deliberately
@@ -501,6 +601,25 @@ func renderDebtDashboard(sums []localdebt.Summary, topN int, hydrate func(ids []
 			c.Severity, c.Open, c.Deferred, c.Resolved, c.Wontfix, c.Unreproducible, c.AttemptsExhausted, c.Total, c.ReconcilerCorrections)
 	}
 	b.WriteString("\n")
+
+	// Open items by severity and group — the Open column above, split by path
+	// theme; the Total column repeats it. The theme names were redacted when they
+	// were built (debtMatrixTheme).
+	b.WriteString("## Open Items by Severity and Group\n\n")
+	if len(sum.Matrix.Groups) == 0 {
+		b.WriteString("_No open items._\n\n")
+	} else {
+		b.WriteString("| Severity |")
+		for _, g := range sum.Matrix.Groups {
+			b.WriteString(" " + debtMarkdownCell(g) + " |")
+		}
+		b.WriteString(" Total |\n|----------|" + strings.Repeat("------|", len(sum.Matrix.Groups)) + "-------|\n")
+		for _, r := range sum.Matrix.Rows {
+			writeDebtMatrixRow(&b, r.Severity, r.Open, r.Total)
+		}
+		writeDebtMatrixRow(&b, "Total", sum.Matrix.Totals, sum.Open)
+		b.WriteString("\n")
+	}
 
 	// By component — live items only; the header names the scope so the count
 	// cannot be misread as all-statuses.
@@ -560,6 +679,16 @@ func renderDebtDashboard(sums []localdebt.Summary, topN int, hydrate func(ids []
 	return b.String(), nil
 }
 
+// writeDebtMatrixRow writes one matrix table row: a label, a count per column and
+// their total.
+func writeDebtMatrixRow(b *strings.Builder, label string, open []int, total int) {
+	fmt.Fprintf(b, "| %s |", label)
+	for _, n := range open {
+		fmt.Fprintf(b, " %d |", n)
+	}
+	fmt.Fprintf(b, " %d |\n", total)
+}
+
 // debtDashboardView is the data both dashboard renders print: the Markdown in
 // renderDebtDashboard and the --json document in renderDebtDashboardJSON. One
 // builder behind both is what keeps their rows the same.
@@ -606,13 +735,15 @@ func buildDebtDashboard(sums []localdebt.Summary, topN int, hydrate func(ids []s
 }
 
 // debtDashboardJSON is `debt dashboard --json`: one field per dashboard section,
-// one array element per table row, in the same order. Free text (component,
-// file, problem) goes through the same secret-token redactor as the Markdown;
+// one array element per table row, in the same order. The matrix is an object:
+// its columns vary, so groups names them and each open array has one count per
+// name. Free text (group, component, file, problem) goes through the same secret-token redactor as the Markdown;
 // the Markdown-only escaping (pipes, angle brackets, control bytes) is not
 // applied, because the JSON encoder escapes what JSON needs.
 type debtDashboardJSON struct {
 	Totals      debtTotalsJSON       `json:"totals"`
 	BySeverity  []debtSeverityJSON   `json:"by_severity"`
+	Matrix      debtMatrixJSON       `json:"open_by_severity_and_group"`
 	ByComponent []debtComponentJSON  `json:"by_component"`
 	ByMonth     []debtMonthJSON      `json:"by_month"`
 	TopPriority []debtTopPriorityRow `json:"top_priority"`
@@ -632,6 +763,22 @@ type debtTotalsJSON struct {
 type debtSeverityJSON struct {
 	Severity string `json:"severity"`
 	debtTotalsJSON
+}
+
+type debtMatrixJSON struct {
+	Groups []string             `json:"groups"`
+	Rows   []debtMatrixRowJSON  `json:"rows"`
+	Totals debtMatrixTotalsJSON `json:"totals"`
+}
+
+type debtMatrixRowJSON struct {
+	Severity string `json:"severity"`
+	debtMatrixTotalsJSON
+}
+
+type debtMatrixTotalsJSON struct {
+	Open  []int `json:"open"`
+	Total int   `json:"total"`
 }
 
 type debtComponentJSON struct {
@@ -668,7 +815,12 @@ func renderDebtDashboardJSON(sums []localdebt.Summary, topN int, hydrate func(id
 			Total: s.Total, Open: s.Open, Deferred: s.Deferred, Resolved: s.Resolved, Wontfix: s.Wontfix,
 			Unreproducible: s.Unreproducible, AttemptsExhausted: s.AttemptsExhausted, ReconcilerCorrections: s.ReconcilerCorrections,
 		},
-		BySeverity:  make([]debtSeverityJSON, 0, len(s.BySeverity)),
+		BySeverity: make([]debtSeverityJSON, 0, len(s.BySeverity)),
+		Matrix: debtMatrixJSON{
+			Groups: append([]string{}, s.Matrix.Groups...),
+			Rows:   make([]debtMatrixRowJSON, 0, len(s.Matrix.Rows)),
+			Totals: debtMatrixTotalsJSON{Open: append([]int{}, s.Matrix.Totals...), Total: s.Open},
+		},
 		ByComponent: make([]debtComponentJSON, 0, len(s.ByComponent)),
 		ByMonth:     make([]debtMonthJSON, 0, len(view.months)),
 		TopPriority: make([]debtTopPriorityRow, 0, len(view.top)),
@@ -678,6 +830,9 @@ func renderDebtDashboardJSON(sums []localdebt.Summary, topN int, hydrate func(id
 			Total: c.Total, Open: c.Open, Deferred: c.Deferred, Resolved: c.Resolved, Wontfix: c.Wontfix,
 			Unreproducible: c.Unreproducible, AttemptsExhausted: c.AttemptsExhausted, ReconcilerCorrections: c.ReconcilerCorrections,
 		}})
+	}
+	for _, r := range s.Matrix.Rows {
+		doc.Matrix.Rows = append(doc.Matrix.Rows, debtMatrixRowJSON{Severity: r.Severity, debtMatrixTotalsJSON: debtMatrixTotalsJSON{Open: r.Open, Total: r.Total}})
 	}
 	for _, c := range s.ByComponent {
 		doc.ByComponent = append(doc.ByComponent, debtComponentJSON{Component: red.Redact(c.Component), Unresolved: c.Total})

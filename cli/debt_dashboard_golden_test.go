@@ -17,7 +17,8 @@ import (
 // updateDashboardGolden rewrites the dashboard golden files from the current
 // render. Only ever run it against a render known to be correct: the goldens were
 // captured from the pre-35.21 full-record read, and they are what pins the
-// summary-path render as byte-identical to it (epic 35.21 AC3).
+// summary-path render as byte-identical to it (epic 35.21 AC3), apart from the
+// sections added since.
 var updateDashboardGolden = flag.Bool("update-dashboard-golden", false, "rewrite cli/testdata/debt_dashboard_*.golden.md")
 
 // debtDashboardGoldenCorpus is the shared corpus the byte-identity goldens are
@@ -176,8 +177,10 @@ const syntheticGoldenRecords = 2000
 //
 // debt_dashboard_synthetic.golden.md is that same render with only the Epic 36.1
 // T4 reconciler-correction count added to the totals header and the By Severity
-// table (the synthetic store carries no annotation, so every new cell is 0).
-// Every other byte is still the pre-35.21 binary's.
+// table (the synthetic store carries no annotation, so every new cell is 0), and
+// the epic 190 T3 severity-by-group matrix, written from GenerateSynthetic's
+// rule: 100 packages of 20 open items, each package all one severity. Every other
+// byte is still the pre-35.21 binary's.
 //
 // The pair then pins --check from the caller's side: a dashboard committed
 // before the reconciler-correction column is drift (exit 4) — the column is new
