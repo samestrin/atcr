@@ -35,6 +35,7 @@ type quickstartOpts struct {
 	lookupModels   func(baseURL, apiKey string) ([]byte, error) // fetch the provider's /models body; nil skips the live lookup silently (the safe default for tests, like fetchCommunity)
 	preset         string                                       // "" for the synthetic cloud funnel, or a local preset (presetLocal, presetLocal32GB, presetLocal64GB)
 	in             io.Reader
+	isTerminal     func(*os.File) bool // whether a file on in is an interactive terminal; nil says none is, so the key prompt never waits on a file (the safe default for tests)
 	out            io.Writer
 	errOut         io.Writer
 	openFn         func(string) error
@@ -94,10 +95,11 @@ func newQuickstartCmd() *cobra.Command {
 				lookupModels: func(baseURL, apiKey string) ([]byte, error) {
 					return quickstart.FetchModels(cmd.Context(), nil, baseURL, apiKey)
 				},
-				preset: preset,
-				in:     cmd.InOrStdin(),
-				out:    cmd.OutOrStdout(),
-				errOut: cmd.ErrOrStderr(),
+				preset:     preset,
+				in:         cmd.InOrStdin(),
+				isTerminal: fileIsTerminal,
+				out:        cmd.OutOrStdout(),
+				errOut:     cmd.ErrOrStderr(),
 			}
 			// On the agent path stdout carries one TOON receipt (epic 165.2 T3):
 			// the human wizard prose is suppressed and no prompt is ever shown.
@@ -473,19 +475,19 @@ func createExclusive(path string, data []byte, perm os.FileMode, force bool) (ex
 	return false, nil
 }
 
-// stdinIsTerminal reports whether f is an interactive terminal. A seam so a
-// test can stand a pipe in for a terminal on stdin (Exception 14's AXI guard).
-var stdinIsTerminal = func(f *os.File) bool { return term.IsTerminal(int(f.Fd())) }
+// fileIsTerminal reports whether f is an interactive terminal.
+func fileIsTerminal(f *os.File) bool { return term.IsTerminal(int(f.Fd())) }
 
-// stdinIsNotTerminal reports whether in is an *os.File that is not an
-// interactive terminal: a pipe, a regular file, or a character device such as
-// /dev/null. Any other reader (a test's strings.Reader) counts as answerable.
-func stdinIsNotTerminal(in io.Reader) bool {
+// stdinIsNotTerminal reports whether in is an *os.File that isTerminal does not
+// call an interactive terminal: a pipe, a regular file, or a character device
+// such as /dev/null. Any other reader (a test's strings.Reader) counts as
+// answerable.
+func stdinIsNotTerminal(in io.Reader, isTerminal func(*os.File) bool) bool {
 	f, ok := in.(*os.File)
 	if !ok {
 		return false
 	}
-	return !stdinIsTerminal(f)
+	return isTerminal == nil || !isTerminal(f)
 }
 
 // keyEnvFlow shows the referral signup link, optionally opens it, then walks the
@@ -520,7 +522,7 @@ func keyEnvFlow(o quickstartOpts, m *quickstart.Manifest) error {
 
 	// Off a TTY (an agent's or CI's open pipe, or /dev/null) nobody can answer the prompt, and
 	// reading would block until EOF: print the export hint and move on.
-	if stdinIsNotTerminal(o.in) {
+	if stdinIsNotTerminal(o.in, o.isTerminal) {
 		_, _ = fmt.Fprintf(o.out, "\nstdin is not a terminal, so quickstart will not prompt for the key. Set it with:\n  export %s=<your-key>\n", env)
 		return nil
 	}
