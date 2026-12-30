@@ -627,6 +627,7 @@ type debtView struct {
 	Date       string // YYYY-MM-DD, the sort key's date component
 	Origin     string // EFFECTIVE origin (localdebt.EffectiveOrigin normalization)
 	Confidence string
+	Attempts   int
 }
 
 // viewOfRecord and viewOfSummary trim the stored severity (TD f97107c387a0d9b5):
@@ -637,7 +638,7 @@ func viewOfRecord(r localdebt.Record) debtView {
 	return debtView{
 		Severity: strings.TrimSpace(r.Severity), Status: r.Status, Category: r.Category,
 		File: r.File, Line: r.Line, EstMinutes: r.EstMinutes, Date: debtRecordDate(r),
-		Origin: r.EffectiveOrigin(), Confidence: r.Confidence,
+		Origin: r.EffectiveOrigin(), Confidence: r.Confidence, Attempts: r.Attempts,
 	}
 }
 
@@ -649,7 +650,7 @@ func viewOfSummary(s localdebt.Summary) debtView {
 	return debtView{
 		Severity: strings.TrimSpace(s.Severity), Status: s.Status, Category: s.Category,
 		File: s.File, Line: s.Line, EstMinutes: s.EstMinutes, Date: date,
-		Origin: s.EffectiveOrigin(), Confidence: s.Confidence,
+		Origin: s.EffectiveOrigin(), Confidence: s.Confidence, Attempts: s.Attempts,
 	}
 }
 
@@ -671,6 +672,12 @@ func (f debtFilter) matchView(r debtView) bool {
 		return false
 	}
 	if r.EstMinutes < f.EstFloor || (f.EstCeil > 0 && r.EstMinutes >= f.EstCeil) {
+		return false
+	}
+	if f.MinAttempts != nil && r.Attempts < *f.MinAttempts {
+		return false
+	}
+	if f.MaxAttempts != nil && r.Attempts > *f.MaxAttempts {
 		return false
 	}
 	// The store's canonical open record carries an EMPTY status, so a literal
