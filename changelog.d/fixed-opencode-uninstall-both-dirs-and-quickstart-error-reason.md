@@ -1,0 +1,2 @@
+- A user-level `atcr setup --uninstall` now also cleans the OpenCode plugin and skill a setup run installed in the default `~/.config/opencode` before `XDG_CONFIG_HOME` was moved elsewhere, and lists every path it removed or kept. (epic 188)
+- `atcr quickstart` now ends its `live lookup failed: bad /models response` fallback line with the reason the response could not be parsed, so you can see what the server actually returned instead of only that it was bad. (epic 188)
