@@ -21,33 +21,38 @@ var debtCleanSeverities = []string{"CRITICAL", "HIGH", "MEDIUM", "LOW"}
 // debtCleanSeverityRow is one row of td-clean's regenerated "## Stats" table.
 // Resolved is always 0, as it is in the cleaned README: the view holds no
 // resolved item. It stays so the table keeps td-clean's columns.
+// AttemptsExhausted is store-only: the README legend has no marker for it.
 type debtCleanSeverityRow struct {
-	Severity       string `json:"severity"`
-	Open           int    `json:"open"`
-	Deferred       int    `json:"deferred"`
-	Resolved       int    `json:"resolved"`
-	Unreproducible int    `json:"unreproducible"`
+	Severity          string `json:"severity"`
+	Open              int    `json:"open"`
+	Deferred          int    `json:"deferred"`
+	Resolved          int    `json:"resolved"`
+	Unreproducible    int    `json:"unreproducible"`
+	AttemptsExhausted int    `json:"attempts_exhausted"`
 }
 
 // The by_severity columns (epic 165.1.1 T2): resolved is always 0 in the view,
 // so the four-field default drops it and --fields by_severity.resolved or all
-// restores it.
+// restores it. attempts_exhausted (epic 190 T2) is selected the same way, to
+// keep the default at four; the summary always carries its total.
 var (
-	debtCleanSeverityFieldsAll     = []string{"severity", "open", "deferred", "resolved", "unreproducible"}
+	debtCleanSeverityFieldsAll     = []string{"severity", "open", "deferred", "resolved", "unreproducible", "attempts_exhausted"}
 	debtCleanSeverityFieldsDefault = []string{"severity", "open", "deferred", "unreproducible"}
 	debtCleanFieldsValid           = append(slices.Clone(debtItemFieldsValid), scopedFields("by_severity", debtCleanSeverityFieldsAll)...)
 )
 
 // debtCleanSummary is td-clean's --json counts with the README vocabulary
 // replaced: removed_rows is excluded_resolved, because nothing is removed;
-// removed_sections is gone, because the store has no sections. The two
-// excluded_* counters for wontfix and attempts-exhausted are store-only: the
-// README legend has no marker for either.
+// removed_sections is gone, because the store has no sections. The wontfix and
+// attempts-exhausted counters are store-only: the README legend has no marker
+// for either. ExcludedAttemptsExhausted is always 0, since the view lists those
+// items; it stays so a consumer that reads the key still finds it.
 type debtCleanSummary struct {
 	Open                      int                    `json:"open"`
 	Deferred                  int                    `json:"deferred"`
 	Resolved                  int                    `json:"resolved"`
 	Unreproducible            int                    `json:"unreproducible"`
+	AttemptsExhausted         int                    `json:"attempts_exhausted"`
 	Total                     int                    `json:"total"`
 	ExcludedResolved          int                    `json:"excluded_resolved"`
 	ExcludedWontfix           int                    `json:"excluded_wontfix"`
@@ -64,11 +69,12 @@ type debtCleanDoc struct {
 // resolved rows and regenerated the Stats section; the store is append-only and
 // keeps every event (epic 92), so clean reads it and emits what td-clean would
 // have left — the open, deferred and unreproducible items — with the counts it
-// would have written. It never writes to the store.
+// would have written, plus the attempts-exhausted items, which are unfinished
+// work the README could not mark. It never writes to the store.
 func newDebtCleanCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "clean",
-		Short: "View the open, deferred and unreproducible technical-debt items with regenerated counts; writes nothing",
+		Short: "View the open, deferred, unreproducible and attempts-exhausted technical-debt items with regenerated counts; writes nothing",
 		Args:  usageArgs(cobra.NoArgs),
 		RunE:  runDebtClean,
 	}
@@ -160,9 +166,6 @@ func summarizeDebtClean(folded []localdebt.Summary) (debtCleanSummary, []localde
 		case localdebt.StatusWontfix:
 			s.ExcludedWontfix++
 			continue
-		case localdebt.StatusAttemptsExhausted:
-			s.ExcludedAttemptsExhausted++
-			continue
 		}
 		sev := strings.ToUpper(strings.TrimSpace(sum.Severity))
 		row, ok := rows[sev]
@@ -178,6 +181,9 @@ func summarizeDebtClean(folded []localdebt.Summary) (debtCleanSummary, []localde
 		case localdebt.StatusUnreproducible:
 			s.Unreproducible++
 			row.Unreproducible++
+		case localdebt.StatusAttemptsExhausted:
+			s.AttemptsExhausted++
+			row.AttemptsExhausted++
 		default:
 			s.Open++
 			row.Open++
@@ -226,6 +232,7 @@ func renderDebtCleanAXI(w io.Writer, doc debtCleanDoc, cols debtCleanColumns, fu
 			{Key: "deferred", Value: r.Deferred},
 			{Key: "resolved", Value: r.Resolved},
 			{Key: "unreproducible", Value: r.Unreproducible},
+			{Key: "attempts_exhausted", Value: r.AttemptsExhausted},
 		}, cols.bySeverity)...))
 	}
 	summary := toon.NewObject(
@@ -233,6 +240,7 @@ func renderDebtCleanAXI(w io.Writer, doc debtCleanDoc, cols debtCleanColumns, fu
 		toon.Field{Key: "deferred", Value: s.Deferred},
 		toon.Field{Key: "resolved", Value: s.Resolved},
 		toon.Field{Key: "unreproducible", Value: s.Unreproducible},
+		toon.Field{Key: "attempts_exhausted", Value: s.AttemptsExhausted},
 		toon.Field{Key: "total", Value: s.Total},
 		toon.Field{Key: "excluded_resolved", Value: s.ExcludedResolved},
 		toon.Field{Key: "excluded_wontfix", Value: s.ExcludedWontfix},
