@@ -295,7 +295,7 @@ func writeFitReportAXI(cmd *cobra.Command, rows []fitPairRow, cols []string) err
 		// Unreachable today (a run-result without reviewer_fit rows is an error),
 		// but the renderer requires the line for an empty list.
 		EmptyHelp: "atcr benchmark run --suite-path " + benchmarkSuitePlaceholder + " --replicates <n>",
-		Help:      renderSuggestions(suggestBenchmarkFit, invocation{Flags: invocationFlags(cmd)}),
+		Help:      renderSuggestions(suggestBenchmarkFit, axiInvocation(cmd)),
 	})
 }
 

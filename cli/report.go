@@ -205,9 +205,9 @@ func runReport(cmd *cobra.Command, args []string) error {
 		// Standard AXI only: the document and machine formats, and the legacy pipe
 		// encoder above, stay byte-identical. A row-capped payload leads with the
 		// command that retrieves the remainder (Exception 4).
-		steps := renderSuggestions(suggestReport, invocation{Flags: invocationFlags(cmd)})
+		steps := renderSuggestions(suggestReport, axiInvocation(cmd))
 		if len(findings) > report.AXIRowLimit(maxLines) {
-			steps = append([]string{axiMaxLinesStep(len(findings), invocation{Flags: invocationFlags(cmd)})}, steps...)
+			steps = append([]string{axiMaxLinesStep(len(findings), axiInvocation(cmd))}, steps...)
 		}
 		if err := goaxi.WriteHelp(&buf, steps); err != nil {
 			return fmt.Errorf("axi output rendering failed: %w", err)
