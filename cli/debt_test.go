@@ -395,6 +395,8 @@ func TestDebtList_RecognizedFilterValuesStillPass(t *testing.T) {
 // pass 1 renders in pass 2, in pass 1's order.
 func TestDebtList_SummarySelectionMatchesRecordSelection(t *testing.T) {
 	recs := debtSampleRecords()
+	recs[0].Attempts = 2
+	one, zero := 1, 0
 	dir := writeLocalDebt(t, recs...)
 
 	for _, tc := range []struct {
@@ -409,6 +411,8 @@ func TestDebtList_SummarySelectionMatchesRecordSelection(t *testing.T) {
 		{"by component", debtFilter{Component: "internal/autofix"}, sortKeyFile},
 		{"by origin", debtFilter{Origin: "manual"}, sortKeySeverity},
 		{"by effective origin", debtFilter{Origin: "review"}, sortKeyAge},
+		{"by min attempts", debtFilter{MinAttempts: &one}, sortKeySeverity},
+		{"by max attempts", debtFilter{MaxAttempts: &zero}, sortKeySeverity},
 		{"sorted by est", debtFilter{}, sortKeyEst},
 		{"sorted by file", debtFilter{}, sortKeyFile},
 		{"sorted by age", debtFilter{}, sortKeyAge},
@@ -658,6 +662,35 @@ func TestDebtFilter_Match(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			got := applyDebtFilter(recs, tc.f)
 			assert.Len(t, got, tc.want)
+		})
+	}
+}
+
+// A record and a summary carry the same attempts bounds: nil is no bound, and a
+// bound of 0 is one.
+func TestDebtFilter_MatchAttempts(t *testing.T) {
+	recs := debtSampleRecords()[:3]
+	for i, n := range []int{0, 2, 5} {
+		recs[i].Attempts = n
+	}
+	zero, two := 0, 2
+	for _, tc := range []struct {
+		name string
+		f    debtFilter
+		want []int
+	}{
+		{"no bound", debtFilter{}, []int{0, 2, 5}},
+		{"max 0", debtFilter{MaxAttempts: &zero}, []int{0}},
+		{"max 2", debtFilter{MaxAttempts: &two}, []int{0, 2}},
+		{"min 2", debtFilter{MinAttempts: &two}, []int{2, 5}},
+		{"both", debtFilter{MinAttempts: &two, MaxAttempts: &two}, []int{2}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := []int{}
+			for _, r := range applyDebtFilter(recs, tc.f) {
+				got = append(got, r.Attempts)
+			}
+			assert.Equal(t, tc.want, got)
 		})
 	}
 }

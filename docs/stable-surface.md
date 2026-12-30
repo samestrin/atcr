@@ -166,7 +166,9 @@ No flags.
 | `--full` | bool | `false` |  |
 | `--json` | bool | `false` |  |
 | `--legacy-pipe` | bool | `false` | deprecated alias |
+| `--max-attempts` | int | `0` |  |
 | `--max` | int | `10` |  |
+| `--min-attempts` | int | `0` |  |
 | `--mode` | string | `quick-wins` |  |
 | `--severity` | string | `` |  |
 | `--status` | string | `open` |  |

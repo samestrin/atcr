@@ -146,4 +146,6 @@ func TestDebtFilterMaxZeroStep(t *testing.T) {
 		}}))
 	assert.Equal(t, "atcr debt filter --axi --max 0 --store <store> --confidence=high",
 		debtFilterMaxZeroStep(invocation{Flags: map[string]string{"store": "/s", "dir": "/t", "confidence": "high"}}))
+	assert.Equal(t, "atcr debt filter --axi --max 0 --min-attempts=1 --max-attempts=0",
+		debtFilterMaxZeroStep(invocation{Flags: map[string]string{"max-attempts": "0", "min-attempts": "1"}}))
 }
