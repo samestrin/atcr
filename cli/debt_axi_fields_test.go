@@ -102,7 +102,7 @@ func TestDebtCleanFields_CallerOrderAndAll(t *testing.T) {
 	code, stdout, _ = execCmdSplit(t, "debt", "clean", "--dir", dir, "--axi", "--fields", "all")
 	require.Equal(t, 0, code)
 	assert.Equal(t, "items[5]"+debtItemsAllHeader, firstLine(stdout))
-	assert.Contains(t, stdout, "by_severity[4]{severity,open,deferred,resolved,unreproducible}:")
+	assert.Contains(t, stdout, "by_severity[4]{severity,open,deferred,resolved,unreproducible,attempts_exhausted}:")
 }
 
 func TestDebtCleanFields_UnknownAndOffAXI(t *testing.T) {

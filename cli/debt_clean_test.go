@@ -182,8 +182,8 @@ func TestDebtClean_NeverWritesTheStore(t *testing.T) {
 
 func TestDebtClean_StoreOnlyStatuses(t *testing.T) {
 	// wontfix and attempts-exhausted have no README marker, so td-clean never sees
-	// them. The view keeps the three statuses the task names and counts the rest
-	// as excluded, so nothing leaves the view uncounted.
+	// them. wontfix is settled and counted as excluded; attempts-exhausted is
+	// unfinished work, so the view lists it under its own count (epic 190 T2).
 	dir := debtCleanStore(t,
 		debtCleanRecord(localdebt.StatusWontfix, "HIGH", "w.go", 1),
 		debtCleanRecord(localdebt.StatusAttemptsExhausted, "LOW", "x.go", 1),
@@ -193,17 +193,49 @@ func TestDebtClean_StoreOnlyStatuses(t *testing.T) {
 	got := runDebtCleanJSON(t, dir)
 	s := got.Summary
 	assert.Equal(t, 1, s.ExcludedWontfix)
-	assert.Equal(t, 1, s.ExcludedAttemptsExhausted)
+	assert.Equal(t, 3, s.ExcludedResolved)
+	assert.Equal(t, 1, s.AttemptsExhausted)
+	assert.Equal(t, 0, s.ExcludedAttemptsExhausted)
 	assert.Equal(t, 5, s.Open)
-	assert.Equal(t, 7, s.Total)
+	assert.Equal(t, 1, s.Deferred)
+	assert.Equal(t, 1, s.Unreproducible)
+	assert.Equal(t, 8, s.Total)
+	assert.Len(t, got.Items, s.Total)
 	assert.NotContains(t, filesOf(got.Items), "w.go")
-	assert.NotContains(t, filesOf(got.Items), "x.go")
+	assert.Contains(t, filesOf(got.Items), "x.go")
 
 	// Severity folds to upper case, as td-clean's Stats table does; a severity
 	// outside the four follows them, as td-clean appends it.
 	require.Len(t, s.BySeverity, 5)
 	assert.Equal(t, debtCleanSeverityRow{Severity: "HIGH", Open: 2}, s.BySeverity[1])
+	assert.Equal(t, debtCleanSeverityRow{Severity: "LOW", Deferred: 1, AttemptsExhausted: 1}, s.BySeverity[3])
 	assert.Equal(t, debtCleanSeverityRow{Severity: "BOGUS", Open: 1}, s.BySeverity[4])
+}
+
+// The keys are the contract here: a consumer that reads
+// excluded_attempts_exhausted still finds it, at 0, in both encodings.
+func TestDebtClean_AttemptsExhaustedKeys(t *testing.T) {
+	dir := debtCleanStore(t, debtCleanRecord(localdebt.StatusAttemptsExhausted, "LOW", "x.go", 1))
+
+	out, err := runDebt(t, "clean", "--dir", dir)
+	require.NoError(t, err)
+	var doc struct {
+		Summary map[string]any `json:"summary"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(out), &doc), out)
+	assert.EqualValues(t, 1, doc.Summary["attempts_exhausted"])
+	assert.EqualValues(t, 0, doc.Summary["excluded_attempts_exhausted"])
+	assert.EqualValues(t, 6, doc.Summary["total"])
+	low := doc.Summary["by_severity"].([]any)[3].(map[string]any)
+	assert.EqualValues(t, 1, low["attempts_exhausted"])
+
+	code, stdout, _ := execCmdSplit(t, "debt", "clean", "--dir", dir, "--axi", "--fields", "file:line,by_severity.severity,by_severity.attempts_exhausted")
+	require.Equal(t, 0, code)
+	assert.Contains(t, stdout, "x.go:1")
+	assert.Contains(t, stdout, "\n  attempts_exhausted: 1\n")
+	assert.Contains(t, stdout, "\n  excluded_attempts_exhausted: 0\n")
+	assert.Contains(t, stdout, "by_severity[4]{severity,attempts_exhausted}:")
+	assert.Contains(t, stdout, "LOW,1")
 }
 
 func TestDebtClean_EmptyStore(t *testing.T) {
