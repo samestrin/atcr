@@ -878,6 +878,7 @@ func runPreset(t *testing.T, home, preset string, extra ...string) (dir string, 
 type wantLocalAgent struct {
 	model, thinkingStyle, thinking, thinkingLevel string
 	maxTokens                                     int
+	responseFormat                                string
 }
 
 // wantLocalPresets is the owner's pick (epic 113.1 AC6, 2026-11-20): orson on
@@ -885,12 +886,12 @@ type wantLocalAgent struct {
 // gerald in neither until a model beats its gemma3 baseline.
 var wantLocalPresets = map[string]map[string]wantLocalAgent{
 	"local-32gb": {
-		"orson": {model: "gemma3:27b-it-q4_K_M", maxTokens: 8192},
-		"liam":  {model: "gemma4:26b-a4b-it-q4_K_M", thinkingStyle: "reasoning_effort", thinking: "on", thinkingLevel: "high", maxTokens: 32768},
+		"orson": {model: "gemma3:27b-it-q4_K_M", maxTokens: 8192, responseFormat: "json_object"},
+		"liam":  {model: "gemma4:26b-a4b-it-q4_K_M", thinkingStyle: "reasoning_effort", thinking: "on", thinkingLevel: "high", maxTokens: 32768, responseFormat: "json_object"},
 	},
 	"local-64gb": {
-		"orson": {model: "gemma3:27b-it-q4_K_M", maxTokens: 8192},
-		"liam":  {model: "qwen3.8:27b-q4_K_M", thinkingStyle: "reasoning_effort", thinking: "on", thinkingLevel: "high", maxTokens: 32768},
+		"orson": {model: "gemma3:27b-it-q4_K_M", maxTokens: 8192, responseFormat: "json_object"},
+		"liam":  {model: "qwen3.8:27b-q4_K_M", thinkingStyle: "reasoning_effort", thinking: "on", thinkingLevel: "high", maxTokens: 32768, responseFormat: "json_object"},
 	},
 }
 
@@ -924,7 +925,7 @@ func assertLocalPresetRun(t *testing.T, preset string, want map[string]wantLocal
 		assert.Equal(t, w.thinkingStyle, a.ThinkingStyle, "agent %s thinking_style", name)
 		assert.Equal(t, w.thinking, a.Thinking, "agent %s thinking", name)
 		assert.Equal(t, w.thinkingLevel, a.ThinkingLevel, "agent %s thinking_level", name)
-		assert.Equal(t, registry.ResponseFormatJSONObject, a.ResponseFormat, "agent %s response_format", name)
+		assert.Equal(t, w.responseFormat, a.ResponseFormat, "agent %s response_format", name)
 		require.NotNil(t, a.MaxTokens, "agent %s max_tokens", name)
 		assert.Equal(t, w.maxTokens, *a.MaxTokens, "agent %s max_tokens", name)
 		assert.FileExists(t, filepath.Join(dir, ".atcr", "personas", name+".md"), "the embedded %s prompt is scaffolded", name)
@@ -956,6 +957,29 @@ func TestQuickstart_PresetLocal_FreshHome(t *testing.T) {
 		t.Run(preset, func(t *testing.T) { assertLocalPresetRun(t, preset, wantLocalPresets[preset]) })
 	}
 	t.Run("local", func(t *testing.T) { assertLocalPresetRun(t, "local", wantLocalPresets["local-32gb"]) })
+}
+
+// TestLocalAgentsYAML_ResponseFormat covers both branches of the
+// response_format guard. Every real preset agent sets the field, so only the
+// helper reaches the empty one (epic 188 AC3).
+func TestLocalAgentsYAML_ResponseFormat(t *testing.T) {
+	t.Run("empty omits the line", func(t *testing.T) {
+		assert.Equal(t, `  plain:
+    persona: plain
+    provider: local
+    model: some-model:7b
+    max_tokens: 4096
+`, localAgentsYAML([]localAgent{{name: "plain", model: "some-model:7b", maxTokens: 4096}}))
+	})
+	t.Run("set writes the line", func(t *testing.T) {
+		assert.Equal(t, `  shaped:
+    persona: shaped
+    provider: local
+    model: some-model:7b
+    max_tokens: 4096
+    response_format: json_object
+`, localAgentsYAML([]localAgent{{name: "shaped", model: "some-model:7b", maxTokens: 4096, responseFormat: registry.ResponseFormatJSONObject}}))
+	})
 }
 
 // TestQuickstart_PresetLocal_ExistingRegistryNotOverwritten covers Epic 36.3
