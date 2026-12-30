@@ -601,11 +601,14 @@ type debtFilter struct {
 	Origin    string // exact, case-insensitive (review|manual); matches the EFFECTIVE origin
 
 	// The remaining fields serve `debt filter` only; `debt list` leaves them zero.
-	// All stay comparable so selectDebtForList's pass-through check holds.
+	// All stay comparable so selectDebtForList's pass-through check holds (a set
+	// bound is a non-nil pointer, so it never reads as the zero filter).
 	SeverityList string // comma list, case-insensitive (CRITICAL|HIGH|MEDIUM|LOW); `debt list` matches Severity exactly (board answer filter-only, EST-8439)
 	Confidence   string // comma list, case-insensitive (low|medium|high|verified)
 	EstFloor     int    // keep est_minutes >= EstFloor
 	EstCeil      int    // keep est_minutes < EstCeil; 0 = no ceiling
+	MinAttempts  *int   // keep attempts >= *MinAttempts; nil = no floor
+	MaxAttempts  *int   // keep attempts <= *MaxAttempts; nil = no ceiling (0 is a bound: never tried)
 }
 
 // debtView is the projection filtering and sorting act on. A full

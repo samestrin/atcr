@@ -53,6 +53,9 @@ type Summary struct {
 	Origin     string
 	// Confidence is the selection field `atcr debt filter --confidence` narrows on.
 	Confidence string
+	// Attempts is the selection field `atcr debt filter --min-attempts` and
+	// `--max-attempts` bound; 0 also means none recorded, as on Record.
+	Attempts int
 
 	// ReconcilerFeedbackKind is the kind of the record's ReconcilerFeedback
 	// annotation (a Feedback* constant), or "" when it carries none. It is the one

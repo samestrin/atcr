@@ -38,6 +38,7 @@ type debtFilterSummary struct {
 	Mode                 string `json:"mode"`
 	ExcludedBySeverity   int    `json:"excluded_by_severity"`
 	ExcludedByConfidence int    `json:"excluded_by_confidence"`
+	ExcludedByAttempts   int    `json:"excluded_by_attempts"`
 }
 
 type debtFilterDoc struct {

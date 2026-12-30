@@ -92,6 +92,7 @@ func TestStreamSummaries_ProjectsFoldFields(t *testing.T) {
 	rec := idRecord("2026-06-14T10:00:00Z-a", "projected")
 	rec.Status = "deferred"
 	rec.Origin = OriginManual
+	rec.Attempts = 2
 	fileless := idRecord("2026-06-14T10:00:00Z-b", "no file")
 	fileless.File = ""
 	fileless.StampID()
@@ -113,7 +114,9 @@ func TestStreamSummaries_ProjectsFoldFields(t *testing.T) {
 		EstMinutes: rec.EstMinutes,
 		Origin:     OriginManual,
 		Confidence: "HIGH",
+		Attempts:   2,
 	}, sums[0])
+	assert.Zero(t, sums[1].Attempts, "a record with no attempts key reads as 0")
 	assert.False(t, sums[1].HasFile, "an empty File is projected as HasFile false")
 	assert.Empty(t, sums[1].File, "and the path itself is empty, not a stale value")
 	assert.Equal(t, OriginManual, sums[0].EffectiveOrigin())
@@ -401,6 +404,9 @@ func TestFoldSummaries_MatchesFoldRecords(t *testing.T) {
 
 	stillOpen := mk("2026-06-06T00:00:00Z-d", "plain open", "", "2026-06-06T00:00:00Z", "LOW")
 
+	regressedOpen.Attempts, regressedFix.Attempts, regressedAgain.Attempts = 1, 2, 3
+	dismissedOpen.Attempts, dismissed.Attempts = 1, 4
+
 	recs := []Record{
 		regressedOpen, regressedFix, regressedAgain,
 		dismissedOpen, dismissed, dismissedAgain,
@@ -409,7 +415,7 @@ func TestFoldSummaries_MatchesFoldRecords(t *testing.T) {
 	}
 	sums := make([]Summary, 0, len(recs))
 	for _, r := range recs {
-		sums = append(sums, Summary{ID: r.ID, Status: r.Status, Severity: r.Severity, Timestamp: r.Timestamp, HasFile: r.File != ""})
+		sums = append(sums, Summary{ID: r.ID, Status: r.Status, Severity: r.Severity, Timestamp: r.Timestamp, HasFile: r.File != "", Attempts: r.Attempts})
 	}
 
 	foldedRecs := FoldRecords(recs)
@@ -419,6 +425,7 @@ func TestFoldSummaries_MatchesFoldRecords(t *testing.T) {
 		assert.Equal(t, foldedRecs[i].ID, foldedSums[i].ID, "identical id ordering")
 		assert.Equal(t, foldedRecs[i].Status, foldedSums[i].Status, "identical winning status per id")
 		assert.Equal(t, foldedRecs[i].Timestamp, foldedSums[i].Timestamp, "identical winning occurrence per id")
+		assert.Equal(t, foldedRecs[i].Attempts, foldedSums[i].Attempts, "identical attempts per id")
 	}
 
 	// Spot-check the two cases the seed's correctness turns on.
