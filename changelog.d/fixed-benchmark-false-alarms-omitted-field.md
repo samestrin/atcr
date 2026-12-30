@@ -1,0 +1,1 @@
+- The "False alarms" section of `docs/benchmark.md` now says that `unmatched_per_case` is omitted for a reviewer with no cases, matching the `omitempty` pointer in `internal/benchmark/score.go`: the rate is unmeasured rather than a 0.0 that would read as "no false alarms", while a measured zero is still emitted. (epic 192)

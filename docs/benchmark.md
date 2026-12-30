@@ -186,7 +186,10 @@ The run-result's `reviewer_false_alarms` array gives each reviewer's **unmatched
 findings**: findings whose category satisfies no expected category of their case,
 under the same equivalence relation `corroboration_rate` uses. It carries `cases`,
 `findings`, `unmatched`, and `unmatched_per_case` (`unmatched` ÷ `cases`, the same
-per-case denominator as `findings_raised_avg`).
+per-case denominator as `findings_raised_avg`). `unmatched_per_case` is omitted for a
+reviewer with no cases: the rate is unmeasured rather than a 0.0 that would read as
+"no false alarms" (a measured zero — every finding matched — is still emitted as
+`0`).
 
 **Its limit: it is an upper bound on false alarms, not a count of them.** For the
 same reason precision is not reported, an unmatched finding may be a real defect the
