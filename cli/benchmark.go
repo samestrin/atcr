@@ -76,7 +76,7 @@ func writeBenchmarkVerifyAXI(cmd *cobra.Command, suite, version string, cases in
 			{Key: "valid", Value: true},
 			{Key: "reproducibility_hash", Value: hash},
 		},
-		Help: renderSuggestions(suggestBenchmarkVerify, invocation{Flags: invocationFlags(cmd)}),
+		Help: renderSuggestions(suggestBenchmarkVerify, axiInvocation(cmd)),
 	})
 }
 
@@ -347,7 +347,7 @@ func runBenchmarkRun(cmd *cobra.Command, _ []string) error {
 	if out != "" && axiFromContext(cmd.Context()) {
 		// The receipt is stdout's payload, so a tripped gate reaches stderr as
 		// the error line rather than as a second document.
-		if werr := writeAXIResult(cmd.OutOrStdout(), benchmarkRunReceipt(invocation{Flags: invocationFlags(cmd)}, out, rr, gateErr)); werr != nil {
+		if werr := writeAXIResult(cmd.OutOrStdout(), benchmarkRunReceipt(axiInvocation(cmd), out, rr, gateErr)); werr != nil {
 			return werr
 		}
 	}
@@ -681,7 +681,7 @@ func writeExportReceipt(cmd *cobra.Command, key suggestionKey, output string, sc
 		toon.Field{Key: "reviewers", Value: reviewers})
 	return writeAXIResult(cmd.OutOrStdout(), axiResult{
 		Summary: summary,
-		Help:    renderSuggestions(key, invocation{Flags: invocationFlags(cmd)}),
+		Help:    renderSuggestions(key, axiInvocation(cmd)),
 	})
 }
 

@@ -387,7 +387,7 @@ func runReconcile(cmd *cobra.Command, args []string) error {
 	// so the next steps apply on every path that gets here. A render fault is
 	// reported only when the run itself succeeded, so it never masks the gate's
 	// or the push's own exit code.
-	if werr := writeReconcileNextSteps(cmd, axiPayload, invocation{Flags: invocationFlags(cmd)}); werr != nil && err == nil {
+	if werr := writeReconcileNextSteps(cmd, axiPayload, axiInvocation(cmd)); werr != nil && err == nil {
 		err = werr
 	}
 	return err

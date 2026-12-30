@@ -97,7 +97,7 @@ func runDebateCmd(cmd *cobra.Command, args []string) error {
 	// and the stderr Next: lines print exactly as before --axi existed, in every
 	// log format (writeNextLines, not the NDJSON-logging writeNextStepsCmd).
 	reconciledDir := filepath.Join(reviewDir, "reconciled")
-	inv := invocation{Flags: invocationFlags(cmd)}
+	inv := axiInvocation(cmd)
 	if !axiFromContext(cmd.Context()) {
 		_, _ = fmt.Fprintf(cmd.OutOrStdout(),
 			"debated %d item(s): %d upheld, %d overturned, %d split, %d unresolved (%d overflow, %d withheld) -> %s\n",

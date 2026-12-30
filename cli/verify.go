@@ -341,7 +341,7 @@ func runVerify(cmd *cobra.Command, args []string) error {
 	if herr := harnessUnavailableError(res); herr != nil {
 		return herr
 	}
-	inv := invocation{Flags: invocationFlags(cmd)}
+	inv := axiInvocation(cmd)
 	if !axiFromContext(cmd.Context()) {
 		writeNextLines(cmd, suggestVerify, inv)
 		return nil

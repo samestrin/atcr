@@ -198,7 +198,7 @@ func renderSmellAXI(cmd *cobra.Command, res *verify.SmellResult, tripped bool, c
 		))
 	}
 	items = projectAXIItems(items, cols)
-	inv := invocation{Flags: invocationFlags(cmd)}
+	inv := axiInvocation(cmd)
 	r := axiResult{Failed: tripped, Summary: summary, List: true, Items: items}
 	if len(items) == 0 {
 		// The clean scan's next step is the empty-state line.

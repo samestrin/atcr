@@ -210,7 +210,7 @@ func runGithub(cmd *cobra.Command, args []string) error {
 				{Key: "check_name", Value: checkName},
 				{Key: "check_run_id", Value: checkRunID},
 			},
-			Help: renderSuggestions(suggestGithub, invocation{Flags: invocationFlags(cmd)}),
+			Help: renderSuggestions(suggestGithub, axiInvocation(cmd)),
 		}); err != nil {
 			return err
 		}
