@@ -66,6 +66,54 @@
       "reconciler_corrections": 0
     }
   ],
+  "open_by_severity_and_group": {
+    "groups": [
+      "Other"
+    ],
+    "rows": [
+      {
+        "severity": "CRITICAL",
+        "open": [
+          2
+        ],
+        "total": 2
+      },
+      {
+        "severity": "HIGH",
+        "open": [
+          4
+        ],
+        "total": 4
+      },
+      {
+        "severity": "MEDIUM",
+        "open": [
+          1
+        ],
+        "total": 1
+      },
+      {
+        "severity": "LOW",
+        "open": [
+          1
+        ],
+        "total": 1
+      },
+      {
+        "severity": "(unknown)",
+        "open": [
+          2
+        ],
+        "total": 2
+      }
+    ],
+    "totals": {
+      "open": [
+        10
+      ],
+      "total": 10
+    }
+  },
   "by_component": [
     {
       "component": "cmd/atcr",

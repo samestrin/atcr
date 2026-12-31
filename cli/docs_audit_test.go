@@ -3015,7 +3015,7 @@ var axiCitationPins = map[string]string{
 	"cli/debt_add.go:106-138":                 "func newDebtAddCmd() *cobra.Command {",
 	"cli/debt_add.go:210-269":                 "func runDebtAdd(cmd *cobra.Command, _ []string) error {",
 	"cli/debt_clean.go:224-255":               "func renderDebtCleanAXI(w io.Writer, doc debtCleanDoc, cols debtCleanColumns, full bool, help []string) error {",
-	"cli/debt_dashboard.go:287":               "const exitDrift = 4",
+	"cli/debt_dashboard.go:288":               "const exitDrift = 4",
 	"cli/debt_dashboard.go:309-318":           "existing, err := os.ReadFile(resolved)",
 	"cli/debt_filter.go:193-196":              "if recs == nil {",
 	"cli/debt_filter.go:289-310":              "func renderDebtFilterAXI(w io.Writer, doc debtFilterDoc, fields report.Fields, full bool, help []string) error {",

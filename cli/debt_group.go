@@ -25,6 +25,10 @@ const (
 
 	debtGroupRootTheme     = "misc"
 	debtGroupCriticalTheme = "critical"
+
+	// The dashboard's severity-by-group matrix groups with these two defaults.
+	debtGroupDefaultPathDepth = 2
+	debtGroupDefaultMinSize   = 3
 )
 
 // The frontend-detection rule group-td computes per group, copied with its
@@ -83,8 +87,8 @@ func newDebtGroupCmd() *cobra.Command {
 	}
 	addDebtStoreFlag(cmd)
 	cmd.Flags().String("group-by", groupByPath, "grouping strategy: path (directory prefix) | category | file (exact path)")
-	cmd.Flags().Int("path-depth", 2, "number of directory segments in a path theme (--group-by path)")
-	cmd.Flags().Int("min-group-size", 3, "fewest items that form a group; smaller themes are ungrouped (CRITICAL items always form one)")
+	cmd.Flags().Int("path-depth", debtGroupDefaultPathDepth, "number of directory segments in a path theme (--group-by path)")
+	cmd.Flags().Int("min-group-size", debtGroupDefaultMinSize, "fewest items that form a group; smaller themes are ungrouped (CRITICAL items always form one)")
 	cmd.Flags().Bool("json", false, "emit {groups, ungrouped, summary} as JSON (the default output)")
 	cmd.Flags().Bool("axi", false, "emit {groups, ungrouped, summary} as a token-dense TOON payload for agent consumption")
 	addDebtFieldsFlag(cmd, debtItemFieldsDefault, debtFieldsScope{"groups", debtGroupFieldsDefault})

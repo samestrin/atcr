@@ -21,13 +21,14 @@ func newDebtDashboardCmd() *cobra.Command {
 		Use:   "dashboard",
 		Short: "Generate an aggregated technical-debt dashboard (Markdown)",
 		Long: "atcr debt dashboard renders an aggregated rollup (totals, by severity,\n" +
-			"by component, by age, and a top-priority list) as Markdown. It writes to\n" +
-			"stdout by default; pass --output <file> to write a file instead, mirroring\n" +
-			"atcr report. Secret-shaped tokens in finding text are scrubbed. Use --check\n" +
-			"with --output in CI or a pre-commit hook to fail when the committed\n" +
-			"dashboard is out of date; the render is deterministic so --check flags real\n" +
-			"content drift, not clock movement. Pass --json for the same sections as one\n" +
-			"JSON document on stdout (not combinable with --output or --check).",
+			"open items by severity and group, by component, by age, and a top-priority\n" +
+			"list) as Markdown. It writes to stdout by default; pass --output <file> to\n" +
+			"write a file instead, mirroring atcr report. Secret-shaped tokens in finding\n" +
+			"text are scrubbed. Use --check with --output in CI or a pre-commit hook to\n" +
+			"fail when the committed dashboard is out of date; the render is deterministic\n" +
+			"so --check flags real content drift, not clock movement. Pass --json for the\n" +
+			"same sections as one JSON document on stdout (not combinable with --output or\n" +
+			"--check).",
 		Args: usageArgs(cobra.NoArgs),
 		RunE: runDebtDashboard,
 	}
