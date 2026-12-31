@@ -65,6 +65,9 @@ func newChainProvider(t *testing.T) *chainProvider {
 		case !ok:
 			http.Error(w, "unexpected model "+req.Model, http.StatusBadRequest)
 			return
+		case len(req.Messages) == 0:
+			http.Error(w, "no messages for model "+req.Model, http.StatusBadRequest)
+			return
 		case len(req.Tools) > 0 && req.Messages[len(req.Messages)-1].Role != "tool":
 			// A seat that is offered tools reads the file before it answers,
 			// which makes its answer two model calls.
