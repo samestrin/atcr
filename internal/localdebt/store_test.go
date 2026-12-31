@@ -1359,6 +1359,75 @@ func TestFoldRecords_CarriesTheNewestLineEndOfTheGroup(t *testing.T) {
 	assert.Equal(t, 0, folded[0].LineEnd, "no range is invented")
 }
 
+// foldedAttempts writes recs to a fresh store in the given layout and returns the
+// attempts both folds read back for the one id they share, before and after a
+// compaction.
+func foldedAttempts(t *testing.T, l layout, recs ...Record) int {
+	t.Helper()
+	dir := DefaultDir(t.TempDir())
+	if l == layoutEvents {
+		require.NoError(t, EnableEventLayout(dir))
+	}
+	for _, r := range recs {
+		require.NoError(t, Append(dir, r))
+	}
+	read := func(when string) int {
+		all, err := ReadAll(dir, ReadOpts{})
+		require.NoError(t, err)
+		folded := FoldRecords(all)
+		require.Len(t, folded, 1)
+		sums, err := ReadSummaries(dir, ReadOpts{})
+		require.NoError(t, err)
+		foldedSums := FoldSummaries(sums)
+		require.Len(t, foldedSums, 1)
+		assert.Equal(t, folded[0].Attempts, foldedSums[0].Attempts, "the two folds agree %s compaction", when)
+		return folded[0].Attempts
+	}
+	before := read("before")
+	_, err := Compact(dir, ReadOpts{})
+	require.NoError(t, err)
+	assert.Equal(t, before, read("after"), "compaction keeps the count")
+	return before
+}
+
+// TestFold_CarriesTheHighestAttemptsOfTheGroup: how often a fix was tried is a
+// fact about the id. A reconcile re-detection is written with no attempts key, so
+// when it wins the fold the count recorded before it must survive.
+func TestFold_CarriesTheHighestAttemptsOfTheGroup(t *testing.T) {
+	at := func(ts, status string, attempts int) Record {
+		r := detection("tried and seen again", ts)
+		r.Status, r.Attempts = status, attempts
+		return r
+	}
+	const t1, t2, t3 = "2026-06-01T00:00:00Z", "2026-06-02T00:00:00Z", "2026-06-03T00:00:00Z"
+	redetected := at(t2, "", 0)
+	line, err := json.Marshal(redetected)
+	require.NoError(t, err)
+	require.NotContains(t, string(line), `"attempts"`, "a re-detection carries no attempts key")
+
+	donor := at(t2, StatusResolved, 3)
+	donor.Model = "m1"
+	cases := []struct {
+		name string
+		recs []Record
+		want int
+	}{
+		{"re-detection wins", []Record{at(t1, "", 5), redetected}, 5},
+		{"re-detection of a resolved item wins", []Record{at(t1, "", 2), at(t2, StatusResolved, 5), at(t3, "", 0)}, 5},
+		{"a later higher count wins", []Record{at(t1, "", 2), at(t2, "", 3)}, 3},
+		{"a tied higher count wins", []Record{at(t1, "", 2), at(t1, "", 3)}, 3},
+		{"an older dismissal wins the fold", []Record{at(t1, StatusWontfix, 0), donor, at(t3, "", 4)}, 4},
+		{"never tried", []Record{at(t1, "", 0), redetected}, 0},
+	}
+	for _, tc := range cases {
+		for _, l := range []layout{layoutShards, layoutEvents} {
+			t.Run(tc.name+"/"+l.String(), func(t *testing.T) {
+				assert.Equal(t, tc.want, foldedAttempts(t, l, tc.recs...))
+			})
+		}
+	}
+}
+
 // TestFoldRecords_LineEndSurvivesTheTieInBothLayouts: a ranged record and a plain
 // one that tie on id, time and status fold to the range from a store in either
 // layout, whichever of the two is read last. Month shards read in append order;
