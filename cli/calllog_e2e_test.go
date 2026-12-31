@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -80,6 +81,20 @@ func newChainProvider(t *testing.T) *chainProvider {
 	}))
 	t.Cleanup(p.Close)
 	return p
+}
+
+// TestChainProvider_ToolsRequestWithoutMessages: the endpoint answers a request
+// it cannot read a turn from, so a broken caller sees a status and not a dropped
+// connection.
+func TestChainProvider_ToolsRequestWithoutMessages(t *testing.T) {
+	srv := newChainProvider(t)
+	resp, err := http.Post(srv.URL, "application/json", strings.NewReader(`{"model":"m-sam","tools":[{}]}`))
+	require.NoError(t, err)
+	defer func() { _ = resp.Body.Close() }()
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	require.Equal(t, "no messages for model m-sam\n", string(body))
 }
 
 // configureChain sets up a repo whose review has one disputed finding, with every
