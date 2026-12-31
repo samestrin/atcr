@@ -3,12 +3,12 @@ package calltrace
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -228,6 +228,46 @@ func TestRead_SkipsAndCounts(t *testing.T) {
 	})
 }
 
+// TestRead_SkipsOutOfRange: a line with a value no call has is skipped whole and
+// counted, and every total is that of the lines left.
+func TestRead_SkipsOutOfRange(t *testing.T) {
+	good := calllog.Record{Seq: 1, RunID: "r", Agent: "a", Stage: "review", PromptTokens: 10, CompletionTokens: 4, CostUSD: 0.1, DurationMS: 30, Attempts: 1}
+	want := Metrics{Calls: 1, PromptTokens: 10, CompletionTokens: 4, CostUSD: 0.1, TotalDurationMS: 30, LongestDurationMS: 30}
+	for name, spoil := range map[string]func(*calllog.Record){
+		"negative prompt tokens":     func(r *calllog.Record) { r.PromptTokens = -1 },
+		"negative completion tokens": func(r *calllog.Record) { r.CompletionTokens = -1 },
+		"negative cost":              func(r *calllog.Record) { r.CostUSD = -0.01 },
+		"negative duration":          func(r *calllog.Record) { r.DurationMS = -1 },
+		"huge prompt tokens":         func(r *calllog.Record) { r.PromptTokens = 100_000_001 },
+		"huge completion tokens":     func(r *calllog.Record) { r.CompletionTokens = 100_000_001 },
+		"huge cost":                  func(r *calllog.Record) { r.CostUSD = 100_000.01 },
+		"huge duration":              func(r *calllog.Record) { r.DurationMS = 604_800_001 },
+	} {
+		t.Run(name, func(t *testing.T) {
+			// The bad line would show in a check too, and comes first by seq.
+			bad := good
+			bad.Seq, bad.RunID, bad.Truncated, bad.Error, bad.Attempts = 1, "other", true, "boom", 2
+			spoil(&bad)
+			tr := read(t, writeLog(t, line(t, bad), line(t, good)))
+			assert.Equal(t, Trace{
+				ReviewID: "rev", RunID: "r", Metrics: want, SkippedLines: 1,
+				Agents: []Agent{{Agent: "a", Metrics: want}},
+				Stages: []Stage{{Agent: "a", Stage: "review", Metrics: want}},
+				Checks: []Check{},
+			}, tr)
+		})
+	}
+	t.Run("a value at its limit counts", func(t *testing.T) {
+		tr := read(t, writeLog(t,
+			line(t, calllog.Record{Seq: 1, PromptTokens: 100_000_000, CompletionTokens: 100_000_000, CostUSD: 100_000, DurationMS: 604_800_000}),
+			line(t, calllog.Record{Seq: 2}),
+		))
+		assert.Equal(t, 0, tr.SkippedLines)
+		assert.Equal(t, Metrics{Calls: 2, PromptTokens: 100_000_000, CompletionTokens: 100_000_000, CostUSD: 100_000,
+			TotalDurationMS: 604_800_000, LongestDurationMS: 604_800_000}, tr.Metrics)
+	})
+}
+
 func TestRead_NoLog(t *testing.T) {
 	empty := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(empty, FileName), nil, 0o600))
@@ -246,9 +286,10 @@ func TestRead_RefusesWhatIsNotAFile(t *testing.T) {
 
 	target := writeLog(t, line(t, calllog.Record{Seq: 1}))
 	link := t.TempDir()
-	if err := os.Symlink(filepath.Join(target, FileName), filepath.Join(link, FileName)); err != nil {
-		t.Skip(fmt.Sprint("no symlinks here: ", err))
+	if runtime.GOOS == "windows" {
+		t.Skip("windows has no O_NOFOLLOW")
 	}
+	require.NoError(t, os.Symlink(filepath.Join(target, FileName), filepath.Join(link, FileName)))
 	_, err = Read(link, "rev")
 	assert.ErrorContains(t, err, "not a regular file")
 }

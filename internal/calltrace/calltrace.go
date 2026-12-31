@@ -20,6 +20,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"syscall"
 	"time"
 )
 
@@ -86,7 +87,8 @@ type Trace struct {
 	RunID    string `json:"run_id"`
 	Metrics
 	// SkippedLines counts the lines that hold no readable record, such as the
-	// partial one a killed run leaves. The totals do not include them.
+	// partial one a killed run leaves, or one with a value out of range. The
+	// totals do not include them.
 	SkippedLines int `json:"skipped_lines"`
 	// Agents is sorted by agent, Stages by agent then stage, and Checks by type
 	// (in the order of the constants above) then first call. None is ever nil.
@@ -98,6 +100,14 @@ type Trace struct {
 // maxLineBytes bounds one line. It is over the writer's bound for a record, so a
 // longer line is not one the writer wrote.
 const maxLineBytes = 1 << 20
+
+// The largest values a call can have. They are far above any real call, so a
+// larger one is a damaged or edited line, which would swamp the totals.
+const (
+	maxTokens     = 100_000_000
+	maxCostUSD    = 100_000
+	maxDurationMS = 7 * 24 * 60 * 60 * 1000 // a week
+)
 
 // call is what the trace needs of a calllog.Record. The prompts and responses a
 // full log holds are not read.
@@ -131,22 +141,35 @@ func Read(dir, reviewID string) (Trace, error) {
 	return t, nil
 }
 
+// openLog opens the log at path for reading. Like the writer it refuses anything
+// but a regular file. It checks the file it opened, not the path, so nothing can
+// be swapped in between.
+func openLog(path string) (*os.File, error) {
+	f, err := os.OpenFile(path, os.O_RDONLY|openGuard, 0)
+	if errors.Is(err, syscall.ELOOP) {
+		return nil, fmt.Errorf("%s is not a regular file: %w", path, err)
+	}
+	if err != nil {
+		return nil, err
+	}
+	info, err := f.Stat()
+	if err == nil && !info.Mode().IsRegular() {
+		err = fmt.Errorf("%s is not a regular file", path)
+	}
+	if err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	return f, nil
+}
+
 // readCalls returns the calls logged at path and the number of lines that hold
-// none. A file that is not there holds no calls.
+// none, or none in range. A file that is not there holds no calls.
 func readCalls(path string) (calls []call, skipped int, err error) {
-	// The writer refuses anything but a regular file too, and opening a planted
-	// FIFO would hang.
-	info, err := os.Lstat(path)
+	f, err := openLog(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, 0, nil
 	}
-	if err != nil {
-		return nil, 0, err
-	}
-	if !info.Mode().IsRegular() {
-		return nil, 0, fmt.Errorf("%s is not a regular file", path)
-	}
-	f, err := os.Open(path)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -167,7 +190,7 @@ func readCalls(path string) (calls []call, skipped int, err error) {
 		} else if line = bytes.TrimSpace(line); len(line) > 0 {
 			// Seq starts at 1, so a line without one is some other JSON.
 			var c call
-			if json.Unmarshal(line, &c) != nil || c.Seq < 1 {
+			if json.Unmarshal(line, &c) != nil || c.Seq < 1 || !c.inRange() {
 				skipped++
 			} else {
 				calls = append(calls, c)
@@ -255,6 +278,14 @@ func build(calls []call) Trace {
 
 func (c call) retried() bool { return c.Attempts > 1 }
 func (c call) errored() bool { return c.Error != "" }
+
+// inRange reports whether every value Metrics.add sums is one a call can have.
+func (c call) inRange() bool {
+	return c.PromptTokens >= 0 && c.PromptTokens <= maxTokens &&
+		c.CompletionTokens >= 0 && c.CompletionTokens <= maxTokens &&
+		c.CostUSD >= 0 && c.CostUSD <= maxCostUSD &&
+		c.DurationMS >= 0 && c.DurationMS <= maxDurationMS
+}
 
 func (m *Metrics) add(c call) {
 	m.Calls++
