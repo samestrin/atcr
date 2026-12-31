@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -372,7 +373,8 @@ func TestNewCompleter_NoHookYieldsBareClient(t *testing.T) {
 
 // --- the call log beside the wrapper's observer ----------------------------
 
-// reviewCall makes one model call as an agent of the review in dir.
+// reviewCall makes one model call as an agent of the review in dir. It never
+// stops the test, so it can run off the test's own goroutine.
 func reviewCall(t *testing.T, ctx context.Context, c fanout.Completer, baseURL, dir, model string) {
 	t.Helper()
 	maxTokens := 4096
@@ -382,8 +384,8 @@ func reviewCall(t *testing.T, ctx context.Context, c fanout.Completer, baseURL, 
 		Model:     model,
 		MaxTokens: &maxTokens,
 	})
-	require.NoError(t, err)
-	require.Equal(t, "HIGH: a finding", out, "observing a call must not change its result")
+	assert.NoError(t, err)
+	assert.Equal(t, "HIGH: a finding", out, "observing a call must not change its result")
 }
 
 // readCallLog returns the records in dir's call log.
@@ -398,6 +400,16 @@ func readCallLog(t *testing.T, dir string) []calllog.Record {
 		recs = append(recs, rec)
 	}
 	return recs
+}
+
+// loggedModels returns the model of each record in dir's call log.
+func loggedModels(t *testing.T, dir string) []string {
+	t.Helper()
+	var models []string
+	for _, rec := range readCallLog(t, dir) {
+		models = append(models, rec.Model)
+	}
+	return models
 }
 
 // observerFunc adapts a function to ModelInvocationObserver.
@@ -523,11 +535,28 @@ func TestMain_ServeSharesOneCallLog(t *testing.T) {
 	serveFn = func(ctx context.Context, _ string, review fanout.Completer, _ *slog.Logger) error {
 		served = true
 		verify := newCompleter(ctx)
-		reviewCall(t, ctx, review, srv.URL, dirA, "test/review-a")
-		reviewCall(t, ctx, review, srv.URL, dirB, "test/review-b")
-		reviewCall(t, ctx, verify, srv.URL, dirA, "test/verify-a")
-		reviewCall(t, ctx, review, srv.URL, broken, "test/review-c")
-		reviewCall(t, ctx, verify, srv.URL, broken, "test/verify-c")
+		// Serve runs its tools side by side, so the calls are released together.
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+		for _, call := range []struct {
+			completer  fanout.Completer
+			dir, model string
+		}{
+			{review, dirA, "test/review-a"},
+			{review, dirB, "test/review-b"},
+			{verify, dirA, "test/verify-a"},
+			{review, broken, "test/review-c"},
+			{verify, broken, "test/verify-c"},
+		} {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				<-start
+				reviewCall(t, ctx, call.completer, srv.URL, call.dir, call.model)
+			}()
+		}
+		close(start)
+		wg.Wait()
 		return nil
 	}
 
@@ -536,12 +565,9 @@ func TestMain_ServeSharesOneCallLog(t *testing.T) {
 
 	require.True(t, served)
 	assert.Empty(t, stdout.String(), "stdout belongs to the MCP protocol")
-	a, b := readCallLog(t, dirA), readCallLog(t, dirB)
-	require.Len(t, a, 2)
-	assert.Equal(t, "test/review-a", a[0].Model)
-	assert.Equal(t, "test/verify-a", a[1].Model)
-	require.Len(t, b, 1)
-	assert.Equal(t, "test/review-b", b[0].Model)
+	// Concurrent calls finish in any order, so each log is compared as a set.
+	assert.ElementsMatch(t, []string{"test/review-a", "test/verify-a"}, loggedModels(t, dirA))
+	assert.ElementsMatch(t, []string{"test/review-b"}, loggedModels(t, dirB))
 	assert.Equal(t, 1, strings.Count(stderr.String(), "call log off"), stderr.String())
 }
 
