@@ -1,0 +1,1 @@
+- A debt item keeps its fix-attempts count when a later review finds it again. The new record carries no count, so `atcr debt filter --max-attempts 0` used to list the item as never tried and `atcr debt report` showed 0 attempts. (epic 190)

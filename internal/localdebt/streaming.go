@@ -398,7 +398,9 @@ func (s Summary) foldTimestamp() string { return s.Timestamp }
 //
 // Like FoldRecords it carries the id group's newest reconciler-feedback kind onto
 // the folded summary (see newestAnnotatedIndex), so a re-detection newer than the
-// annotation does not drop it from `atcr debt dashboard`'s correction count.
+// annotation does not drop it from `atcr debt dashboard`'s correction count, and
+// the group's highest attempts count (see highestAttempts), so one does not make a
+// tried item read as never tried to `atcr debt filter`.
 func FoldSummaries(sums []Summary) []Summary {
 	folded, byID := foldByID(sums)
 	for i := range folded {
@@ -406,6 +408,7 @@ func FoldSummaries(sums []Summary) []Summary {
 		if j := newestAnnotatedIndex(group, func(s Summary) bool { return s.ReconcilerFeedbackKind != "" }); j >= 0 {
 			folded[i].ReconcilerFeedbackKind = group[j].ReconcilerFeedbackKind
 		}
+		folded[i].Attempts = highestAttempts(group, func(s Summary) int { return s.Attempts })
 	}
 	return folded
 }

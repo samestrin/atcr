@@ -407,7 +407,7 @@ rather than a fabricated value that `resolve` could not match.
 | `first_seen` | string | **v3** — timestamp of the id's first append; carried through compaction |
 | `confidence_discount` | string | **v3** — why reconcile lowered `confidence` below what the reviewer count earns (today only the panel-wide-instruction reason); absent when it did not. `atcr debt dashboard` appends it to the Top Priority problem cell as `(confidence discounted: …)` |
 | `reconciler_feedback` | object | **v3** — a verdict on how reconcile grouped the finding, not on the finding: `{"kind": …, "with": …, "reason": …}`, where `kind` is `wrong-merge`, `wrong-split` or `wrong-category` and `with` (only on `wrong-split`, optional) is the partner finding's id. It never changes `status`, and a record carrying it is not counted as a sighting in `occurrences`; absent on every unannotated record |
-| `attempts` | int | **v4** — how many times a fix was tried, from the `Attempts` column of a technical-debt README table; never negative, absent when none was recorded |
+| `attempts` | int | **v4** — how many times a fix was tried, from the `Attempts` column of a technical-debt README table; never negative, absent when none was recorded. It belongs to the finding, not to one record: the fold gives the effective record the highest count any record of the id carries, so a re-detection written without one keeps it |
 | `reported_by` | string | **v4** — who filed the finding: the `Source` column of a technical-debt README table (a seat such as `paperclip-reviewer`) or `atcr debt add --reported-by`; absent when none was recorded. It belongs to the finding, not to one record: the fold gives the effective record the newest reporter any record of the id names, so a resolution written without one keeps it |
 | `line_end` | int | **v4** — last line of the range the finding spans, when a technical-debt README table's `File` cell names one (`a.go:109-133` is `line` 109, `line_end` 133); absent when no range was recorded. It is not part of the id, and the fold carries it as it does `reported_by` |
 
@@ -737,7 +737,7 @@ the resolved store, `<repo root>/.atcr/debt` unless `debt.store` sets another).
 
 Items are ordered most severe first. `--mode quick-wins` keeps estimates under
 30 minutes and `backlog` keeps 30 up to 2880; `all` keeps both. `--min-attempts`
-and `--max-attempts` are inclusive bounds on the record's attempts count: an
+and `--max-attempts` are inclusive bounds on the finding's attempts count: an
 explicit `--max-attempts 0` keeps items never tried, omitting a bound leaves it
 open, and a negative value or a floor above the ceiling is a usage error (exit
 2). Items a bound drops are counted in `summary.excluded_by_attempts`.
