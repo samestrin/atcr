@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/samestrin/atcr/internal/calllog"
 	"github.com/samestrin/atcr/internal/integrations/slack"
 	"github.com/samestrin/atcr/internal/registry"
 	"github.com/samestrin/atcr/internal/webhook"
@@ -160,8 +161,14 @@ func fakeSlack(t *testing.T) (*httptest.Server, <-chan slackPost) {
 // the command's error.
 func startWebhook(t *testing.T) (string, *lockedBuffer, func() error) {
 	t.Helper()
+	return startWebhookUnder(t, context.Background())
+}
+
+// startWebhookUnder is startWebhook with the context the command runs under.
+func startWebhookUnder(t *testing.T, parent context.Context) (string, *lockedBuffer, func() error) {
+	t.Helper()
 	stderr := &lockedBuffer{}
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(parent)
 	root := NewRootCmd()
 	root.SetArgs([]string{"webhook"})
 	root.SetOut(io.Discard)
@@ -379,6 +386,49 @@ func TestWebhookCmd_OperatorIgnoreRulesApply(t *testing.T) {
 	text := runWebhookIgnoreReview(t, nil, whUncheckedCallIgnoreRule)
 	assert.Contains(t, text, "no findings.", "the operator's ignore rule suppresses the only finding")
 	assert.NotContains(t, text, "Unchecked call")
+}
+
+// TestWebhookCmd_LogCalls: the webhook review follows the operator's log_calls,
+// and a full log holds the response without the provider's key.
+func TestWebhookCmd_LogCalls(t *testing.T) {
+	const key = "plain-provider-key-value"
+	for line, want := range map[string]calllog.Mode{
+		"":                        calllog.ModeMeta,
+		"log_calls: off\n":        calllog.ModeOff,
+		"log_calls: full\n":       calllog.ModeFull,
+		"log_calls: \" Full \"\n": calllog.ModeFull,
+	} {
+		t.Run(strings.TrimSpace(line), func(t *testing.T) {
+			isolate(t)
+			t.Setenv(testReviewKeyEnv, key)
+			// The pull request's own setting must not decide what is stored.
+			checkout := whPRFixtureWith(t, map[string]string{".atcr/config.yaml": "agents: [bruce]\nlog_calls: meta\n"})
+			provider := chatServer(t, http.StatusOK, `{"choices":[{"message":{"role":"assistant","content":"echo `+key+` end"}}]}`)
+			liveReviewConfig(t, provider.URL, "bruce")
+			writeWebhookConfig(t, line+whConfig(checkout))
+			slackSrv, posts := fakeSlack(t)
+			setWebhookEnv(t, slackSrv.URL)
+
+			base, stderr, stop := startWebhookUnder(t, withHooks(context.Background(), Hooks{}, io.Discard))
+			postSignedMention(t, base, "Ev4", "<@B1> review <https://github.com/acme/widget/pull/7>")
+			waitPost(t, posts, stderr)
+			require.NoError(t, stop())
+
+			reviews, err := filepath.Glob(filepath.Join(".atcr", "reviews", "*", "manifest.json"))
+			require.NoError(t, err)
+			require.Len(t, reviews, 1, stderr.String())
+			dir := filepath.Dir(reviews[0])
+			if want == calllog.ModeOff {
+				require.NoFileExists(t, filepath.Join(dir, calllog.FileName))
+				return
+			}
+			recs := readCallLog(t, dir)
+			require.Len(t, recs, 1)
+			assert.Equal(t, want == calllog.ModeFull, recs[0].Prompt != "" || len(recs[0].Messages) > 0)
+			assert.Equal(t, want == calllog.ModeFull, strings.Contains(recs[0].Response, "echo "), recs[0].Response)
+			assert.NotContains(t, recs[0].Response, key)
+		})
+	}
 }
 
 func TestWebhookCmd_RefusesWithoutWebhookBlock(t *testing.T) {
