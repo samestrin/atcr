@@ -219,6 +219,26 @@ func TestWriter_FullRecord(t *testing.T) {
 	assert.NotContains(t, readFile(t, dir), secret)
 }
 
+// TestWriter_FullClampsMessagesOffset: hookobs bounds the offset it reports, but
+// an Invocation built elsewhere may not, and logging must never break the call.
+func TestWriter_FullClampsMessagesOffset(t *testing.T) {
+	for name, tc := range map[string]struct{ offset, wantOffset, wantMessages int }{
+		"below zero":   {-1, 0, 3},
+		"at the end":   {3, 3, 0},
+		"past the end": {4, 3, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			mi := planted(t.TempDir())
+			mi.MessagesOffset = tc.offset
+			var got Record
+			require.NotPanics(t, func() { got = write(t, ModeFull, mi) })
+			assert.Equal(t, tc.wantOffset, got.MessagesOffset)
+			assert.Len(t, got.Messages, tc.wantMessages)
+			assert.False(t, got.TruncatedBody)
+		})
+	}
+}
+
 // TestWriter_UsesTheRedactorOnTheContext: a configured key has no token shape,
 // so only the redactor the command installed on its logger knows it.
 func TestWriter_UsesTheRedactorOnTheContext(t *testing.T) {
@@ -573,6 +593,44 @@ func TestWriter_ReportSizesWithNoLog(t *testing.T) {
 	assert.NotPanics(t, quiet.ReportSizes)
 	assert.NotPanics(t, (*Writer)(nil).ReportSizes)
 }
+
+// TestWriter_ReportSizesNamesAStatFailure: a log whose size cannot be read may
+// still be on disk, so it is named once, and the logs after it are still reported.
+func TestWriter_ReportSizesNamesAStatFailure(t *testing.T) {
+	root := t.TempDir()
+	// No system accepts a NUL in a path, so the stat fails on all of them with
+	// an error that is not "does not exist".
+	bad, ok := filepath.Join(root, "a\x00"), filepath.Join(root, "b")
+	require.NoError(t, os.Mkdir(ok, 0o700))
+	_, statErr := os.Lstat(filepath.Join(bad, FileName))
+	require.Error(t, statErr)
+
+	var stderr bytes.Buffer
+	w := New(ModeFull, &stderr)
+	w.open = func(path string) (io.WriteCloser, bool, error) {
+		if filepath.Dir(path) == bad {
+			return discardFile{}, false, nil
+		}
+		return openLog(path)
+	}
+	w.OnModelInvocation(context.Background(), planted(bad))
+	w.OnModelInvocation(context.Background(), planted(ok))
+	require.Empty(t, stderr.String())
+	w.ReportSizes()
+	w.ReportSizes()
+
+	lines := strings.Split(strings.TrimSpace(stderr.String()), "\n")
+	require.Len(t, lines, 2)
+	assert.Contains(t, lines[0], filepath.Join(bad, FileName))
+	assert.Contains(t, lines[0], "cannot read the size of a call log: "+statErr.Error())
+	assert.Contains(t, lines[1], filepath.Join(ok, FileName)+" is ")
+}
+
+// discardFile accepts every write and keeps none.
+type discardFile struct{}
+
+func (discardFile) Write(p []byte) (int, error) { return len(p), nil }
+func (discardFile) Close() error                { return nil }
 
 func TestSizeText(t *testing.T) {
 	for n, want := range map[int64]string{

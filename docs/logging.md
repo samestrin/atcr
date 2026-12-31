@@ -134,6 +134,7 @@ file and its size:
 atcr: call log .atcr/reviews/2026-12-29-abc123/calls.jsonl is 4.2 MB; it holds prompts and code, and is kept until you delete it
 ```
 
+If the size cannot be read, the line gives the path and the error instead.
 `meta` and `off` runs print nothing.
 
 ### Reading it: `atcr trace`
