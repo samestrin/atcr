@@ -1,0 +1,1 @@
+- `atcr debt` read commands now handle fix attempts: `debt filter` selects items by attempts with inclusive `--min-attempts` and `--max-attempts` bounds, `debt clean` lists attempts-exhausted items as unfinished work with their own count, and `debt dashboard` adds an Open Items by Severity and Group matrix, in Markdown and `--json`. (epic 190)
