@@ -813,7 +813,8 @@ func readAllPreserving(s *rootedStore, opts ReadOpts) (shardRead, error) {
 // survives compaction at O(1) size instead of O(history). See aggregateCounters
 // for the rule and why it is idempotent. It carries the group's newest
 // ReconcilerFeedback annotation the same way; see newestAnnotatedIndex, and
-// the group's newest ReportedBy and LineEnd.
+// the group's newest ReportedBy and LineEnd and its highest Attempts (see
+// highestAttempts).
 func FoldRecords(recs []Record) []Record {
 	folded, _ := foldWithGroups(recs)
 	return folded
@@ -850,8 +851,27 @@ func foldWithGroups(recs []Record) ([]Record, map[string][]Record) {
 		if j := newestAnnotatedIndex(group, func(r Record) bool { return r.LineEnd != 0 }); j >= 0 {
 			folded[i].LineEnd = group[j].LineEnd
 		}
+		folded[i].Attempts = highestAttempts(group, func(r Record) int { return r.Attempts })
 	}
 	return folded, byID
+}
+
+// highestAttempts returns the highest attempts count any record of one id's group
+// carries. How often a fix was tried is a fact about the id, but reconcile writes
+// a re-detection with no count, so the winning record alone can read as never
+// tried.
+//
+// It is the highest and not the newest (newestAnnotatedIndex) because attempts
+// only grow, while a README row imported again with a higher count keeps its
+// section's timestamp: that tie is broken by append order in a month shard and by
+// file-name hash in an event store. The highest is the same in both, and the same
+// after compaction, which stamps it on the effective record.
+func highestAttempts[T any](group []T, attempts func(T) int) int {
+	highest := 0
+	for i := range group {
+		highest = max(highest, attempts(group[i]))
+	}
+	return highest
 }
 
 // newestAnnotatedIndex returns the position, within one id's group, of the newest

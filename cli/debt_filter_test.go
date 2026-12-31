@@ -341,6 +341,36 @@ func TestDebtFilter_AttemptsBounds(t *testing.T) {
 	}
 }
 
+// Epic 190 F1: a reconcile re-detection carries no attempts, so the item it wins
+// the fold for still counts, and is still listed, as tried.
+func TestDebtFilter_AttemptsSurviveARedetection(t *testing.T) {
+	tried := localdebt.Record{
+		SchemaVersion: localdebt.SchemaVersion, RunID: "2026-10-01T10:00:00Z-x", Timestamp: "2026-10-01T10:00:00Z",
+		Severity: "HIGH", File: "a.go", Line: 1, EstMinutes: 5, Problem: "p", Fix: "f", Category: "cat", Attempts: 5,
+	}
+	tried.StampID()
+	again := tried
+	again.RunID, again.Timestamp, again.Attempts = "2026-10-02T10:00:00Z-x", "2026-10-02T10:00:00Z", 0
+	dir := writeLocalDebt(t, tried, again)
+
+	for _, tc := range []struct {
+		args  []string
+		files []string
+	}{
+		{[]string{"--min-attempts", "3"}, []string{"a.go"}},
+		{[]string{"--max-attempts", "0"}, []string{}},
+	} {
+		out, err := runDebt(t, append([]string{"filter", "--dir", dir}, tc.args...)...)
+		require.NoError(t, err)
+		var got debtFilterDoc
+		require.NoError(t, json.Unmarshal([]byte(out), &got))
+		assert.Equal(t, tc.files, filesOf(got.Items), "%v", tc.args)
+		for _, it := range got.Items {
+			assert.Equal(t, 5, it.Attempts, "the listed record shows the count it was selected by")
+		}
+	}
+}
+
 // A row is counted once, under the first filter that drops it: severity, then
 // confidence, then attempts, the order td-filter counts in.
 func TestDebtFilter_AttemptsCountedApart(t *testing.T) {
