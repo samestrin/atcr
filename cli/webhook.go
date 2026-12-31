@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/samestrin/atcr/internal/calllog"
 	"github.com/samestrin/atcr/internal/fanout"
 	"github.com/samestrin/atcr/internal/ghaction"
 	"github.com/samestrin/atcr/internal/gitrange"
@@ -264,6 +265,11 @@ func newWebhookReviewer(base context.Context, root string) webhook.Reviewer {
 		if err != nil {
 			return nil, err
 		}
+		logMode, err := calllog.ParseMode(cfg.Project.LogCalls)
+		if err != nil {
+			return nil, fmt.Errorf("log_calls: %w", err)
+		}
+		ctx = calllog.WithMode(ctx, logMode)
 		rawConsensus, err := registry.ResolveConsensus(root, "")
 		if err != nil {
 			return nil, err

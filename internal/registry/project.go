@@ -110,7 +110,8 @@ type ProjectConfig struct {
 	SecretGuard string `yaml:"secret_guard,omitempty"`
 	// LogCalls selects what a review, resume, verify or debate writes to the local
 	// call log, calls.jsonl: off, meta (default), or full. Empty is the default, and
-	// --log-calls overrides it for one run.
+	// --log-calls overrides it for one run. LoadProjectConfig ignores case and outer
+	// spaces in it and stores the plain value, which is what calllog.ParseMode takes.
 	LogCalls    string `yaml:"log_calls,omitempty"`
 	TimeoutSecs *int   `yaml:"timeout_secs,omitempty"`
 	// PayloadByteBudget is a pointer so an explicit 0 (unlimited) survives
@@ -393,8 +394,9 @@ func LoadProjectConfig(path string) (*ProjectConfig, error) {
 	if !secretGuardValid(cfg.SecretGuard) {
 		return nil, fmt.Errorf("%s: invalid secret_guard '%s': must be one of %s", base, strings.TrimSpace(cfg.SecretGuard), secretGuardAllowed)
 	}
-	switch cfg.LogCalls {
+	switch v := strings.ToLower(strings.TrimSpace(cfg.LogCalls)); v {
 	case "", "off", "meta", "full": // the values calllog.ParseMode takes
+		cfg.LogCalls = v
 	default:
 		return nil, fmt.Errorf("%s: invalid log_calls '%s': must be one of off, meta, full", base, cfg.LogCalls)
 	}

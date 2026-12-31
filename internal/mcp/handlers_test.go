@@ -753,7 +753,7 @@ func TestLoadVerifyRegistry_CanonicalContainment(t *testing.T) {
 		p := p
 		t.Run(filepath.ToSlash(p), func(t *testing.T) {
 			t.Parallel()
-			_, err := e.loadVerifyRegistry(p)
+			_, _, err := e.loadVerifyRegistry(p)
 			require.Error(t, err, "path %q must be rejected", p)
 			assert.Contains(t, err.Error(), "invalid registryPath", "path %q must return invalid registryPath error", p)
 		})

@@ -227,7 +227,7 @@ agents:
 	require.NoError(t, os.WriteFile(filepath.Join(sub, "registry.yaml"), []byte(regYAML), 0o644))
 	e := &engine{root: root}
 
-	reg, err := e.loadVerifyRegistry("cfg/registry.yaml")
+	reg, _, err := e.loadVerifyRegistry("cfg/registry.yaml")
 	require.NoError(t, err, "a contained relative registryPath must load")
 	require.NotNil(t, reg)
 }
@@ -240,6 +240,6 @@ func TestLoadVerifyRegistry_DefaultConfigError(t *testing.T) {
 	root := t.TempDir()
 	e := &engine{root: root}
 
-	_, err := e.loadVerifyRegistry("")
+	_, _, err := e.loadVerifyRegistry("")
 	require.Error(t, err, "no resolvable registry must surface the config-load error")
 }
