@@ -212,9 +212,9 @@ func (w *Writer) OnModelInvocation(ctx context.Context, mi hookobs.Invocation) {
 }
 
 // ReportSizes prints one line on stderr for each log that got a ModeFull record
-// since the last report, giving the size of the whole file. Call it when the run
-// has ended: nothing deletes a review folder, and a full log is the part of one
-// that grows large.
+// since the last report, giving the size of the whole file or why it could not be
+// read. A log that is gone gets no line. Call it when the run has ended: nothing
+// deletes a review folder, and a full log is the part of one that grows large.
 func (w *Writer) ReportSizes() {
 	if w == nil {
 		return
@@ -229,7 +229,12 @@ func (w *Writer) ReportSizes() {
 	for _, dir := range dirs {
 		path := filepath.Join(dir, FileName)
 		info, err := os.Lstat(path)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
 		if err != nil {
+			// The error names the path.
+			_, _ = fmt.Fprintf(w.stderr, "atcr: cannot read the size of a call log: %s\n", err)
 			continue
 		}
 		_, _ = fmt.Fprintf(w.stderr, "atcr: call log %s is %s; it holds prompts and code, and is kept until you delete it\n", path, sizeText(info.Size()))
@@ -363,15 +368,16 @@ func dropProviderText(s string) string {
 func encodeFull(rec Record, mi hookobs.Invocation, redact func(string) string) ([]byte, error) {
 	// Redacted before anything is cut: half a secret has no shape to match.
 	prompt, response := redact(mi.Prompt), redact(mi.Response)
+	// Out of bounds, the offset would panic the call this only logs.
+	rec.MessagesOffset = min(max(mi.MessagesOffset, 0), len(mi.Messages))
 	var messages []Message
-	for _, m := range mi.Messages[mi.MessagesOffset:] {
+	for _, m := range mi.Messages[rec.MessagesOffset:] {
 		out := Message{Role: m.Role, Content: redact(m.Content), ToolCallID: m.ToolCallID}
 		for _, c := range m.ToolCalls {
 			out.ToolCalls = append(out.ToolCalls, ToolCall{ID: c.ID, Name: c.Name, Arguments: redact(c.Arguments)})
 		}
 		messages = append(messages, out)
 	}
-	rec.MessagesOffset = mi.MessagesOffset
 
 	for limit := maxFieldBytes; limit >= minFieldBytes; limit /= 2 {
 		full := rec

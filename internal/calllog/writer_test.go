@@ -594,8 +594,8 @@ func TestWriter_ReportSizesWithNoLog(t *testing.T) {
 	assert.NotPanics(t, (*Writer)(nil).ReportSizes)
 }
 
-// TestWriter_ReportSizesNamesAStatFailure: a log whose size cannot be read is
-// still on disk, so it is named once, and the logs after it are still reported.
+// TestWriter_ReportSizesNamesAStatFailure: a log whose size cannot be read may
+// still be on disk, so it is named once, and the logs after it are still reported.
 func TestWriter_ReportSizesNamesAStatFailure(t *testing.T) {
 	root := t.TempDir()
 	// No system accepts a NUL in a path, so the stat fails on all of them with
