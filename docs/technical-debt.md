@@ -450,8 +450,8 @@ place of a typed `--reason`) — which is why the three mandatory ones sit above
 | `atcr debt import` | Import every row of a technical-debt README table into the store, with its status and attempts |
 | `atcr debt dashboard` | Render an aggregated Markdown dashboard |
 | `atcr debt report` | Render every item as a Markdown report, one table per README section |
-| `atcr debt filter` | Select open items by severity, confidence, status and mode (replaces `llm-support td-filter`) |
-| `atcr debt clean` | Show what `llm-support td-clean` would leave: open, deferred and unreproducible items (read-only) |
+| `atcr debt filter` | Select open items by severity, confidence, status, mode and attempts (replaces `llm-support td-filter`) |
+| `atcr debt clean` | Show what `llm-support td-clean` would leave: open, deferred, unreproducible and attempts-exhausted items (read-only) |
 | `atcr debt group` | Group open items by path, category or file (replaces `llm-support group-td`; read-only) |
 | `atcr debt validate` | Check each row's file, line and named symbol against the working tree; optional coherence scoring (replaces `llm-support td_validate`; read-only) |
 | `atcr debt resolve` | List open items and record resolutions |
@@ -634,8 +634,9 @@ written with the path and commit already stored.)
 
 ### `atcr debt dashboard`
 
-Renders an aggregated rollup — totals, by-severity, by-component, by-age (by
-month), and a top-priority list led by the finding id — as Markdown. It writes to
+Renders an aggregated rollup — totals, by-severity, open items by severity and
+group, by-component, by-age (by month), and a top-priority list led by the
+finding id — as Markdown. It writes to
 **stdout** by default; pass `--output <file>` to write a file instead, mirroring
 `atcr report`. On the file path it prints nothing to stdout.
 
@@ -652,10 +653,23 @@ Flags: `--store`, `--output`, `--top`, `--check`, `--json`.
 `--check` compares against the file named by `--output`, so the two are used
 together; `--check` without `--output` is a usage error.
 
+The **Open Items by Severity and Group** matrix counts open items only, by
+severity row and path-theme column. A theme becomes a column when it holds at
+least three open items — `debt group`'s default `--min-group-size` — and every
+other open item is counted in the `Other` column, which is present even when it
+is empty. Unlike `debt group`, a CRITICAL item counts toward its path theme
+instead of forming a group of its own, because the row already names its
+severity. The matrix is scoped to the Open status counter, not the live backlog:
+every row sums to that severity's Open count and the whole matrix to the header's,
+so its totals agree with the By Severity table.
+
 `--json` prints the same sections as one JSON document on stdout: `totals`, then
-`by_severity`, `by_component`, `by_month` and `top_priority`, each an array with
-one element per row of the matching table (empty, never `null`, when the table
-is). A `top_priority` row carries `id`, `severity`, `file`, `line`,
+`by_severity`, `open_by_severity_and_group`, `by_component`, `by_month` and
+`top_priority`. Each is an array with one element per row of the matching table
+(empty, never `null`, when the table is), except `open_by_severity_and_group`,
+which is an object: `groups` names the columns, and each `rows` element (one per
+severity) and `totals` carries an `open` count per column plus its `total`. A
+`top_priority` row carries `id`, `severity`, `file`, `line`,
 `est_minutes` and `problem`. Free text is scrubbed of secret-shaped tokens as in
 the Markdown. `--json` with `--output` or `--check` is a usage error (exit 2);
 redirect stdout to save the JSON.
@@ -717,12 +731,16 @@ the resolved store, `<repo root>/.atcr/debt` unless `debt.store` sets another).
 
 | Command | Replaces | Output | Flags |
 |---------|----------|--------|-------|
-| `atcr debt filter` | `llm-support td-filter` | `{items, summary}` | `--severity`, `--confidence low\|medium\|high\|verified` (comma list, any case), `--status` (default `open`), `--mode quick-wins\|backlog\|all` (default `quick-wins`), `--max` (default 10, `0` = no cap) |
+| `atcr debt filter` | `llm-support td-filter` | `{items, summary}` | `--severity`, `--confidence low\|medium\|high\|verified` (comma list, any case), `--status` (default `open`), `--mode quick-wins\|backlog\|all` (default `quick-wins`), `--min-attempts`, `--max-attempts`, `--max` (default 10, `0` = no cap) |
 | `atcr debt clean` | `llm-support td-clean` | `{items, summary}` | none beyond `--store`, `--json`, `--axi` |
 | `atcr debt group` | `llm-support group-td` | `{groups, ungrouped, summary}` | `--group-by path\|category\|file` (default `path`), `--path-depth` (default 2), `--min-group-size` (default 3) |
 
 Items are ordered most severe first. `--mode quick-wins` keeps estimates under
-30 minutes and `backlog` keeps 30 up to 2880; `all` keeps both.
+30 minutes and `backlog` keeps 30 up to 2880; `all` keeps both. `--min-attempts`
+and `--max-attempts` are inclusive bounds on the record's attempts count: an
+explicit `--max-attempts 0` keeps items never tried, omitting a bound leaves it
+open, and a negative value or a floor above the ceiling is a usage error (exit
+2). Items a bound drops are counted in `summary.excluded_by_attempts`.
 
 When the store holds a conversion that could not be finished, `debt filter` and
 `debt clean` say so on stderr (some items may be counted twice; run `atcr debt
@@ -755,10 +773,16 @@ the block with the same selection rerun with no cap, for example
 as `--store <store>`, to fill in.
 
 `atcr debt clean` is a **view, not a cleanup**. `td-clean` deleted `[x]` rows from
-the README; here the items it would leave are listed (open, deferred and
-unreproducible, with regenerated counts and the per-severity Stats table), and
-resolved, wontfix and attempts-exhausted items are counted as excluded. Nothing
-is removed from the store; use `atcr debt compact` to fold it.
+the README; here the items it would leave are listed (open, deferred,
+unreproducible and attempts-exhausted — the last are unfinished work a README
+could not mark — with regenerated counts and the per-severity Stats table), and
+resolved and wontfix items are counted as excluded. The summary counts the
+attempts-exhausted items in `attempts_exhausted` and includes them in `total`
+and in `by_severity`; the store-only `excluded_attempts_exhausted` counter stays
+emitted at 0, and the by_severity `attempts_exhausted` column is not in the
+four-field AXI default (name it with `--fields by_severity.attempts_exhausted`
+or `--fields all`). Nothing is removed from the store; use `atcr debt compact`
+to fold it.
 
 `atcr debt group` computes its grouping on every run and never stores it: a
 theme smaller than `--min-group-size` is left in `ungrouped`, and every CRITICAL
@@ -771,8 +795,9 @@ A regular `critical` theme and the CRITICAL-severity group are separate groups t
 - They read the store, not the README table, so a README row without a
   `debt:<id>` record is not seen. Run `atcr debt import` to bring a whole
   table into the store, or `atcr debt sync-outcomes` to record ticked rows.
-- `filter` does not offer the attempts, group or focus filters. Group is not a
-  record field (see [the seam](#ownership-model-and-the-seam)).
+- `filter` does not offer the group or focus filters; its attempts filters are
+  `--min-attempts` and `--max-attempts`. Group is not a record field (see
+  [the seam](#ownership-model-and-the-seam)).
 - `clean` never rewrites or deletes anything.
 - Output is the `{items, summary}` / `{groups, ungrouped, summary}` shape, with
   `--axi` for agents, not the `llm-support` output formats.
