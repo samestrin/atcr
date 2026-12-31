@@ -114,8 +114,12 @@ review append to the same file, and each process numbers its lines from 1 again
 
 The mode selects what each line holds. `atcr review` (a `--resume` included),
 `atcr verify` and `atcr debate` take `--log-calls off|meta|full`; the
-`log_calls` project key in `.atcr/config.yaml` sets the same values. The flag
-wins over the config, and the default is `meta`.
+`log_calls` project key in `.atcr/config.yaml` sets the same values, in any
+letter case. The flag wins over the config, and the default is `meta`.
+
+`atcr serve` and `atcr webhook` have no flag, so `log_calls` alone decides for
+the review, verify and debate tools and for the webhook review. Each call reads
+the config again, so a change takes effect without a restart.
 
 | Mode | What each line holds |
 |------|----------------------|
@@ -123,7 +127,8 @@ wins over the config, and the default is `meta`.
 | `meta` | names, file paths, sizes, token counts, cost, timing, retry and error detail, and a SHA-256 digest of the prompt — **no prompt, message, response or code text. `meta` stores no code.** |
 | `full` | everything `meta` holds, plus the prompt, the new messages and the response — redacted and size-capped, but they hold code from your repository, so treat a `full` log as you would the source |
 
-An invalid mode is a usage error (exit 2).
+An invalid mode is a usage error (exit 2). In a running `atcr serve` or
+`atcr webhook` it fails the tool call or the review instead.
 
 ### The size line
 
@@ -135,7 +140,8 @@ atcr: call log .atcr/reviews/2026-12-29-abc123/calls.jsonl is 4.2 MB; it holds p
 ```
 
 If the size cannot be read, the line gives the path and the error instead.
-`meta` and `off` runs print nothing.
+`meta` and `off` runs print nothing. `atcr serve` and `atcr webhook` print the
+lines when they exit, one per review.
 
 ### Reading it: `atcr trace`
 

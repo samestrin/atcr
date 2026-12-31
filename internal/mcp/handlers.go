@@ -19,6 +19,7 @@ import (
 	"unicode/utf8"
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/samestrin/atcr/internal/calllog"
 	"github.com/samestrin/atcr/internal/debate"
 	"github.com/samestrin/atcr/internal/fanout"
 	"github.com/samestrin/atcr/internal/gitrange"
@@ -207,6 +208,10 @@ func (e *engine) handleReview(ctx context.Context, _ *mcpsdk.CallToolRequest, in
 	if err != nil {
 		return nil, ReviewResult{}, err
 	}
+	logMode, err := callLogMode(cfg.Project)
+	if err != nil {
+		return nil, ReviewResult{}, err
+	}
 
 	now := time.Now()
 	prep, err := fanout.PrepareReview(ctx, cfg, fanout.ReviewRequest{
@@ -268,6 +273,7 @@ func (e *engine) handleReview(ctx context.Context, _ *mcpsdk.CallToolRequest, in
 		// observer cannot tell two in-flight reviews apart — the agent name
 		// repeats and only the sequence differs. ReviewDir keeps each review's
 		// call records in its own folder.
+		rctx = calllog.WithMode(rctx, logMode)
 		rctx = hookobs.WithCall(rctx, hookobs.Call{RunID: prep.ID, ReviewDir: prep.Dir, Stage: "review"})
 		rr, err := fanout.ExecuteReview(rctx, e.completer, prep)
 		if err != nil {
@@ -805,15 +811,13 @@ func (e *engine) handleVerify(ctx context.Context, _ *mcpsdk.CallToolRequest, in
 		return nil, VerifyResult{}, err
 	}
 
-	reg, err := e.loadVerifyRegistry(in.RegistryPath)
+	reg, logMode, err := e.loadVerifyRegistry(in.RegistryPath)
 	if err != nil {
 		return nil, VerifyResult{}, err
 	}
 
-	verifyRoot := e.root
-	if abs, aerr := filepath.Abs(verifyRoot); aerr == nil {
-		verifyRoot = abs
-	}
+	redactor := e.registryRedactor(reg)
+	ctx = callLogContext(ctx, logMode, redactor)
 	res, err := verify.Verify(ctx, e.root, dir, reg, verify.Options{
 		Fresh:       in.Fresh,
 		Thorough:    in.Thorough,
@@ -825,7 +829,7 @@ func (e *engine) handleVerify(ctx context.Context, _ *mcpsdk.CallToolRequest, in
 		// Scrub configured registry secrets from reproduced exec evidence before it
 		// is persisted into findings.json (Epic 11.0), mirroring reviewContext's
 		// log-sink redactor for the data artifact the sink never sees.
-		Redactor: log.NewRedactor(verifyRoot, fanout.RegistrySecretValues(reg)...),
+		Redactor: redactor,
 	})
 	if err != nil {
 		if errors.Is(err, verify.ErrNoReconciledFindings) {
@@ -872,11 +876,12 @@ func (e *engine) handleDebate(ctx context.Context, _ *mcpsdk.CallToolRequest, in
 		return nil, DebateResult{}, err
 	}
 
-	reg, err := e.loadVerifyRegistry(in.RegistryPath)
+	reg, logMode, err := e.loadVerifyRegistry(in.RegistryPath)
 	if err != nil {
 		return nil, DebateResult{}, err
 	}
 
+	ctx = callLogContext(ctx, logMode, e.registryRedactor(reg))
 	res, err := debate.Debate(ctx, e.root, dir, reg, debate.Options{SingleModel: in.SingleModel})
 	if err != nil {
 		if errors.Is(err, debate.ErrNoReconciledFindings) {
@@ -910,14 +915,15 @@ func (e *engine) handleDebate(ctx context.Context, _ *mcpsdk.CallToolRequest, in
 // loadVerifyRegistry resolves the registry the verify stage selects skeptics
 // from: an explicit registryPath when supplied, else the user/project merged
 // registry the other handlers use (so a default verify call sees the same
-// roster as review/reconcile).
-func (e *engine) loadVerifyRegistry(path string) (*registry.Registry, error) {
+// roster as review/reconcile). It also returns the call log's mode, which is the
+// project's own setting whichever registry is used.
+func (e *engine) loadVerifyRegistry(path string) (*registry.Registry, calllog.Mode, error) {
 	if p := strings.TrimSpace(path); p != "" {
 		// Absolute paths are rejected upfront because filepath.Join appends them
 		// rather than replacing the base, so the canonical check below would
 		// incorrectly allow "/etc/passwd" as root+"/etc/passwd".
 		if filepath.IsAbs(p) {
-			return nil, fmt.Errorf("invalid registryPath %q: must be a relative path within the project", path)
+			return nil, "", fmt.Errorf("invalid registryPath %q: must be a relative path within the project", path)
 		}
 		// Canonical containment: filepath.Clean resolves all .. segments so balanced
 		// traversals like "a/.." (which don't contain "../" as a substring) are
@@ -925,15 +931,58 @@ func (e *engine) loadVerifyRegistry(path string) (*registry.Registry, error) {
 		cleanRoot := filepath.Clean(e.root)
 		resolved := filepath.Clean(filepath.Join(e.root, p))
 		if !strings.HasPrefix(resolved, cleanRoot+string(filepath.Separator)) {
-			return nil, fmt.Errorf("invalid registryPath %q: must be a relative path within the project", path)
+			return nil, "", fmt.Errorf("invalid registryPath %q: must be a relative path within the project", path)
 		}
-		return registry.LoadRegistry(resolved)
+		reg, err := registry.LoadRegistry(resolved)
+		if err != nil {
+			return nil, "", err
+		}
+		// An explicit registry works without a project config, so only its absence
+		// is skipped: one that cannot be read may say log_calls: off.
+		proj, err := registry.LoadProjectConfig(registry.DefaultProjectConfigPath(e.root))
+		if errors.Is(err, os.ErrNotExist) {
+			proj, err = &registry.ProjectConfig{}, nil
+		}
+		if err != nil {
+			return nil, "", err
+		}
+		mode, err := callLogMode(proj)
+		return reg, mode, err
 	}
 	cfg, err := fanout.LoadReviewConfig(e.root, registry.CLIOverrides{})
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	return cfg.Registry, nil
+	mode, err := callLogMode(cfg.Project)
+	return cfg.Registry, mode, err
+}
+
+// callLogMode is what proj has a tool call write to calls.jsonl: its log_calls,
+// else meta.
+func callLogMode(proj *registry.ProjectConfig) (calllog.Mode, error) {
+	mode, err := calllog.ParseMode(proj.LogCalls)
+	if err != nil {
+		return "", fmt.Errorf("log_calls: %w", err)
+	}
+	return mode, nil
+}
+
+// registryRedactor scrubs the keys reg configures, secret-shaped tokens and
+// absolute paths under the root.
+func (e *engine) registryRedactor(reg *registry.Registry) *log.Redactor {
+	root := e.root
+	if abs, err := filepath.Abs(root); err == nil {
+		root = abs
+	}
+	return log.NewRedactor(root, fanout.RegistrySecretValues(reg)...)
+}
+
+// callLogContext sets the call log's mode for one verify or debate and the
+// redactor it is scrubbed with. Without the redactor a full log would hold a
+// configured key that a provider echoed back.
+func callLogContext(ctx context.Context, mode calllog.Mode, redactor *log.Redactor) context.Context {
+	ctx = calllog.WithMode(ctx, mode)
+	return log.NewContext(ctx, log.WithRedactor(log.FromContext(ctx), redactor))
 }
 
 // parseOptionalSeverity canonicalizes an optional severity arg: "" (or

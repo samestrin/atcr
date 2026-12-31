@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -254,14 +255,24 @@ func TestLogCalls_OffKeepsTheWrapper(t *testing.T) {
 	require.NoFileExists(t, filepath.Join(dir, calllog.FileName))
 }
 
-// TestLogCalls_ConfigAndFlagAcceptTheSameValues holds the registry's own list to
+// TestLogCalls_ConfigLoadsOnlyWhatTheFlagTakes holds the registry's own list to
 // calllog's: registry cannot import calllog, so the two are spelled out apart.
-func TestLogCalls_ConfigAndFlagAcceptTheSameValues(t *testing.T) {
+// The config forgives case and outer spaces and the flag does not, so they are
+// compared on the plain value.
+func TestLogCalls_ConfigLoadsOnlyWhatTheFlagTakes(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
-	for _, v := range []string{"", "off", "meta", "full", "OFF", "on", "none", "verbose", " off", " "} {
+	for _, v := range []string{"", "off", "meta", "full", "OFF", "on", "none", "verbose", " off", " Full ", " "} {
 		require.NoError(t, os.WriteFile(path, []byte("agents: [bruce]\nlog_calls: \""+v+"\"\n"), 0o644))
-		_, configErr := registry.LoadProjectConfig(path)
-		_, flagErr := calllog.ParseMode(v)
+		plain := strings.ToLower(strings.TrimSpace(v))
+		cfg, configErr := registry.LoadProjectConfig(path)
+		_, flagErr := calllog.ParseMode(plain)
 		require.Equal(t, flagErr == nil, configErr == nil, "%q: config %v, flag %v", v, configErr, flagErr)
+		if configErr == nil {
+			require.Equal(t, plain, cfg.LogCalls, "%q", v)
+		}
+		if v != plain {
+			_, err := calllog.ParseMode(v)
+			require.Error(t, err, "the flag takes %q", v)
+		}
 	}
 }

@@ -234,12 +234,14 @@ The stock `atcr` binary calls `Main`, which registers no observer of its own but
 does use the seam for one thing: a local call log. It writes one line per model
 call to `calls.jsonl` in the review's folder, readable only by the file's owner.
 By default a line holds names, file paths, sizes, token counts, timing, any error
-and a digest of the prompt, but no prompt, response or code text. For `atcr review`
-(a `--resume` included), `atcr verify` and `atcr debate`, `--log-calls` or the
+and a digest of the prompt, but no prompt, response or code text. The
 `log_calls` project key changes that: `off` writes no file, and `full` adds the
 prompt, the new messages and the response, which hold code from your repository.
 They are redacted and capped, but treat a `full` log as you would the source.
-Every other command logs the default.
+The key applies to `atcr review` (a `--resume` included), `atcr verify`,
+`atcr debate`, the same three tools of `atcr serve`, and the `atcr webhook`
+review; `--log-calls` overrides it for one run of the first three. For the
+webhook it is the key in the daemon's own project, never the pull request's.
 The log has no network code, and a failure to write it never changes the run. A
 call with no review folder is not logged. An embedding binary gets the same log;
 its own observer is called first, whatever the setting.
